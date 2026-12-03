@@ -22,12 +22,14 @@ apt-get update && apt-get install -y caddy
 
 # Szolgáltatásfelhasználó és kód
 id szentendrei >/dev/null 2>&1 || useradd --system --create-home --home-dir /srv/szentendrei --shell /bin/bash szentendrei
+chmod 755 /srv/szentendrei  # a Caddy is olvashassa a site/ mappát
 sudo -u szentendrei git clone "$REPO_URL" /srv/szentendrei/repo
 cd /srv/szentendrei/repo
 sudo -u szentendrei python3 -m venv .venv
 sudo -u szentendrei .venv/bin/pip install -r requirements.txt
 sudo -u szentendrei git config user.name "szentendrei.hu adatrobot"
 sudo -u szentendrei git config user.email "adat@szentendrei.hu"
+sudo -u szentendrei mkdir -p data/adatigenyles  # az API szolgáltatásfájlja írási jogot ad rá
 
 # Titkok (az API-kulcs ide kerül, a gitbe soha)
 mkdir -p /etc/szentendrei
