@@ -1,0 +1,194 @@
+# SPDX-License-Identifier: EUPL-1.2
+"""A weboldal statikus HTML-lapjainak előállítása közös fejléccel és lábléccel.
+
+Futtatás a tároló gyökeréből:  python3 tools/oldalak.py
+A kimenet a site/*.html; a lapok tartalmát itt kell szerkeszteni, nem a kész HTML-ben.
+"""
+import pathlib
+
+SITE = pathlib.Path(__file__).resolve().parents[1] / "site"
+
+LOGO = """<svg viewBox="0 0 89 72" aria-hidden="true"><path class="l1" d="M4 64 V41 L11 34 L18 41 V64 Z"/><rect class="lw" x="9" y="46" width="4" height="5"/><path class="l2" d="M21 64 V25 L28 18 L35 25 V64 Z"/><rect class="lw" x="26" y="30" width="4" height="5"/><path class="l3" d="M38 64 V35 L45 28 L52 35 V64 Z"/><rect class="lw" x="43" y="40" width="4" height="5"/><path class="l4" d="M55 64 V17 L62 10 L69 17 V64 Z"/><rect class="lw" x="60" y="22" width="4" height="5"/><path class="l5" d="M72 64 V31 L79 24 L86 31 V64 Z"/><rect class="lw" x="77" y="36" width="4" height="5"/><rect class="l3" x="2" y="67" width="85" height="3"/></svg>"""
+
+FEJLEC = f"""<a class="skip" href="#tartalom">Ugrás a tartalomra</a>
+<header class="top">
+  <div class="notofficial"><div class="wrap"><b>Nem az önkormányzat oldala.</b> Független, állampolgári kezdeményezés – a város nyilvános adatait teszi kereshetővé.</div></div>
+  <div class="wrap bar">
+    <a class="logo" href="/" aria-label="szentendrei.hu – kezdőlap">
+      {LOGO}
+      <span><span class="word">szentendrei.hu</span><span class="slogan">Ami nyilvános, az kereshető.</span></span>
+    </a>
+    <div class="theme" role="group" aria-label="Megjelenés" id="themeSw">
+      <button type="button" data-t="auto" aria-label="Automatikus: a készülék beállítása szerint" title="Automatikus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg></button>
+      <button type="button" data-t="light" aria-label="Világos mód" title="Világos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <button type="button" data-t="dark" aria-label="Sötét mód" title="Sötét"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    </div>
+  </div>
+</header>"""
+
+LABLEC = """<footer><div class="wrap">
+  <nav class="foot" aria-label="Oldalak">
+    <a href="/">Kereső</a>
+    <a href="/adatforrasok">Adatforrások</a>
+    <a href="/nyilt-adat">Nyílt adat és API</a>
+    <a href="/adatkezeles">Adatkezelés</a>
+    <a href="/impresszum">Impresszum</a>
+    <a href="https://github.com/molnardanielders/szentendrei-adattar">Forráskód</a>
+  </nav>
+  <div class="foot-meta">
+    <span>szentendrei.hu <span data-verzio></span>. Kód: <a href="https://github.com/molnardanielders/szentendrei-adattar/blob/main/LICENSE">EUPL-1.2</a>, adatok: <a href="https://creativecommons.org/licenses/by/4.0/deed.hu">CC BY 4.0</a>.</span>
+    <span>A hivatalos oldal: <a href="https://szentendre.hu/">szentendre.hu</a></span>
+  </div>
+</div></footer>"""
+
+
+def lap(cim: str, leiras: str, tartalom: str) -> str:
+    teljes = cim if cim.startswith("szentendrei.hu") else f"{cim} – szentendrei.hu"
+    return f"""<!DOCTYPE html>
+<!-- SPDX-License-Identifier: EUPL-1.2 – a tools/oldalak.py állítja elő, ne kézzel szerkeszd. -->
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{teljes}</title>
+<meta name="description" content="{leiras}">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/public-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+{FEJLEC}
+<main id="tartalom">
+{tartalom}
+</main>
+{LABLEC}
+</body>
+</html>
+"""
+
+
+OLDALAK = {
+    "index.html": ("szentendrei.hu – ami nyilvános, az kereshető",
+                   "Szentendre nyilvános önkormányzati adatai egy helyen, kereshetően. Független, állampolgári kezdeményezés.",
+                   """<div class="wrap">
+  <div class="hello">
+    <h1>Keress Szentendre nyilvános adataiban.</h1>
+    <p>Az önkormányzati rendeletek teljes szövegében keresünk, és minden találat mellé odatesszük az eredeti dokumentumot. Határozatok, ülések és adatigénylések hamarosan.</p>
+  </div>
+  <div class="status" id="status" aria-live="polite"><span>Adattár betöltése…</span></div>
+  <form class="search" id="keresoForm" role="search" action="/" method="get">
+    <label for="q" class="sr">Keresett szó</label>
+    <input id="q" name="q" type="search" placeholder="Pl. parkolás, költségvetés, építési szabályzat" autocomplete="off" enterkeyhint="search">
+    <button class="btn" type="submit">Keresés</button>
+  </form>
+  <div class="ideas" aria-label="Példák">
+    <a href="/?q=parkol%C3%A1s" data-q="parkolás">parkolás</a>
+    <a href="/?q=k%C3%B6lts%C3%A9gvet%C3%A9s" data-q="költségvetés">költségvetés</a>
+    <a href="/?q=%C3%A9p%C3%ADt%C3%A9si%20szab%C3%A1lyzat" data-q="építési szabályzat">építési szabályzat</a>
+    <a href="/?q=tiszteletd%C3%ADj" data-q="tiszteletdíj">tiszteletdíj</a>
+    <a href="/?q=t%C3%A1vh%C5%91" data-q="távhő">távhő</a>
+  </div>
+  <p class="hint">Ékezet nélkül is kereshetsz. A keresett szót nem tároljuk.</p>
+  <section class="results" id="talalatok" aria-live="polite"></section>
+  <noscript><p class="err">A kereséshez JavaScript kell. Az adatok enélkül is elérhetők: <a href="/adatforrasok">Adatforrások</a>.</p></noscript>
+</div>"""),
+
+    "adatforrasok.html": ("Adatforrások", "Honnan származnak a szentendrei.hu adatai, és mi van már az adattárban.",
+                          """<div class="wrap page">
+  <h1>Adatforrások</h1>
+  <p>Innen gyűjtjük az adatokat. Minden forrás nyilvános; letöltéskor kíméljük a forrás szerverét (saját azonosító, szünet a kérések között), és minden tételnél hivatkozunk az eredeti dokumentumra. Vitás esetben mindig az eredeti, hivatalos dokumentum az irányadó.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Forrás</th><th>Állapot</th></tr></thead>
+    <tbody>
+      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/2026-os-rendeletek"><strong>2026-os önkormányzati rendeletek</strong></a><span class="src-what">A rendeletek száma, kihirdetési dátuma, címe és dokumentumlinkje – naponta frissítve.</span></td><td><span class="pill be">Bekötve</span></td></tr>
+      <tr><td><a href="https://ph.szentendre.hu/nextcloud/"><strong>A Polgármesteri Hivatal fájlmegosztója</strong></a><span class="src-what">A rendeletek PDF-jei; ezekből nyerjük ki a teljes szöveget.</span></td><td><span class="pill be">Bekötve</span></td></tr>
+      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/hatalyos-rendeletek"><strong>Hatályos rendeletek</strong></a><span class="src-what">A ma érvényes rendeletek, a korábbi évekből is.</span></td><td><span class="pill terv">Tervezett</span></td></tr>
+      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/hatarozatok"><strong>Képviselő-testületi határozatok</strong></a><span class="src-what">A testület döntései: számuk, dátumuk, tárgyuk és szövegük.</span></td><td><span class="pill terv">Tervezett</span></td></tr>
+      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/kepviselo-testulet"><strong>Képviselő-testület</strong></a><span class="src-what">Képviselők, bizottságok, tisztségviselők – a közfeladatot ellátók nyilvános adatai.</span></td><td><span class="pill terv">Tervezett</span></td></tr>
+      <tr><td><strong>Testületi ülések videói</strong><span class="src-what">Leirat készül belőlük, a lakossági felszólalók neve nélkül.</span></td><td><span class="pill terv">Tervezett</span></td></tr>
+      <tr><td><a href="https://njt.jog.gov.hu/"><strong>Nemzeti Jogszabálytár</strong></a><span class="src-what">A rendeletek hiteles, egységes szerkezetű szövege; ellenőrző forrás.</span></td><td><span class="pill terv">Tervezett</span></td></tr>
+    </tbody>
+  </table></div>
+  <h2>Az adattár tartalma</h2>
+  <p id="rendeletekSum">Betöltés…</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Szám</th><th>Kihirdetés</th><th>Tárgy (link az eredetire)</th><th>Adat</th></tr></thead>
+    <tbody id="rendeletekBody"></tbody>
+  </table></div>
+</div>"""),
+
+    "nyilt-adat.html": ("Nyílt adat és API", "A szentendrei.hu adatai gépileg olvasható formában: statikus JSON, keresési API, teljes git-előzmény.",
+                        """<div class="wrap page">
+  <h1>Nyílt adat és API</h1>
+  <p>Minden, amit az oldalon látsz, gépileg olvasható formában is elérhető, ingyen, regisztráció nélkül. Építs rá saját elemzést, alkalmazást, hírlevelet.</p>
+  <h2>Végpontok</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Cím</th><th>Mit ad</th></tr></thead>
+    <tbody>
+      <tr><td><a href="/api/v1/meta.json"><code>/api/v1/meta.json</code></a></td><td>Verzió, a legutóbbi frissítés ideje, darabszámok, források.</td></tr>
+      <tr><td><a href="/api/v1/rendeletek.json"><code>/api/v1/rendeletek.json</code></a></td><td>Minden rendelet adatai (szöveg nélkül).</td></tr>
+      <tr><td><code>/api/v1/rendeletek/&lt;id&gt;.json</code></td><td>Egy rendelet a teljes szöveggel, pl. <a href="/api/v1/rendeletek/rendelet-2026-04.json"><code>rendelet-2026-04</code></a>.</td></tr>
+      <tr><td><a href="/api/v1/kereses?q=parkol%C3%A1s"><code>/api/v1/kereses?q=…</code></a></td><td>Teljes szöveges keresés (ékezet nélkül is), legfeljebb 50 találat (<code>limit</code>).</td></tr>
+      <tr><td><a href="/api/v1/docs"><code>/api/v1/docs</code></a></td><td>Az élő API interaktív leírása (OpenAPI).</td></tr>
+    </tbody>
+  </table></div>
+  <h2>Az egész adattár letöltése</h2>
+  <p>A teljes adattár, minden napi változással, egy nyilvános git-tárolóban van: <a href="https://github.com/molnardanielders/szentendrei-adatok">github.com/molnardanielders/szentendrei-adatok</a>. Az előzményből látszik, mi változott és mikor.</p>
+  <h2>Felhasználási feltételek</h2>
+  <p>Az adatok a <a href="https://creativecommons.org/licenses/by/4.0/deed.hu">CC BY 4.0</a> licenc szerint szabadon felhasználhatók, akár üzleti célra is, a forrás megjelölésével: „Forrás: szentendrei.hu”. A jogszabályok és más hivatalos iratok szövege nem áll szerzői jogi védelem alatt; a licenc arra vonatkozik, amit a projekt hozzátesz (rendezés, metaadatok, kinyert szövegek). Vitás esetben az eredeti, hivatalos dokumentum az irányadó.</p>
+  <p>Kérjük, ne terheld túl a szervert: ha sokat kérdezel, töltsd le inkább a git-tárolót. A forráskód az <a href="https://github.com/molnardanielders/szentendrei-adattar">EUPL-1.2</a> nyílt licenc alatt bárkinek szabadon átvehető, más településre is.</p>
+</div>"""),
+
+    "adatkezeles.html": ("Adatkezelési tájékoztató", "Milyen adatot kezel a szentendrei.hu a látogatókról, és milyen jogaid vannak.",
+                         """<div class="wrap page">
+  <h1>Adatkezelési tájékoztató</h1>
+  <p class="draft">Tervezet, jogi átnézés alatt. Hatályos: az oldal indulásától.</p>
+  <h2>Röviden</h2>
+  <p>Nem kell regisztrálnod, nem használunk sütit, nem mérjük a látogatottságot külső szolgáltatóval, és nem töltünk be semmit más szerverről (a betűtípusokat is magunk szolgáljuk ki). A keresett szavakat nem tároljuk.</p>
+  <h2>Az adatkezelő</h2>
+  <p>Molnár Dániel Ders magánszemély, az oldal üzemeltetője. Kapcsolat: <a href="mailto:johogy@szentendrei.hu">johogy@szentendrei.hu</a>.</p>
+  <h2>Milyen adatot kezelünk rólad</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Adat</th><th>Cél és jogalap</th><th>Meddig</th></tr></thead>
+    <tbody>
+      <tr><td>Szervernapló: csonkított IP-cím (IPv4 esetén az utolsó két szám nélkül), időpont, a lekért oldal (a keresett szó nélkül), a böngésző típusa</td><td>Az üzemeltetés biztonsága, hibakeresés, a túlterhelés kivédése; jogos érdek (GDPR 6. cikk (1) f)</td><td>7 nap, utána automatikusan törlődik</td></tr>
+      <tr><td>A keresett szó</td><td>A találatok előállítása; csak a kérés idejére</td><td>Nem tároljuk</td></tr>
+      <tr><td>A választott megjelenés (világos/sötét), a saját böngésződben</td><td>A kérésedre jegyezzük meg; a szerverre nem jut el</td><td>Amíg a böngészőben nem törlöd</td></tr>
+    </tbody>
+  </table></div>
+  <p>Ha e-mailt írsz nekünk, a leveledet és a címedet csak a válaszhoz használjuk, és az ügy lezárása után legfeljebb egy évig őrizzük.</p>
+  <h2>Adatfeldolgozó</h2>
+  <p>A szerver a RackForest Zrt. budapesti adatközpontjában fut (1132 Budapest, Victor Hugo utca 11.); az adatok az Európai Unióban maradnak.</p>
+  <h2>A közzétett dokumentumokban szereplő személyek</h2>
+  <p>A forrásdokumentumokban nevek is szerepelhetnek. A közfeladatot ellátók (polgármester, képviselők, hivatali vezetők) feladatkörükkel összefüggő adatai közérdekből nyilvánosak. Más magánszemélyek nevét a később készülő ülésleiratokban nem közöljük, szerepükkel jelöljük őket. Ha úgy látod, hogy rólad olyan adat jelenik meg, aminek nem kellene, írj, és soron kívül intézkedünk.</p>
+  <h2>Jogaid</h2>
+  <p>Kérhetsz tájékoztatást arról, milyen adatodat kezeljük, kérheted a helyesbítését, törlését vagy kezelésének korlátozását, és tiltakozhatsz a kezelés ellen. Írj a fenti címre; egy hónapon belül válaszolunk.</p>
+  <p>Panaszt tehetsz a Nemzeti Adatvédelmi és Információszabadság Hatóságnál (1055 Budapest, Falk Miksa utca 9–11.; postacím: 1363 Budapest, Pf. 9.; <a href="https://naih.hu">naih.hu</a>), és bírósághoz is fordulhatsz.</p>
+</div>"""),
+
+    "impresszum.html": ("Impresszum", "A szentendrei.hu üzemeltetője és tárhelyszolgáltatója.",
+                        """<div class="wrap page">
+  <h1>Impresszum</h1>
+  <dl class="imp">
+    <dt>Üzemeltető</dt><dd>Molnár Dániel Ders, magánszemély</dd>
+    <dt>Kapcsolat</dt><dd><a href="mailto:johogy@szentendrei.hu">johogy@szentendrei.hu</a></dd>
+    <dt>Tárhelyszolgáltató</dt><dd>RackForest Zrt., 1132 Budapest, Victor Hugo utca 11.; <a href="mailto:info@rackforest.hu">info@rackforest.hu</a>, +36 1 211 0044</dd>
+    <dt>Jelleg</dt><dd>Független, nem kereskedelmi célú állampolgári kezdeményezés. <strong>Nem Szentendre Város Önkormányzatának oldala</strong>, és nem helyettesíti azt; a hivatalos oldal: <a href="https://szentendre.hu/">szentendre.hu</a>.</dd>
+    <dt>Forráskód</dt><dd><a href="https://github.com/molnardanielders/szentendrei-adattar">github.com/molnardanielders/szentendrei-adattar</a> (EUPL-1.2)</dd>
+    <dt>Verzió</dt><dd data-verzio>–</dd>
+  </dl>
+  <h2>A tartalomról</h2>
+  <p>Az oldal nyilvánosan elérhető önkormányzati dokumentumokat gyűjt, rendez és tesz kereshetővé. A gépi feldolgozás tévedhet; jogi, pénzügyi vagy hivatalos ügyben mindig a hivatkozott eredeti dokumentum az irányadó. Ha hibát találsz, írj nekünk.</p>
+</div>"""),
+}
+
+FAVICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 72"><path d="M4 64V41l7-7 7 7v23z" fill="#E2B007"/><path d="M21 64V25l7-7 7 7v39z" fill="#C0392B"/><path d="M38 64V35l7-7 7 7v29z" fill="#23408E"/><path d="M55 64V17l7-7 7 7v47z" fill="#7D7D78"/><path d="M72 64V31l7-7 7 7v33z" fill="#161616"/><rect x="2" y="67" width="85" height="3" fill="#23408E"/></svg>
+"""
+
+if __name__ == "__main__":
+    for nev, (cim, leiras, tartalom) in OLDALAK.items():
+        (SITE / nev).write_text(lap(cim, leiras, tartalom), encoding="utf-8")
+        print("kész:", nev)
+    (SITE / "favicon.svg").write_text(FAVICON, encoding="utf-8")

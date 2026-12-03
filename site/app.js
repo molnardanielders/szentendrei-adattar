@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: EUPL-1.2
+// szentendrei.hu – közös oldalszkript: megjelenésváltó, verzió a láblécben, kereső, adatforrás-táblázat.
+// Nincs süti, nincs külső szkript; a választott megjelenést csak a böngésző jegyzi meg (localStorage).
+(function () {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const safeUrl = (u) => { try { const x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : "#"; } catch (e) { return "#"; } };
+  const huDate = (iso) => {
+    if (!iso) return "";
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(iso + "T12:00:00") : new Date(iso);
+    return isNaN(d) ? iso : d.toLocaleDateString("hu-HU", { year: "numeric", month: "long", day: "numeric" });
+  };
+
+  // --- megjelenés: automatikus (a készülék szerint), világos vagy sötét ---
+  function setTheme(t) {
+    if (t !== "light" && t !== "dark") t = "auto";
+    if (t === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", t);
+    document.querySelectorAll("#themeSw button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.t === t ? "true" : "false"));
+    return t;
+  }
+  let theme = "auto";
+  try { theme = localStorage.getItem("szentendrei-tema") || "auto"; } catch (e) { /* privát mód */ }
+  setTheme(theme);
+  const sw = $("#themeSw");
+  if (sw) sw.addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-t]");
+    if (!b) return;
+    const t = setTheme(b.dataset.t);
+    try { localStorage.setItem("szentendrei-tema", t); } catch (e) { /* nem baj */ }
+  });
+
+  // --- aktuális oldal jelölése a lábléc menüjében ---
+  const here = location.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/";
+  document.querySelectorAll("nav.foot a").forEach((a) => {
+    const p = new URL(a.href, location.href);
+    if (p.origin === location.origin && (p.pathname.replace(/\/$/, "") || "/") === here) a.setAttribute("aria-current", "page");
+  });
+
+  // --- adattár állapota ---
+  let meta = null;
+  const metaP = fetch("/api/v1/meta.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  metaP.then((m) => {
+    meta = m;
+    if (!m) return;
+    document.querySelectorAll("[data-verzio]").forEach((el) => { el.textContent = "v" + m.verzio; });
+    const st = $("#status");
+    if (st) {
+      st.innerHTML =
+        `<span class="ok">${esc(m.rendeletek)} rendelet, ebből ${esc(m.teljes_szoveggel)} teljes szöveggel</span>` +
+        `<span class="ok">Frissítve: ${esc(huDate(m.frissitve))}</span>` +
+        `<span>Határozatok, ülések: hamarosan</span>`;
+    }
+  });
+
+  // --- kereső (kezdőlap) ---
+  const form = $("#keresoForm");
+  if (form) {
+    const input = $("#q"), out = $("#talalatok");
+    const run = async (q, push) => {
+      q = q.trim();
+      if (push) {
+        const u = new URL(location.href);
+        if (q) u.searchParams.set("q", q); else u.searchParams.delete("q");
+        history.pushState(null, "", u);
+      }
+      document.title = q ? `${q} – szentendrei.hu` : "szentendrei.hu – ami nyilvános, az kereshető";
+      if (!q) { out.innerHTML = ""; return; }
+      out.innerHTML = `<p class="sum">Keresés…</p>`;
+      try {
+        const r = await fetch(`/api/v1/kereses?q=${encodeURIComponent(q)}&limit=30`);
+        if (!r.ok) throw new Error(r.status);
+        const d = await r.json();
+        out.innerHTML = render(q, d.talalatok || []);
+        out.querySelector(".sum")?.focus();
+      } catch (e) {
+        out.innerHTML = `<p class="err">A keresés most nem érhető el. Próbáld újra kicsit később.</p>`;
+      }
+    };
+    const render = (q, list) => {
+      if (!list.length) {
+        return `<p class="sum" tabindex="-1">Nincs találat erre: <strong>${esc(q)}</strong>.</p>
+          <div class="empty-box">Próbálj rövidebb vagy más szót (pl. „parkolás”, „költségvetés”). Egyelőre a 2026-os rendeletekben keresünk; a határozatok és az ülések később jönnek.</div>`;
+      }
+      const items = list.map((t) => {
+        const snip = esc(t.reszlet || "").replace(/\[/g, "<mark>").replace(/\]/g, "</mark>");
+        const temak = (t.temak || "").split(" ").filter(Boolean).map((x) => `<span class="tag">${esc(x)}</span>`).join("");
+        const mell = (t.mellekletek || []).map((m, i) => `<a href="${esc(safeUrl(m))}" rel="noopener">Melléklet${t.mellekletek.length > 1 ? " " + (i + 1) : ""}</a>`).join("");
+        return `<article class="hit">
+          <h2>${esc(t.cim)}</h2>
+          <div class="meta">${esc(t.szam)} · ${esc(huDate(t.datum))} ${temak}</div>
+          ${snip ? `<p class="snip">${snip}</p>` : ""}
+          <div class="links">
+            ${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">Eredeti dokumentum</a>` : `<span class="err">Az eredeti dokumentum linkje még nincs a város oldalán</span>`}
+            ${mell}
+            <a href="/api/v1/rendeletek/${encodeURIComponent(t.id)}.json">${t.reszlet ? "Adat (JSON, teljes szöveggel)" : "Adat (JSON)"}</a>
+          </div>
+        </article>`;
+      }).join("");
+      return `<p class="sum" tabindex="-1">${list.length} találat erre: <strong>${esc(q)}</strong>. A pontos szöveg mindig az eredeti dokumentumban van.</p>${items}`;
+    };
+    form.addEventListener("submit", (ev) => { ev.preventDefault(); run(input.value, true); });
+    document.querySelectorAll(".ideas a").forEach((a) => a.addEventListener("click", (ev) => {
+      ev.preventDefault(); input.value = a.dataset.q; run(a.dataset.q, true);
+    }));
+    const fromUrl = () => { const q = new URL(location.href).searchParams.get("q") || ""; input.value = q; run(q, false); };
+    addEventListener("popstate", fromUrl);
+    fromUrl();
+  }
+
+  // --- adatforrások oldal: az adattár tartalma ---
+  const tbody = $("#rendeletekBody");
+  if (tbody) {
+    fetch("/api/v1/rendeletek.json", { cache: "no-cache" }).then((r) => r.json()).then((list) => {
+      list.sort((a, b) => (b.datum + b.id).localeCompare(a.datum + a.id));
+      tbody.innerHTML = list.map((t) => `<tr>
+        <td>${esc(t.szam)}</td><td>${esc(huDate(t.datum))}</td>
+        <td>${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">${esc(t.cim)}</a>` : esc(t.cim) + ` <span class="pill terv">nincs link</span>`}</td>
+        <td>${t.van_szoveg ? `<a href="/api/v1/rendeletek/${encodeURIComponent(t.id)}.json">JSON</a>` : "–"}</td></tr>`).join("");
+      const s = $("#rendeletekSum");
+      if (s) s.textContent = `${list.length} rendelet, ebből ${list.filter((t) => t.van_szoveg).length} teljes szöveggel.`;
+    }).catch(() => { tbody.innerHTML = `<tr><td colspan="4" class="err">Az adattár most nem érhető el.</td></tr>`; });
+  }
+})();
