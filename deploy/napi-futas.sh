@@ -18,7 +18,8 @@ if ! git diff --cached --quiet; then
   git add data/futasok
   UJ=$(python -c "import json,sys; d=json.load(open('data/futasok/$(date -u +%F).json')); r=d['lepesek'].get('rendeletek',{}); print(len(r.get('uj',[])))" 2>/dev/null || echo "?")
   git commit -q -m "adat: napi frissítés $(date +%F) (+${UJ} új rendelet)"
-  if git remote get-url origin >/dev/null 2>&1; then git push -q origin HEAD; fi
+  # Az adatot csak a külön adattárolóba toljuk (remote neve: adatok); a kódtárolóba soha.
+  if git remote get-url adatok >/dev/null 2>&1; then git push -q adatok HEAD:main || echo "A push nem sikerült (adatok)."; fi
   echo "Változás mentve gitbe."
 else
   # A futás naplója akkor is megmarad, ha az adat nem változott.
