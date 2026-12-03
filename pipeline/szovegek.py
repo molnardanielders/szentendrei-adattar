@@ -25,6 +25,7 @@ def kinyer(tartalom: bytes) -> str | None:
 
 def run(force: bool = False) -> dict:
     CACHE.mkdir(parents=True, exist_ok=True)
+    (DATA / "szoveg").mkdir(parents=True, exist_ok=True)
     allapot = read_json(ALLAPOT, {})
     eredmeny = {"frissitett": [], "hibas": [], "szkennelt": []}
     for path in sorted((DATA / "rendeletek").glob("*.json")):
