@@ -15,16 +15,24 @@ Független, állampolgári kezdeményezés: Szentendre nyilvános önkormányzat
 ```
 04:30  systemd időzítő
   │
-  ├─ pipeline/rendeletek.py   rendeletlista letöltése (szentendre.hu)      → data/rendeletek/<év>.json
-  ├─ pipeline/szovegek.py     PDF-ek letöltése (Nextcloud), szövegkinyerés → data/szoveg/<id>.txt
-  ├─ pipeline/epites.py       SQLite + keresőindex, statikus API           → data/adattar.sqlite, site/api/v1/
-  └─ deploy/napi-futas.sh     git commit, ha változott az adat; napló      → logs/, data/futasok/
+  ├─ pipeline/rendeletek.py   rendeletlista letöltése (szentendre.hu)      → adatok/rendeletek/<év>.json
+  ├─ pipeline/szovegek.py     PDF-ek letöltése (Nextcloud), szövegkinyerés → adatok/szoveg/<id>.txt
+  ├─ pipeline/epites.py       SQLite + keresőindex, statikus API           → data/adattar.sqlite, adatok/api/v1/
+  └─ deploy/napi-futas.sh     commit és push a szentendrei-adatok tárolóba → logs/, adatok/futasok/
 
-Caddy (HTTPS) ── site/            weboldal és statikus API
-              └─ 127.0.0.1:8000   api/app.py: /api/v1/kereses, /api/v1/kerdes
+Caddy (HTTPS) ── site/                    weboldal (kódtároló)
+              ├─ /srv/szentendrei/adatok  statikus API (adattároló)
+              └─ 127.0.0.1:8000           api/app.py: /api/v1/kereses, /api/v1/kerdes
+
+Tízpercenként: deploy/frissites.sh – ha a GitHubon új vX.Y.Z címke van, átáll rá; hiba esetén vissza az előzőre.
 ```
 
-Minden adatváltozás egy git-commit, így bármelyik napi állapot visszakereshető: mikor jelent meg egy rendelet,
+Két tároló van: a kód ([szentendrei-adattar](https://github.com/molnardanielders/szentendrei-adattar)) és a nyilvános
+adat ([szentendrei-adatok](https://github.com/molnardanielders/szentendrei-adatok)), amelyet csak a szerver ír
+(`SZENTENDREI_ADATOK`, alapból helyben `./adatok`). A belső munkaadat (gyorsítótár, SQLite, adatigénylések) a `data/`
+mappában marad, és nem kerül gitbe.
+
+Minden adatváltozás egy git-commit az adattárolóban, így bármelyik napi állapot visszakereshető: mikor jelent meg egy rendelet,
 mikor változott egy link. Egy futás hibája nem rontja el az adattárat: üres vagy hibás letöltésnél a futás leáll,
 és az előző állapot marad érvényben.
 
@@ -41,31 +49,35 @@ mikor változott egy link. Egy futás hibája nem rontja el az adattárat: üres
 5. Írd be az API-kulcsot az `/etc/szentendrei/env` fájlba, majd `systemctl restart szentendrei-api`.
 6. **Mentés másik EU-országba:** rendelj egy kis SFTP-tárhelyet egy másik EU-országban, add meg az `/etc/szentendrei/env` fájlban a `MENTES_REPO` (pl. `sftp:felhasznalo@tarhely.example.eu:/szentendrei`) és a `RESTIC_PASSWORD` értékét, majd a `szentendrei` felhasználó SSH-kulcsát (`sudo -u szentendrei ssh-keygen -t ed25519`) add hozzá a mentési tárhelyhez, és `systemctl enable --now szentendrei-mentes.timer`. A jelszót egy jelszókezelőben is őrizd meg: nélküle a mentés nem állítható vissza.
 
-Hogy a napi futás vissza is tudjon tölteni a git tárolóba, adj a szerveren a `szentendrei` felhasználónak
-egy csak ehhez a tárolóhoz tartozó telepítési kulcsot (deploy key) írási joggal.
+A telepítő a végén lefuttatja a `deploy/adattarolo-beallitas.sh` szkriptet: ez kulcsot készít, amelyet a
+`szentendrei-adatok` tárolóban telepítési kulcsként (deploy key, írási joggal) kell felvenni, majd bekapcsolja az
+automatikus frissítést. Új kiadás: `git tag vX.Y.Z && git push --tags` – a szerver tíz percen belül átáll rá.
 
 ## Helyi fejlesztés
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python -m pipeline.napi            # teljes futás
+python -m pipeline.napi            # teljes futás (kimenet: ./adatok)
+python3 tools/oldalak.py           # a site/*.html lapok újraépítése
 uvicorn api.app:app --reload       # API: http://127.0.0.1:8000/api/v1/docs
 ```
 
 ## Napló és ellenőrzés a szerveren
 
 ```bash
-systemctl list-timers szentendrei-napi.timer     # mikor fut legközelebb
+systemctl list-timers 'szentendrei-*'           # mikor fut legközelebb
 tail -n 50 /srv/szentendrei/repo/logs/$(date +%F).log
-cat /srv/szentendrei/repo/data/futasok/$(date -u +%F).json
+cat /srv/szentendrei/adatok/futasok/$(date -u +%F).json
+tail -n 20 /srv/szentendrei/repo/logs/frissites.log   # automatikus frissítések
 journalctl -u szentendrei-api -n 50
 ```
 
 ## Adatvédelem
 
 - A chat kérdéseit nem naplózzuk és nem tároljuk; a válasz elkészítéséhez a kérdés az MI-szolgáltatóhoz kerül.
-- A webszerver-napló az IP-címet csonkolva tartalmazza, és 7 nap után törlődik.
+- A webszerver-napló az IP-címet csonkolva, a keresett szót pedig egyáltalán nem tartalmazza, és 7 nap után törlődik.
+- Nincs süti, nincs külső szkript vagy betűszolgáltató; a böngésző csak a választott megjelenést jegyzi meg.
 - Az ülésleiratokban a lakossági felszólalók név nélkül, szerepükkel jelennek meg (a leirat-feldolgozás következő verzió).
 
 ## Licenc

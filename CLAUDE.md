@@ -39,13 +39,13 @@ a menü a láblécben.
 
 ## A következő feladatok, ebben a sorrendben
 
-1. **Két tároló a GitHubon.** A kód marad ebben a tárolóban (`szentendrei-adattar`); az adat (`data/rendeletek`, `data/szoveg`,
+1. ✅ (kód kész, szerveren `deploy/adattarolo-beallitas.sh`) **Két tároló a GitHubon.** A kód marad ebben a tárolóban (`szentendrei-adattar`); az adat (`data/rendeletek`, `data/szoveg`,
    `data/futasok`, `site/api/v1`) külön tárolóba kerül (`szentendrei-adatok`), amelyet csak a szerver ír. A napi futás
    oda commitol és pushol; a Caddy a statikus API-t onnan szolgálja ki.
-2. **Automatikus frissítés címkére.** systemd időzítő tízpercenként: ha a GitHubon új `v*` címke van, `git checkout`
+2. ✅ (`deploy/frissites.sh`) **Automatikus frissítés címkére.** systemd időzítő tízpercenként: ha a GitHubon új `v*` címke van, `git checkout`
    a címkére, `pip install -r requirements.txt`, `systemctl restart szentendrei-api`, napló a `logs/` mappába;
    hiba esetén vissza az előző címkére.
-3. **Az első nyilvános oldal.** A jóváhagyott demó felülete (a claude.ai-on) kerüljön a `site/` mappába: az adatokat a
+3. ✅ első változat MI nélkül (`tools/oldalak.py` → `site/`); a chat a januári MI-keresővel jön. **Az első nyilvános oldal.** A jóváhagyott demó felülete (a claude.ai-on) kerüljön a `site/` mappába: az adatokat a
    `/api/v1/*.json` fájlokból olvassa, a chat a `POST /api/v1/kerdes` végpontot hívja, a letöltés sima böngészős
    letöltés legyen. A claude.ai-specifikus részek (`claude.use(...)`, beépített pillanatkép) kikerülnek.
 4. **Adatigénylés (0.4.0):** a `pipeline/adatigenyles/` első változata kész és tesztelt, leírás: `docs/adatigenyles.md`.

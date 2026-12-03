@@ -4,7 +4,7 @@ A projekt szemantikus verziózást követ (MAJOR.MINOR.PATCH). A verziószám a 
 kiadáskor git címke is készül: `git tag v0.3.0 && git push --tags`.
 
 Az adat napi változásai nem verziók: azok a git-történetben látszanak („adat: napi frissítés …” commitok),
-a futások gépi naplója pedig a `data/futasok/` mappában.
+a futások gépi naplója pedig a `futasok/` mappában – mindkettő a külön [szentendrei-adatok](https://github.com/molnardanielders/szentendrei-adatok) tárolóban.
 
 ## 0.4.0 – fejlesztés alatt (adatigénylés)
 - Automatikus közérdekű adatigénylés, félautomata működéssel (`pipeline/adatigenyles/`, leírás: `docs/adatigenyles.md`).
@@ -31,6 +31,11 @@ a futások gépi naplója pedig a `data/futasok/` mappában.
 - Napi titkosított mentés egy másik EU-országba (restic, `deploy/mentes.sh`, `szentendrei-mentes.timer`): adatigénylések és adattár, 14 napi, 8 heti, 12 havi megőrzés, havi visszaolvasási ellenőrzés.
 - Licenc: a kód EUPL-1.2 (`LICENSE`), az adatok CC BY 4.0 (`LICENSE-DATA`); SPDX-azonosító a forrásfájlokban.
 - `meta.json`: új mezők `licenc_kod` és `licenc_adat` (a meglévő `licenc` mező megmarad, visszafelé kompatibilis).
+- Két tároló: a nyilvános adat (`rendeletek/`, `szoveg/`, `futasok/`, `api/v1/`) a `szentendrei-adatok` tárolóba kerül, amelyet csak a szerver ír (telepítési kulccsal); a kódtárolóba adat nem kerül. Beállítás: `SZENTENDREI_ADATOK`, egyszeri átállás: `deploy/adattarolo-beallitas.sh`.
+- Automatikus frissítés címkére: `deploy/frissites.sh`, `szentendrei-frissites.timer` (tízpercenként); függőségek, rendszerfájlok, API-újraindítás és ellenőrzés, hiba esetén visszaállás az előző címkére.
+- Weboldal: kezdőlap kulcsszavas keresővel (MI nélkül), Adatforrások, Nyílt adat és API, Adatkezelési tájékoztató (tervezet), Impresszum; a lapokat a `tools/oldalak.py` állítja elő.
+- Saját tárhelyről betöltött betűk (Public Sans, Bricolage Grotesque, OFL-1.1), szigorú tartalombiztonsági szabály (CSP), süti nélkül.
+- A webszerver-napló a keresett szót (`q`) nem rögzíti.
 
 ## 0.2.1–0.2.10 – teszt
 - 0.2.10: Impresszum: tárhelyszolgáltató RackForest Zrt. (Budapest).
