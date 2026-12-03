@@ -3,21 +3,21 @@
 
 Kimenet:
   data/adattar.sqlite            – a kereső és a chat ebből dolgozik
-  site/api/v1/meta.json          – verzió, frissítés ideje, darabszámok
-  site/api/v1/rendeletek.json    – minden rendelet metaadata
-  site/api/v1/rendeletek/<id>.json – egy rendelet, teljes szöveggel
+  <adattár>/api/v1/meta.json          – verzió, frissítés ideje, darabszámok
+  <adattár>/api/v1/rendeletek.json    – minden rendelet metaadata
+  <adattár>/api/v1/rendeletek/<id>.json – egy rendelet, teljes szöveggel
 """
 import datetime
 import sqlite3
 
-from .common import DATA, DB_PATH, SITE_API, VERSION, log, read_json, setup_logging, write_json
+from .common import ADATOK, DB_PATH, SITE_API, VERSION, log, read_json, setup_logging, write_json
 
 
 def osszegyujt() -> list[dict]:
     tetelek = []
-    for path in sorted((DATA / "rendeletek").glob("*.json")):
+    for path in sorted((ADATOK / "rendeletek").glob("*.json")):
         for t in read_json(path, []):
-            txt = DATA / "szoveg" / f"{t['id']}.txt"
+            txt = ADATOK / "szoveg" / f"{t['id']}.txt"
             t = dict(t, szoveg=txt.read_text(encoding="utf-8") if txt.exists() else "")
             tetelek.append(t)
     return tetelek

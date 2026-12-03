@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: EUPL-1.2
 """A napi futás: letöltés → szövegkinyerés → adattár és API építése.
 
-Minden futásról összefoglaló kerül a data/futasok/<dátum>.json fájlba: ez a gépi napló.
+Minden futásról összefoglaló kerül a <adattár>/futasok/<dátum>.json fájlba: ez a gépi napló.
 Hiba esetén a korábbi adattár érintetlen marad, és a kilépési kód 1.
 """
 import datetime
@@ -9,7 +9,7 @@ import sys
 import traceback
 
 from . import epites, rendeletek, szovegek
-from .common import DATA, VERSION, log, setup_logging, write_json
+from .common import ADATOK, VERSION, log, setup_logging, write_json
 
 
 def main() -> int:
@@ -25,7 +25,7 @@ def main() -> int:
         log.error("A napi futás megszakadt: %s", e)
         futas["hiba"] = "".join(traceback.format_exception_only(type(e), e)).strip()
     futas["befejezes"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-    write_json(DATA / "futasok" / f"{kezdes:%Y-%m-%d}.json", futas)
+    write_json(ADATOK / "futasok" / f"{kezdes:%Y-%m-%d}.json", futas)
     return 0 if futas["siker"] else 1
 
 

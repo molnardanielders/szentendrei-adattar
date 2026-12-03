@@ -2,16 +2,21 @@
 """Közös beállítások és segédfüggvények a napi feldolgozáshoz."""
 import json
 import logging
+import os
 import pathlib
 import time
 
 import requests
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+# Belső munkaadat (nem nyilvános, nem kerül gitbe): letöltési gyorsítótár, SQLite, adatigénylések állapota.
 DATA = ROOT / "data"
 CACHE = DATA / "cache"
-SITE_API = ROOT / "site" / "api" / "v1"
 DB_PATH = DATA / "adattar.sqlite"
+# A nyilvános adattár: a szentendrei-adatok tároló klónja. Csak a szerver ír bele.
+# A szerveren: SZENTENDREI_ADATOK=/srv/szentendrei/adatok (/etc/szentendrei/env); helyben alapból ./adatok.
+ADATOK = pathlib.Path(os.environ.get("SZENTENDREI_ADATOK") or ROOT / "adatok")
+SITE_API = ADATOK / "api" / "v1"
 VERSION = (ROOT / "VERSION").read_text().strip()
 
 UA = f"szentendrei.hu-adattar/{VERSION} (+https://szentendrei.hu; nyilt adat projekt)"

@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: EUPL-1.2
 """1. lépés: az önkormányzati rendeletek listájának letöltése a szentendre.hu-ról.
 
-Kimenet: data/rendeletek/<év>.json – számmal, dátummal, címmel, Nextcloud-linkkel.
+Kimenet: <adattár>/rendeletek/<év>.json – számmal, dátummal, címmel, Nextcloud-linkkel.
 """
 import re
 import sys
 
 from bs4 import BeautifulSoup
 
-from .common import DATA, http_get, log, read_json, setup_logging, write_json
+from .common import ADATOK, http_get, log, read_json, setup_logging, write_json
 
 # Évenkénti listaoldalak. Új év: egy sor ide.
 FORRASOK = {
@@ -84,7 +84,7 @@ def run() -> dict:
         if not tetelek:
             # Ha a város átalakítja az oldalt, inkább álljunk meg, mint hogy kiürítsük az adattárat.
             raise RuntimeError(f"Egyetlen rendeletet sem találtam itt: {url} – lehet, hogy megváltozott az oldal szerkezete.")
-        path = DATA / "rendeletek" / f"{ev}.json"
+        path = ADATOK / "rendeletek" / f"{ev}.json"
         regi = {t["id"]: t for t in read_json(path, [])}
         for t in tetelek:
             if t["id"] not in regi:

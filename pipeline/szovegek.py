@@ -2,7 +2,7 @@
 """2. lépés: a rendeletek dokumentumainak letöltése és a szöveg kinyerése.
 
 A Nextcloud nyilvános megosztási linkjéből a /download végződéssel tölthető le a fájl.
-Kimenet: data/szoveg/<id>.txt (gitben verziózva), a nyers fájl: data/cache/ (nem kerül gitbe).
+Kimenet: <adattár>/szoveg/<id>.txt (gitben verziózva), a nyers fájl: data/cache/ (nem kerül gitbe).
 """
 import hashlib
 import io
@@ -10,9 +10,9 @@ import sys
 
 from pypdf import PdfReader
 
-from .common import CACHE, DATA, http_get, log, read_json, setup_logging, write_json
+from .common import ADATOK, CACHE, http_get, log, read_json, setup_logging, write_json
 
-ALLAPOT = DATA / "szoveg" / "_allapot.json"  # azonosító -> a letöltött fájl SHA-256 lenyomata
+ALLAPOT = ADATOK / "szoveg" / "_allapot.json"  # azonosító -> a letöltött fájl SHA-256 lenyomata
 
 
 def kinyer(tartalom: bytes) -> str | None:
@@ -25,14 +25,14 @@ def kinyer(tartalom: bytes) -> str | None:
 
 def run(force: bool = False) -> dict:
     CACHE.mkdir(parents=True, exist_ok=True)
-    (DATA / "szoveg").mkdir(parents=True, exist_ok=True)
+    (ADATOK / "szoveg").mkdir(parents=True, exist_ok=True)
     allapot = read_json(ALLAPOT, {})
     eredmeny = {"frissitett": [], "hibas": [], "szkennelt": []}
-    for path in sorted((DATA / "rendeletek").glob("*.json")):
+    for path in sorted((ADATOK / "rendeletek").glob("*.json")):
         for t in read_json(path, []):
             if not t.get("url"):
                 continue
-            txt = DATA / "szoveg" / f"{t['id']}.txt"
+            txt = ADATOK / "szoveg" / f"{t['id']}.txt"
             if txt.exists() and not force:
                 continue  # a kihirdetett rendelet szövege nem változik; --force újratölti
             try:

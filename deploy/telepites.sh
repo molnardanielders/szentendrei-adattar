@@ -34,12 +34,9 @@ sudo -u szentendrei mkdir -p data/adatigenyles  # az API szolgáltatásfájlja �
 # Titkok (az API-kulcs ide kerül, a gitbe soha)
 mkdir -p /etc/szentendrei
 if [ ! -f /etc/szentendrei/env ]; then
-  printf 'ANTHROPIC_API_KEY=\nANTHROPIC_MODEL=claude-sonnet-5-5\nKERDES_LIMIT_PER_PERC=6\n# adatigenyles (docs/adatigenyles.md)\nAI_EMAIL=adatigenyles@szentendrei.hu\nAI_SMTP_HOST=\nAI_SMTP_PORT=465\nAI_SMTP_USER=\nAI_SMTP_PASS=\nAI_IMAP_HOST=\nAI_IMAP_USER=\nAI_IMAP_PASS=\nAI_KULDES=0\n# mentés másik EU-országba (deploy/mentes.sh)\nMENTES_REPO=\nRESTIC_PASSWORD=\n' > /etc/szentendrei/env
+  printf 'SZENTENDREI_ADATOK=/srv/szentendrei/adatok\nANTHROPIC_API_KEY=\nANTHROPIC_MODEL=claude-sonnet-5-5\nKERDES_LIMIT_PER_PERC=6\n# adatigenyles (docs/adatigenyles.md)\nAI_EMAIL=adatigenyles@szentendrei.hu\nAI_SMTP_HOST=\nAI_SMTP_PORT=465\nAI_SMTP_USER=\nAI_SMTP_PASS=\nAI_IMAP_HOST=\nAI_IMAP_USER=\nAI_IMAP_PASS=\nAI_KULDES=0\n# mentés másik EU-országba (deploy/mentes.sh)\nMENTES_REPO=\nRESTIC_PASSWORD=\n' > /etc/szentendrei/env
 fi
 chown root:szentendrei /etc/szentendrei/env && chmod 640 /etc/szentendrei/env
-
-# Első futás, hogy legyen adattár, mielőtt az API elindul
-sudo -u szentendrei deploy/napi-futas.sh || echo "Az első futás hibával zárult – lásd logs/."
 
 # systemd egységek és Caddy
 cp deploy/szentendrei-*.service deploy/szentendrei-*.timer /etc/systemd/system/
@@ -51,9 +48,12 @@ systemctl enable --now szentendrei-api.service szentendrei-napi.timer
 # A mentés időzítője a MENTES_REPO és a RESTIC_PASSWORD beállítása után: systemctl enable --now szentendrei-mentes.timer
 systemctl reload caddy
 
+# A nyilvános adattároló (szentendrei-adatok) bekötése, automatikus frissítés címkére és első napi futás.
+bash deploy/adattarolo-beallitas.sh
+
 echo
 echo "Kész. Hátralévő teendők:"
 echo " 1. A DNS-ben a szentendrei.hu és www.szentendrei.hu A/AAAA rekordja mutasson erre a szerverre."
 echo " 2. Írd be az API-kulcsot: nano /etc/szentendrei/env, majd: systemctl restart szentendrei-api"
 echo " 3. Mentés: töltsd ki a MENTES_REPO és RESTIC_PASSWORD sort, a jelszót egy jelszókezelőben is őrizd meg, majd: systemctl enable --now szentendrei-mentes.timer"
-echo " 4. Ellenőrzés: systemctl list-timers szentendrei-napi.timer; journalctl -u szentendrei-api"
+echo " 4. Ellenőrzés: systemctl list-timers 'szentendrei-*'; journalctl -u szentendrei-api; tail logs/frissites.log"

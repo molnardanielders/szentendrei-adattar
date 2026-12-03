@@ -7,3 +7,10 @@ logs/
 data/adatigenyles/
 pipeline/adatigenyles/szakertok.json
 data/mentes-tmp/
+# A nyilvános adat a külön szentendrei-adatok tárolóban él, ide soha nem kerül.
+/adatok/
+data/rendeletek/
+data/szoveg/
+data/futasok/
+site/api/
+site/adatigenyles/

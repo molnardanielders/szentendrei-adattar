@@ -7,5 +7,6 @@ Wants=network-online.target
 Type=oneshot
 User=szentendrei
 WorkingDirectory=/srv/szentendrei/repo
+EnvironmentFile=/etc/szentendrei/env
 ExecStart=/srv/szentendrei/repo/deploy/napi-futas.sh
 TimeoutStartSec=3h

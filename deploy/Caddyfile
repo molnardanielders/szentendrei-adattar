@@ -9,19 +9,32 @@ szentendrei.hu {
 		Permissions-Policy "camera=(), microphone=(), geolocation=()"
 	}
 
-	# API: az élő végpontok a Python-alkalmazáshoz mennek, minden más statikus fájl.
+	# API: az élő végpontok a Python-alkalmazáshoz mennek, a statikus JSON a külön adattárolóból
+	# (szentendrei-adatok klónja: /srv/szentendrei/adatok/api/v1/...).
 	handle /api/* {
-		@elo path /api/v1/kereses* /api/v1/kerdes /api/v1/szakerto /api/v1/docs* /api/v1/openapi.json
-		reverse_proxy @elo 127.0.0.1:8000
 		header Access-Control-Allow-Origin *
-		root * /srv/szentendrei/repo/site
+		@elo path /api/v1/kereses* /api/v1/kerdes /api/v1/szakerto /api/v1/docs* /api/v1/openapi.json
+		handle @elo {
+			reverse_proxy 127.0.0.1:8000
+		}
+		handle {
+			root * /srv/szentendrei/adatok
+			file_server
+		}
+	}
+
+	# Az adatigénylések közzétett iratai (emberi átnézés után), szintén az adattárolóból.
+	handle /adatigenyles/* {
+		root * /srv/szentendrei/adatok
 		file_server
 	}
 
-	# Weboldal
+	# Weboldal (a kódtároló site/ mappája). Szigorú tartalombiztonsági szabály: csak saját fájlok.
 	handle {
+		header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		header /fonts/* Cache-Control "public, max-age=31536000, immutable"
 		root * /srv/szentendrei/repo/site
-		try_files {path} {path}/ /index.html
+		try_files {path} {path}.html {path}/ /index.html
 		file_server
 	}
 
@@ -34,6 +47,10 @@ szentendrei.hu {
 			request>remote_ip ip_mask 16 32
 			request>client_ip ip_mask 16 32
 			request>headers>Cookie delete
+			# A keresett kifejezés nem kerül a naplóba.
+			request>uri query {
+				delete q
+			}
 		}
 	}
 }
