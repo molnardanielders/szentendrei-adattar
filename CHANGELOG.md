@@ -1,0 +1,51 @@
+# Változásnapló
+
+A projekt szemantikus verziózást követ (MAJOR.MINOR.PATCH). A verziószám a `VERSION` fájlban van;
+kiadáskor git címke is készül: `git tag v0.3.0 && git push --tags`.
+
+Az adat napi változásai nem verziók: azok a git-történetben látszanak („adat: napi frissítés …” commitok),
+a futások gépi naplója pedig a `data/futasok/` mappában.
+
+## 0.4.0 – fejlesztés alatt (adatigénylés)
+- Automatikus közérdekű adatigénylés, félautomata működéssel (`pipeline/adatigenyles/`, leírás: `docs/adatigenyles.md`).
+- Szentendrére szabott katalógus: 37 tétel 6 kategóriában, adatkezelőnként címmel; ellenőrizetlen címre nem tervez.
+- Levélsablonok az Infotv. szerint: új igénylés, emlékeztető, formátum-hiánypótlás, indokoláskérés, hiányzó pontok, adatkezelő megnevezése, pontos link; NAIH-bejelentés tervezete.
+- Válaszelemzés (Claude API, kulcs nélkül kulcsszavas szabályok), határidő-számítás munkaszüneti napokkal.
+- Jelzések: visszatartás (pontozás) és rossz minőségű átadás (kereshetőség, felbontás, OCR); „fontos” megjelölés.
+- Továbbítás szakértőknek, személyesadat-ellenőrzés megerősítésével.
+- Korlátok: heti 3 új igénylés, egy éven belül nincs ismétlés, minden kimenő levél emberi jóváhagyással.
+- systemd időzítő félóránként (`szentendrei-adatigenyles.timer`); új függőség: pillow.
+- Nyilvános oldal: `publikal` → `site/api/v1/adatigenylesek.json`; kimenő levelek azonnal, bejövők átnézés után (`nyilvanos`); gépi kitakarás biztonsági hálóként.
+- Szakértői jelentkezés: `POST /api/v1/szakerto`, jóváhagyási és törlési parancsok; a továbbítás a jóváhagyott jelentkezőket is ismeri.
+- Igénylő szervezet az aláírásban (`igenylo.szervezet`).
+- Sürgetés: az emlékeztető a szerv saját vállalására hivatkozik (a hosszabbító értesítés dátuma, `vallalt_datum`), minősítés nélkül rögzíti a mulasztást, részleges teljesítést ajánl; jogorvoslatot nem említ.
+- Igénylésfigyelő előkészítése: három tervezett katalógustétel (`igenylesek-nyilvantartasa`, `elutasitasok-nyilvantartasa`, `kiadott-adatok`) `tervezett` dátummal; a `tervez` parancs addig nem engedi őket.
+- Metaadatok (`metaadat.py`): létrehozási és módosítási idő, munkalapok, előállító szoftver, szerző, aláírás; tényszerű megfigyelésként az ügy eseményei között, pontozás nélkül.
+
+## 0.3.0 – tervezett (éles alap, RackForest)
+- Napi adatfrissítés: rendeletek letöltése a szentendre.hu-ról, szövegkinyerés a Nextcloud PDF-ekből.
+- Adattár: SQLite, ékezetfüggetlen teljes szöveges kereséssel.
+- Statikus API: `/api/v1/meta.json`, `/api/v1/rendeletek.json`, `/api/v1/rendeletek/<id>.json`.
+- Élő API: `/api/v1/kereses`, `/api/v1/kerdes`, dokumentáció: `/api/v1/docs`.
+- Szerver: RackForest VPS (Budapest), Caddy (HTTPS, csonkolt IP-naplózás), systemd időzítő, telepítő szkript.
+- Napi titkosított mentés egy másik EU-országba (restic, `deploy/mentes.sh`, `szentendrei-mentes.timer`): adatigénylések és adattár, 14 napi, 8 heti, 12 havi megőrzés, havi visszaolvasási ellenőrzés.
+- Licenc: a kód EUPL-1.2 (`LICENSE`), az adatok CC BY 4.0 (`LICENSE-DATA`); SPDX-azonosító a forrásfájlokban.
+- `meta.json`: új mezők `licenc_kod` és `licenc_adat` (a meglévő `licenc` mező megmarad, visszafelé kompatibilis).
+
+## 0.2.1–0.2.10 – teszt
+- 0.2.10: Impresszum: tárhelyszolgáltató RackForest Zrt. (Budapest).
+- 0.2.9: Impresszum pontosítása.
+- 0.2.8: Impresszum: szervezet és kapcsolati cím.
+- 0.2.7: Adatigénylések oldal a láblécben, szakértői jelentkezési űrlap.
+- 0.2.6: Új beszélgetés gomb (visszavonható) és morzsamenü az aloldalakon.
+- 0.2.5: Licencek (EUPL-1.2, CC BY 4.0) az ÁSZF-ben és a láblécben.
+- 0.2.4: Egységes belső margó, háromállású megjelenésváltó.
+- 0.2.3: Sötét/világos váltó, menü a láblécben, kilenc adatforrás, beépített pillanatkép.
+- 0.2.2: Működő menü és belső linkek, kitöltött impresszum.
+- 0.2.1: Arculat: Házsor logó, Bricolage Grotesque + Public Sans, Művésztelep paletta.
+
+## 0.2.0 – teszt
+- A szentendrei.hu demó weboldala a claude.ai-on: chates kereső, letölthető válaszok, jogi oldalak.
+
+## 0.1.0 – teszt
+- Projektindítás: vezérlőpult, verziókezelés, napló, első források.

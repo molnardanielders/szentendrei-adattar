@@ -1,0 +1,18 @@
+[Unit]
+Description=szentendrei.hu API (kereses, kerdes)
+After=network-online.target
+
+[Service]
+User=szentendrei
+WorkingDirectory=/srv/szentendrei/repo
+EnvironmentFile=/etc/szentendrei/env
+ExecStart=/srv/szentendrei/repo/.venv/bin/uvicorn api.app:app --host 127.0.0.1 --port 8000 --workers 2 --no-access-log
+Restart=always
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadOnlyPaths=/srv/szentendrei/repo
+ReadWritePaths=/srv/szentendrei/repo/data/adatigenyles
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

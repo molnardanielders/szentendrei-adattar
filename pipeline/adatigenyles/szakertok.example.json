@@ -1,0 +1,8 @@
+{
+  "_megjegyzes": "Másold szakertok.json néven, és töltsd ki. A szakertok.json nem kerül gitbe. Kulcs: rövid név a parancssorhoz.",
+  "pelda-szerkesztoseg": {
+    "nev": "Példa Szerkesztőség",
+    "email": "szerkesztoseg@example.org",
+    "megszolitas": "Tisztelt Szerkesztőség!"
+  }
+}

@@ -1,0 +1,582 @@
+{
+ "_megjegyzes": "Szentendrére szabott katalógus. A pontokban az {idoszak} helyére a tervezéskor megadott időszak kerül. A földhivatali adatok nem igényelhetők adatigényléssel (díjköteles tulajdoni lap), ezért nem szerepelnek.",
+ "tetelek": [
+  {
+   "id": "testulet-eloterjesztesek",
+   "kategoria": "Képviselő-testület",
+   "cim": "Előterjesztések és mellékleteik",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "igen",
+   "kockazat": "A mellékletek hiányozhatnak vagy kitakartak",
+   "pontok": [
+    "a Képviselő-testület {idoszak} tartott nyílt ülésein tárgyalt valamennyi előterjesztés a teljes mellékleteikkel együtt",
+    "ha valamely mellékletet nem tették közzé vagy kitakarással tették közzé, ennek oka és jogalapja"
+   ],
+   "prioritas": 2,
+   "tablazat": false,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "testulet-asztali-anyagok",
+   "kategoria": "Képviselő-testület",
+   "cim": "Előterjesztés-kiegészítések, „asztali” anyagok",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "reszben",
+   "kockazat": "Gyakran nem kerülnek fel",
+   "pontok": [
+    "a Képviselő-testület {idoszak} tartott ülésein kiosztott előterjesztés-kiegészítések, „asztali” anyagok és ülés előtt pótlólag megküldött iratok"
+   ],
+   "prioritas": 1,
+   "tablazat": false,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "testulet-modosito-inditvanyok",
+   "kategoria": "Képviselő-testület",
+   "cim": "Írásos módosító indítványok",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "nem",
+   "kockazat": "„Nem készült írásban”",
+   "pontok": [
+    "a Képviselő-testület {idoszak} tartott ülésein benyújtott írásos módosító indítványok",
+    "ha módosító indítvány csak szóban hangzott el, annak jegyzőkönyvi helye"
+   ],
+   "prioritas": 2,
+   "tablazat": false,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "testulet-jegyzokonyvek",
+   "kategoria": "Képviselő-testület",
+   "cim": "Ülések jegyzőkönyvei",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "igen",
+   "kockazat": "Késve kerül fel",
+   "pontok": [
+    "a Képviselő-testület {idoszak} tartott nyílt üléseinek jegyzőkönyvei a mellékleteikkel",
+    "a még el nem készült jegyzőkönyvek listája és várható elkészülésük"
+   ],
+   "prioritas": 2,
+   "tablazat": false,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "testulet-hatarozatok",
+   "kategoria": "Képviselő-testület",
+   "cim": "Képviselő-testületi határozatok",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "igen",
+   "kockazat": "Késve kerül fel",
+   "pontok": [
+    "a Képviselő-testület {idoszak} hozott határozatainak teljes szövege",
+    "a határozatok listája (szám, dátum, tárgy, végrehajtási határidő, felelős) táblázatban"
+   ],
+   "prioritas": 1,
+   "tablazat": true,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "testulet-szavazasi-naplo",
+   "kategoria": "Képviselő-testület",
+   "cim": "Név szerinti szavazási adatok",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "nem",
+   "kockazat": "„Nem rögzítjük”, „személyes adat”",
+   "pontok": [
+    "a Képviselő-testület {idoszak} tartott ülésein a szavazógép (vagy más rögzítés) által előállított szavazási napló, napirendi pontonként és képviselőnként (igen, nem, tartózkodott, nem szavazott)",
+    "ha ilyen nem készül, ennek közlése; a képviselők szavazata közfeladatuk ellátásával összefüggő, közérdekből nyilvános adat"
+   ],
+   "prioritas": 1,
+   "tablazat": true,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "testulet-jelenleti-ivek",
+   "kategoria": "Képviselő-testület",
+   "cim": "Jelenléti ívek",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "nem",
+   "kockazat": "Személyes adatra hivatkozás",
+   "pontok": [
+    "a Képviselő-testület és bizottságai {idoszak} tartott üléseinek jelenléti ívei; a magánszemélyek adatait kitakarva, a képviselők, bizottsági tagok és hivatali munkatársak nevét meghagyva"
+   ],
+   "prioritas": 3,
+   "tablazat": false,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "testulet-felvetelek",
+   "kategoria": "Képviselő-testület",
+   "cim": "Vágatlan hang- és videófelvételek",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "reszben",
+   "kockazat": "„Nem őrizzük meg”",
+   "pontok": [
+    "a Képviselő-testület {idoszak} tartott üléseiről készült vágatlan hang- és videófelvételek letöltési hivatkozással",
+    "a felvételek megőrzésének rendje (meddig, milyen szabályzat alapján)"
+   ],
+   "prioritas": 3,
+   "tablazat": false,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "testulet-interpellaciok",
+   "kategoria": "Képviselő-testület",
+   "cim": "Interpellációk és kérdések, írásos válaszokkal",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "reszben",
+   "kockazat": "–",
+   "pontok": [
+    "a képviselők által {idoszak} benyújtott interpellációk és kérdések, valamint az azokra adott írásos válaszok"
+   ],
+   "prioritas": 2,
+   "tablazat": false,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "testulet-zart-ulesek",
+   "kategoria": "Képviselő-testület",
+   "cim": "Zárt ülésen hozott döntések",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "reszben",
+   "kockazat": "A vita titkos, a döntés közérdekű adatai megismerhetők",
+   "pontok": [
+    "a Képviselő-testület {idoszak} zárt ülésen hozott határozatai, a magánszemélyek személyes adatainak kitakarásával",
+    "zárt ülésenként a zárt ülés elrendelésének jogalapja"
+   ],
+   "prioritas": 1,
+   "tablazat": false,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "bizottsag-jegyzokonyvek",
+   "kategoria": "Bizottságok",
+   "cim": "Bizottsági jegyzőkönyvek",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "reszben",
+   "kockazat": "Hónapok késéssel vagy sehogy",
+   "pontok": [
+    "a Képviselő-testület valamennyi bizottságának {idoszak} tartott üléseiről készült jegyzőkönyvek és meghívók napirenddel"
+   ],
+   "prioritas": 1,
+   "tablazat": false,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "bizottsag-hatarozatok",
+   "kategoria": "Bizottságok",
+   "cim": "Bizottsági határozatok és név szerinti szavazás",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "reszben",
+   "kockazat": "–",
+   "pontok": [
+    "a bizottságok {idoszak} hozott határozatai",
+    "bizottsági tagonkénti szavazati adatok, ha rögzítik"
+   ],
+   "prioritas": 1,
+   "tablazat": true,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "bizottsag-atruhazott",
+   "kategoria": "Bizottságok",
+   "cim": "Átruházott hatáskörben hozott bizottsági döntések",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "reszben",
+   "kockazat": "Nem kerülnek a testület elé",
+   "pontok": [
+    "a bizottságok által {idoszak} átruházott hatáskörben hozott döntések listája (dátum, tárgy, összeg, kedvezményezett, ha jogi személy) és szövege"
+   ],
+   "prioritas": 1,
+   "tablazat": true,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "bizottsag-tagok",
+   "kategoria": "Bizottságok",
+   "cim": "Bizottsági tagok névsora külsős tagokkal",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "igen",
+   "kockazat": "–",
+   "pontok": [
+    "a bizottságok tagjainak névsora (külső tagokkal), megválasztásuk időpontjával és tiszteletdíjukkal"
+   ],
+   "prioritas": 3,
+   "tablazat": false,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "polgarmester-atruhazott",
+   "kategoria": "Polgármester és jegyző",
+   "cim": "Átruházott hatáskörben hozott polgármesteri döntések",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "reszben",
+   "kockazat": "Csak összesítő tájékoztató készül",
+   "pontok": [
+    "a polgármester által {idoszak} átruházott hatáskörben hozott döntések teljes listája (dátum, tárgy, összeg, kedvezményezett, ha jogi személy) és a döntések szövege"
+   ],
+   "prioritas": 1,
+   "tablazat": true,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "utasitasok-szabalyzatok",
+   "kategoria": "Polgármester és jegyző",
+   "cim": "Polgármesteri és jegyzői utasítások, szabályzatok",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "reszben",
+   "kockazat": "„Belső használatú”",
+   "pontok": [
+    "a hatályos polgármesteri és jegyzői utasítások, valamint a hivatal belső szabályzatai (különösen: SZMSZ, beszerzési, iratkezelési, adatvédelmi, közérdekű adatigénylési, gépjármű- és telefonhasználati szabályzat)"
+   ],
+   "prioritas": 2,
+   "tablazat": false,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "levelezes-allami-szervekkel",
+   "kategoria": "Polgármester és jegyző",
+   "cim": "Hivatalos levelezés állami szervekkel",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "nem",
+   "kockazat": "Döntés-előkészítő adatra hivatkozás",
+   "pontok": [
+    "a polgármester és a jegyző {idoszak} folytatott hivatalos levelezése a Pest Vármegyei Kormányhivatallal, minisztériumokkal és állami tulajdonú gazdasági társaságokkal, lezárt ügyekben"
+   ],
+   "prioritas": 2,
+   "tablazat": false,
+   "dontes_elokeszito": true
+  },
+  {
+   "id": "belso-feljegyzesek",
+   "kategoria": "Polgármester és jegyző",
+   "cim": "Belső feljegyzések, emlékeztetők lezárt ügyekben",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "nem",
+   "kockazat": "A döntés előtt a megtagadás jogszerű lehet",
+   "pontok": [
+    "a {idoszak} lezárt képviselő-testületi döntésekhez kapcsolódó belső feljegyzések és egyeztetési emlékeztetők"
+   ],
+   "prioritas": 3,
+   "tablazat": false,
+   "dontes_elokeszito": true
+  },
+  {
+   "id": "hivatalos-programok",
+   "kategoria": "Polgármester és jegyző",
+   "cim": "A polgármester hivatalos programjai",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "nem",
+   "kockazat": "„Nem vezetünk ilyet”",
+   "pontok": [
+    "a polgármester és az alpolgármesterek hivatalos programjai, tárgyalásai {idoszak} (dátum, partner szervezet, tárgy)"
+   ],
+   "prioritas": 3,
+   "tablazat": true,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "vagyonkataszter",
+   "kategoria": "Vagyongazdálkodás",
+   "cim": "Vagyonkataszter",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "reszben",
+   "kockazat": "Terjedelemre és költségre hivatkozás",
+   "pontok": [
+    "az önkormányzati ingatlanvagyon-kataszter aktuális állapota (helyrajzi szám, cím, megnevezés, terület, forgalomképesség, hasznosítás módja, könyv szerinti érték)"
+   ],
+   "prioritas": 2,
+   "tablazat": true,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "ertekbecslesek",
+   "kategoria": "Vagyongazdálkodás",
+   "cim": "Értékbecslések",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "nem",
+   "kockazat": "Üzleti titok, döntés-előkészítés",
+   "pontok": [
+    "a {idoszak} lezárt ingatlan-értékesítésekhez és -bérbeadásokhoz készült értékbecslések"
+   ],
+   "prioritas": 2,
+   "tablazat": false,
+   "dontes_elokeszito": true
+  },
+  {
+   "id": "ertekbecsloi-megbizasok",
+   "kategoria": "Vagyongazdálkodás",
+   "cim": "Értékbecslői megbízások és díjak",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "reszben",
+   "kockazat": "–",
+   "pontok": [
+    "az önkormányzat által {idoszak} adott értékbecslői megbízások: értékbecslő neve, tárgy, díj, megbízási szerződés"
+   ],
+   "prioritas": 3,
+   "tablazat": true,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "berleti-szerzodesek",
+   "kategoria": "Vagyongazdálkodás",
+   "cim": "Bérleti szerződések",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "reszben",
+   "kockazat": "Személyes adat; a vagyonadatok nyilvánosak",
+   "pontok": [
+    "az önkormányzati ingatlanokra {idoszak} hatályos bérleti szerződések listája: ingatlan, bérlő (jogi személy neve; magánszemélynél kitakarva), havi díj, időtartam, a bérbeadás módja (pályázat vagy kijelölés)"
+   ],
+   "prioritas": 1,
+   "tablazat": true,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "palyazati-hirdetmenyek",
+   "kategoria": "Vagyongazdálkodás",
+   "cim": "Vagyonpályázatok hirdetményei",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "igen",
+   "kockazat": "–",
+   "pontok": [
+    "az önkormányzati vagyon értékesítésére és bérbeadására {idoszak} kiírt pályázatok hirdetményei és kiírásai"
+   ],
+   "prioritas": 3,
+   "tablazat": false,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "palyazati-jegyzokonyvek",
+   "kategoria": "Vagyongazdálkodás",
+   "cim": "Pályázati bontási és licitjegyzőkönyvek, értékelések",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "nem",
+   "kockazat": "Üzleti titok az ajánlatokban",
+   "pontok": [
+    "a {idoszak} lezárt vagyonpályázatok bontási jegyzőkönyvei, licitjegyzőkönyvei és értékelő összegzései; az ajánlattevők üzleti titkának kitakarásával, a nyertes ajánlat és ár meghagyásával"
+   ],
+   "prioritas": 1,
+   "tablazat": false,
+   "dontes_elokeszito": true
+  },
+  {
+   "id": "palyazati-kerdesek",
+   "kategoria": "Vagyongazdálkodás",
+   "cim": "Pályázat alatti kérdések és válaszok",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "nem",
+   "kockazat": "„Nem iktattuk”",
+   "pontok": [
+    "a {idoszak} kiírt vagyonpályázatok során beérkezett kérdések és az azokra adott válaszok"
+   ],
+   "prioritas": 3,
+   "tablazat": false,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "megtekintesek",
+   "kategoria": "Vagyongazdálkodás",
+   "cim": "Megtekintések és érdeklődések száma",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "nem",
+   "kockazat": "Személyes adat",
+   "pontok": [
+    "a {idoszak} kiírt vagyonpályázatoknál a helyszíni megtekintések és az írásbeli érdeklődések száma pályázatonként (személyes adat nélkül)"
+   ],
+   "prioritas": 3,
+   "tablazat": true,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "adasveteli-szerzodesek",
+   "kategoria": "Vagyongazdálkodás",
+   "cim": "Adásvételi és bérleti szerződések (lezárt ügyletek)",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "reszben",
+   "kockazat": "–",
+   "pontok": [
+    "az önkormányzati ingatlanok {idoszak} megkötött adásvételi szerződései (vevő: jogi személy neve; magánszemélynél kitakarva), vételár, a kiválasztás módja"
+   ],
+   "prioritas": 1,
+   "tablazat": false,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "koltsegvetes-reszletek",
+   "kategoria": "Pénzügyek",
+   "cim": "Költségvetés és módosítások táblázatban",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "igen",
+   "kockazat": "–",
+   "pontok": [
+    "a 2026. évi költségvetési rendelet és módosításainak mellékletei táblázatkezelő formátumban"
+   ],
+   "prioritas": 3,
+   "tablazat": true,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "nagy-erteku-szerzodesek",
+   "kategoria": "Pénzügyek",
+   "cim": "Nagy értékű szerződések",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "igen",
+   "kockazat": "Hiányos közzététel",
+   "pontok": [
+    "az önkormányzat és a hivatal által {idoszak} kötött, a közzétételi értékhatárt elérő szerződések listája (partner, tárgy, érték, időtartam) és a szerződések szövege"
+   ],
+   "prioritas": 1,
+   "tablazat": true,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "kifizetesek",
+   "kategoria": "Pénzügyek",
+   "cim": "Kifizetések listája",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "nem",
+   "kockazat": "Terjedelem, költségtérítés",
+   "pontok": [
+    "az önkormányzat és a hivatal {idoszak} teljesített kifizetéseinek listája: kedvezményezett (jogi személy neve; magánszemélynél kitakarva), összeg, dátum, jogcím (főkönyvi kivonat vagy kifizetési napló exportja)"
+   ],
+   "prioritas": 2,
+   "tablazat": true,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "tamogatasok",
+   "kategoria": "Pénzügyek",
+   "cim": "Nyújtott támogatások",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "reszben",
+   "kockazat": "–",
+   "pontok": [
+    "az önkormányzat által {idoszak} nyújtott támogatások: kedvezményezett, cél, összeg, a döntés száma, elszámolás állapota"
+   ],
+   "prioritas": 2,
+   "tablazat": true,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "ceges-szerzodesek",
+   "kategoria": "Pénzügyek",
+   "cim": "Önkormányzati cégek szerződései és beszámolói",
+   "adatkezelo": "onkormanyzati_cegek",
+   "kozzetetel": "reszben",
+   "kockazat": "„Nem közfeladat” (pedig közpénzből működnek)",
+   "pontok": [
+    "a társaság által {idoszak} kötött, 5 millió forintot elérő szerződések listája és szövege",
+    "a társaság legutóbbi éves beszámolója és üzleti terve"
+   ],
+   "prioritas": 2,
+   "tablazat": true,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "torvenyessegi-felugyelet",
+   "kategoria": "Más szervek",
+   "cim": "Törvényességi felügyeleti iratok",
+   "adatkezelo": "kormanyhivatal",
+   "kozzetetel": "nem",
+   "kockazat": "Folyamatban lévő eljárásra hivatkozás",
+   "pontok": [
+    "a Pest Vármegyei Kormányhivatal által Szentendre Város Önkormányzatával szemben {idoszak} kiadott törvényességi felhívások és az önkormányzat válaszai, lezárt ügyekben"
+   ],
+   "prioritas": 1,
+   "tablazat": false,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "bekuldott-jegyzokonyvek",
+   "kategoria": "Más szervek",
+   "cim": "A testületi jegyzőkönyvek beküldött példányai",
+   "adatkezelo": "kormanyhivatal",
+   "kozzetetel": "nem",
+   "kockazat": "–",
+   "pontok": [
+    "Szentendre Város Önkormányzata Képviselő-testületének és bizottságainak a Kormányhivatalhoz {idoszak} felterjesztett jegyzőkönyvei"
+   ],
+   "prioritas": 3,
+   "tablazat": false,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "epitesugyi-iratok",
+   "kategoria": "Más szervek",
+   "cim": "Építésügyi és örökségvédelmi döntések",
+   "adatkezelo": "epitesugyi_hatosag",
+   "kozzetetel": "nem",
+   "kockazat": "Személyes adat, ügyféli jogállás hiánya",
+   "pontok": [
+    "Szentendre közigazgatási területén {idoszak} kiadott építési és örökségvédelmi engedélyek és kötelezések listája (helyrajzi szám, tárgy, döntés), magánszemély építtető adatai nélkül"
+   ],
+   "prioritas": 3,
+   "tablazat": true,
+   "dontes_elokeszito": false
+  },
+  {
+   "id": "allami-elovasarlas",
+   "kategoria": "Más szervek",
+   "cim": "Állami elővásárlási nyilatkozatok",
+   "adatkezelo": "mnv",
+   "kozzetetel": "nem",
+   "kockazat": "Döntés-előkészítő adat",
+   "pontok": [
+    "Szentendre közigazgatási területén lévő ingatlanokra {idoszak} tett állami elővásárlási nyilatkozatok"
+   ],
+   "prioritas": 3,
+   "tablazat": false,
+   "dontes_elokeszito": true
+  },
+  {
+   "id": "igenylesek-nyilvantartasa",
+   "kategoria": "Igénylésfigyelő",
+   "cim": "Közérdekű adatigénylések nyilvántartása (név nélkül)",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "reszben",
+   "kockazat": "„Ilyen nyilvántartás nincs”; személyes adatra hivatkozás",
+   "pontok": [
+    "a hivatalhoz {idoszak} beérkezett közérdekű adatigénylések listája a meglévő iktatási adatok alapján: a beérkezés dátuma, az igényelt adat tárgya, az ügy állapota (teljesítve, részben teljesítve, elutasítva, folyamatban) és a teljesítés vagy elutasítás időpontja, az igénylők személyes adatai nélkül",
+    "ha ilyen összesítés nem készül, az iktatórendszer erre vonatkozó, meglévő kivonata",
+    "azon igénylések megjelölése, amelyek alapján kiadott adatokat a hivatal a honlapján közzétette, a közzététel helyével"
+   ],
+   "prioritas": 1,
+   "tablazat": true,
+   "dontes_elokeszito": false,
+   "tervezett": "2027-02-01",
+   "megjegyzes": "Évente, a NAIH-nak szóló január 31-i összesítés után; negyedévente rövid frissítés."
+  },
+  {
+   "id": "elutasitasok-nyilvantartasa",
+   "kategoria": "Igénylésfigyelő",
+   "cim": "Az elutasított igénylések nyilvántartása indokokkal",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "nem",
+   "kockazat": "Személyes adatra hivatkozás",
+   "pontok": [
+    "az Infotv. 30. § (3) bekezdése szerint vezetett nyilvántartásnak a {idoszak} beérkezett kérelmekre vonatkozó része: az elutasított kérelmek tárgya és az elutasítás indoka, személyes adatok nélkül",
+    "a Nemzeti Adatvédelmi és Információszabadság Hatóságnak e nyilvántartásról adott legutóbbi tájékoztatás"
+   ],
+   "prioritas": 1,
+   "tablazat": true,
+   "dontes_elokeszito": false,
+   "tervezett": "2027-02-01"
+  },
+  {
+   "id": "kiadott-adatok",
+   "kategoria": "Igénylésfigyelő",
+   "cim": "Igénylésre már kiadott, de közzé nem tett adatok",
+   "adatkezelo": "hivatal",
+   "kozzetetel": "nem",
+   "kockazat": "Terjedelem, költségtérítés",
+   "pontok": [
+    "a(z) [TÁRGY: az igénylésfigyelő alapján, jóváhagyáskor kitöltendő] tárgyú, {idoszak} teljesített közérdekű adatigénylés alapján kiadott adatok és dokumentumok, abban a formában, ahogyan az igénylő megkapta, a személyes adatok kitakarásával"
+   ],
+   "prioritas": 2,
+   "tablazat": false,
+   "dontes_elokeszito": false,
+   "tervezett": "2027-03-01",
+   "megjegyzes": "Témánként, fontossági sorrendben, a heti korláton belül; előtte udvarias felhívás a közzétételre."
+  }
+ ]
+}

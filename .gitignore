@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+data/cache/
+data/adattar.sqlite
+logs/
+.env
+data/adatigenyles/
+pipeline/adatigenyles/szakertok.json
+data/mentes-tmp/

@@ -1,0 +1,43 @@
+# /etc/caddy/Caddyfile – a Caddy automatikusan intézi a HTTPS-tanúsítványt.
+szentendrei.hu {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+
+	# API: az élő végpontok a Python-alkalmazáshoz mennek, minden más statikus fájl.
+	handle /api/* {
+		@elo path /api/v1/kereses* /api/v1/kerdes /api/v1/szakerto /api/v1/docs* /api/v1/openapi.json
+		reverse_proxy @elo 127.0.0.1:8000
+		header Access-Control-Allow-Origin *
+		root * /srv/szentendrei/repo/site
+		file_server
+	}
+
+	# Weboldal
+	handle {
+		root * /srv/szentendrei/repo/site
+		try_files {path} {path}/ /index.html
+		file_server
+	}
+
+	# GDPR: az IP-címet csonkolva naplózzuk, és 7 napig őrizzük.
+	log {
+		output file /var/log/caddy/szentendrei.log {
+			roll_keep_for 168h
+		}
+		format filter {
+			request>remote_ip ip_mask 16 32
+			request>client_ip ip_mask 16 32
+			request>headers>Cookie delete
+		}
+	}
+}
+
+www.szentendrei.hu {
+	redir https://szentendrei.hu{uri} permanent
+}

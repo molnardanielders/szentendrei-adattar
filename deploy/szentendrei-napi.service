@@ -1,0 +1,11 @@
+[Unit]
+Description=szentendrei.hu napi adatfrissites
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=szentendrei
+WorkingDirectory=/srv/szentendrei/repo
+ExecStart=/srv/szentendrei/repo/deploy/napi-futas.sh
+TimeoutStartSec=3h

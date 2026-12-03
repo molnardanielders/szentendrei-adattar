@@ -1,0 +1,11 @@
+[Unit]
+Description=szentendrei.hu napi titkositott mentes masik EU-orszagba
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=szentendrei
+WorkingDirectory=/srv/szentendrei/repo
+EnvironmentFile=/etc/szentendrei/env
+ExecStart=/srv/szentendrei/repo/deploy/mentes.sh

@@ -1,0 +1,11 @@
+[Unit]
+Description=szentendrei.hu adatigenyles: valaszok beolvasasa, hataridok ellenorzese
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=szentendrei
+WorkingDirectory=/srv/szentendrei/repo
+EnvironmentFile=/etc/szentendrei/env
+ExecStart=/bin/sh -c '.venv/bin/python -m pipeline.adatigenyles beolvas && .venv/bin/python -m pipeline.adatigenyles ellenoriz && .venv/bin/python -m pipeline.adatigenyles publikal'

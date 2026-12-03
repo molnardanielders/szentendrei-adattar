@@ -1,0 +1,45 @@
+{
+  "igenylo": {
+    "nev": "Molnár Dániel Ders",
+    "szervezet": null,
+    "email": "adatigenyles@szentendrei.hu",
+    "_megjegyzes": "Szervezet később megadható; addig az igénylő a természetes személy."
+  },
+  "alap_idoszak": "2026. január 1. és az igénylés napja között",
+  "korlat": {
+    "uj_igenyles_hetente": 3,
+    "_megjegyzes": "A Szentendrei Közös Önkormányzati Hivatal 2022-ben 36 kérelmet kapott egész évben. Heti 3 új igénylés ennek többszöröse; ennél többel a hivatal költségtérítést állapíthat meg (Infotv. 29. § (3)), és a projekt hitelessége is sérülhet."
+  },
+  "adatkezelok": {
+    "hivatal": {
+      "nev": "Szentendrei Közös Önkormányzati Hivatal, Jegyzői Iroda",
+      "email": "jegyzo@szentendre.hu",
+      "megszolitas": "Tisztelt Jegyző Úr!",
+      "forras": "A hivatal közzétételi listája szerint a közérdekű adatigényléseket a Jegyzői Iroda intézi, e-mail: jegyzo@szentendre.hu. Ellenőrizve: 2026. október 31.; első küldés előtt újra ellenőrizendő."
+    },
+    "kormanyhivatal": {
+      "nev": "Pest Vármegyei Kormányhivatal",
+      "email": null,
+      "megszolitas": "Tisztelt Kormánymegbízott Úr!",
+      "forras": "ELLENŐRIZENDŐ: a kormányhivatal közérdekű adatigénylési címe."
+    },
+    "epitesugyi_hatosag": {
+      "nev": "Az illetékes építésügyi / örökségvédelmi hatóság",
+      "email": null,
+      "megszolitas": "Tisztelt Hatóság!",
+      "forras": "ELLENŐRIZENDŐ: melyik hatóság illetékes Szentendrén az adott ügytípusban."
+    },
+    "onkormanyzati_cegek": {
+      "nev": "Szentendre Város Önkormányzatának gazdasági társaságai",
+      "email": null,
+      "megszolitas": "Tisztelt Ügyvezető!",
+      "forras": "ELLENŐRIZENDŐ: a cégek listája és címei (a hivatal közzétételi listájából)."
+    },
+    "mnv": {
+      "nev": "MNV Zrt. / illetékes minisztérium",
+      "email": null,
+      "megszolitas": "Tisztelt Címzett!",
+      "forras": "ELLENŐRIZENDŐ."
+    }
+  }
+}

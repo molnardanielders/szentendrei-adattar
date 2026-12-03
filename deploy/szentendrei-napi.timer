@@ -1,0 +1,10 @@
+[Unit]
+Description=szentendrei.hu napi adatfrissites - minden hajnalban
+
+[Timer]
+OnCalendar=*-*-* 04:30:00 Europe/Budapest
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
