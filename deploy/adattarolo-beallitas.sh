@@ -39,11 +39,15 @@ cd $ADATOK
 $SU git config core.sshCommand "$SSHCMD"
 $SU git config user.name "szentendrei.hu adatrobot"
 $SU git config user.email "adat@szentendrei.hu"
+# Az eddigi adat átmásolása (meglévő fájlt nem ír felül; újrafuttatható).
 for d in rendeletek szoveg futasok; do
-  [ -d $REPO/data/$d ] && $SU mkdir -p $d && $SU cp -an $REPO/data/$d/. $d/
+  if [ -d $REPO/data/$d ]; then $SU mkdir -p $d && $SU cp -a --update=none $REPO/data/$d/. $d/; fi
 done
-[ -d $REPO/site/api/v1 ] && $SU mkdir -p api/v1 && $SU cp -an $REPO/site/api/v1/. api/v1/
-$SU cp -n $REPO/deploy/adatok/README.md $REPO/deploy/adatok/LICENSE .
+if [ -d $REPO/site/api/v1 ]; then $SU mkdir -p api/v1 && $SU cp -a --update=none $REPO/site/api/v1/. api/v1/; fi
+# README és licenc a kódtároló friss változatából (a helyi klón ekkor még régi lehet).
+for f in README.md LICENSE; do
+  [ -f $f ] || $SU git -C $REPO show origin/main:deploy/adatok/$f | $SU tee $f >/dev/null
+done
 $SU git add -A
 $SU git diff --cached --quiet || $SU git commit -q -m "adat: kezdő állapot (átköltözés a kódtárolóból)"
 $SU git push -q -u origin main
