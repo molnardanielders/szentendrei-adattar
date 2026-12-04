@@ -28,11 +28,13 @@ def run(force: bool = False) -> dict:
     (ADATOK / "szoveg").mkdir(parents=True, exist_ok=True)
     allapot = read_json(ALLAPOT, {})
     eredmeny = {"frissitett": [], "hibas": [], "szkennelt": []}
-    listak = [p for mappa in ("rendeletek", "hatarozatok", "tervezetek") for p in sorted((ADATOK / mappa).glob("*.json"))]
+    listak = [p for mappa in ("rendeletek", "hatarozatok", "tervezetek", "hatalyos") for p in sorted((ADATOK / mappa).glob("*.json"))]
     for path in listak:
+        if path.name.startswith("_"):
+            continue
         for t in read_json(path, []):
-            if not t.get("url"):
-                continue
+            if "nextcloud" not in t.get("url", ""):
+                continue  # nincs link, vagy nem a városi fájlmegosztó (pl. Jogszabálytár: hatalyos.py tölti le)
             txt = ADATOK / "szoveg" / f"{t['id']}.txt"
             if txt.exists() and not force:
                 continue  # a kihirdetett rendelet/határozat szövege nem változik; --force újratölti

@@ -8,7 +8,7 @@ import datetime
 import sys
 import traceback
 
-from . import epites, hatarozatok, rendeletek, szovegek, tervezetek
+from . import epites, hatalyos, hatarozatok, rendeletek, szovegek, tervezetek
 from .common import ADATOK, VERSION, log, setup_logging, write_json
 
 
@@ -28,6 +28,11 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("Tervezetek: %s", e)
             futas["lepesek"]["tervezetek"] = {"hiba": str(e)}
+        try:
+            futas["lepesek"]["hatalyos"] = hatalyos.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Hatályos rendeletek: %s", e)
+            futas["lepesek"]["hatalyos"] = {"hiba": str(e)}
         futas["lepesek"]["szovegek"] = szovegek.run()
         futas["lepesek"]["epites"] = epites.run()
         futas["siker"] = True

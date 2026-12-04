@@ -55,6 +55,7 @@
         t.cim,
         `Szám: ${t.szam} · ${t.tipus === "hatarozat" ? "Dátum" : "Kihirdetés"}: ${t.datum || "–"}`,
         `Eredeti dokumentum: ${t.url || "(a város oldalán még nincs link)"}`,
+        ...(t.tipus === "hatalyos" ? [`Egységes szerkezetű szöveg, időállapot: ${t.idoallapot || "a város fájlmegosztóján közzétett változat"}`] : []),
         `Forrás: ${t.forras}`,
         "Letöltve a szentendrei.hu adattárából (CC BY 4.0). Gépi szövegkinyerés: vitás esetben az eredeti dokumentum az irányadó.",
         "", "".padEnd(72, "-"), "",
@@ -100,7 +101,8 @@
     document.querySelectorAll("[data-verzio]").forEach((el) => { el.textContent = "v" + m.verzio; });
     const st = $("#status");
     if (st) {
-      const hat = m.hatarozatok ? `<span class="ok">${esc(m.hatarozatok)} határozat, ebből ${esc(m.hatarozatok_szoveggel)} szöveggel</span>` : "";
+      const hat = (m.hatarozatok ? `<span class="ok">${esc(m.hatarozatok)} határozat, ebből ${esc(m.hatarozatok_szoveggel)} szöveggel</span>` : "") +
+        (m.hatalyos ? `<span class="ok">${esc(m.hatalyos)} hatályos rendelet, a régiek is</span>` : "");
       st.innerHTML =
         `<span class="ok">${esc(m.rendeletek)} rendelet, ebből ${esc(m.teljes_szoveggel)} teljes szöveggel</span>` + hat +
         `<span class="ok">Frissítve: ${esc(huDate(m.frissitve))}</span>`;
@@ -112,6 +114,7 @@
     rendelet: { mappa: "rendeletek", nev: "Rendelet" },
     hatarozat: { mappa: "hatarozatok", nev: "Határozat" },
     tervezet: { mappa: "tervezetek", nev: "Rendelettervezet" },
+    hatalyos: { mappa: "hatalyos", nev: "Hatályos rendelet" },
   };
   // Véleményezési határidő: „2026-12-02T16:00” (budapesti idő) – lejárt-e, és hogyan írjuk ki.
   const hataridoSzoveg = (h) => {
@@ -171,6 +174,8 @@
           <h2>${esc(t.cim)}</h2>
           <div class="meta">${t.tipus === "tervezet"
             ? `${esc(tip)} · ülés: ${esc(huDate(t.datum))}`
+            : t.tipus === "hatalyos"
+            ? `${esc(tip)} · ${esc(t.szam)}${t.datum ? " · kihirdetve: " + esc(huDate(t.datum)) : ""}`
             : `${esc(tip)} · ${esc(t.szam)}${t.datum ? " · " + esc(huDate(t.datum)) : ""}`} ${temak}</div>
           ${snip ? `<p class="snip">${snip}</p>` : ""}
           <div class="links">
@@ -213,6 +218,7 @@
   };
   tablazat("rendeletek", $("#rendeletekBody"), $("#rendeletekSum"), "rendelet");
   tablazat("hatarozatok", $("#hatarozatokBody"), $("#hatarozatokSum"), "határozat");
+  tablazat("hatalyos", $("#hatalyosBody"), $("#hatalyosSum"), "hatályos rendelet");
 
   // --- rendelettervezetek: kezdőlapi doboz (ha most véleményezhető) és táblázat ---
   const tervezetSor = (t) => `<li><a href="${esc(safeUrl(t.url || t.forras))}" rel="noopener">${esc(t.cim.replace(/^Rendelettervezet – /, ""))}</a>

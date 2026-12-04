@@ -35,7 +35,7 @@ def fts_kifejezes(q: str) -> str:
     return " OR ".join(f'"{s[:6]}"*' if len(s) > 6 else f'"{s}"*' for s in szavak)
 
 
-TIPUSOK = ("rendelet", "hatarozat", "tervezet")
+TIPUSOK = ("rendelet", "hatarozat", "tervezet", "hatalyos")
 
 
 def keres(q: str, limit: int, tipus: str | None = None) -> list[dict]:
@@ -57,7 +57,7 @@ def keres(q: str, limit: int, tipus: str | None = None) -> list[dict]:
 
 @app.get("/api/v1/kereses")
 def kereses(q: str, limit: int = 20, tipus: str | None = None):
-    """Teljes szöveges keresés (ékezet nélkül is). tipus: rendelet, hatarozat vagy tervezet (elhagyva: mind)."""
+    """Teljes szöveges keresés (ékezet nélkül is). tipus: rendelet, hatarozat, tervezet vagy hatalyos (elhagyva: mind)."""
     if tipus not in TIPUSOK:
         tipus = None
     return {"kerdes": q, "tipus": tipus, "talalatok": keres(q, max(1, min(limit, 50)), tipus)}

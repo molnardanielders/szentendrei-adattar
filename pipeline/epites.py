@@ -17,7 +17,7 @@ from .common import ADATOK, DB_PATH, SITE_API, VERSION, log, read_json, setup_lo
 
 
 # Mappa a statikus API-ban típusonként.
-MAPPA = {"rendelet": "rendeletek", "hatarozat": "hatarozatok", "tervezet": "tervezetek"}
+MAPPA = {"rendelet": "rendeletek", "hatarozat": "hatarozatok", "tervezet": "tervezetek", "hatalyos": "hatalyos"}
 ROMAI = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9, "X": 10, "XI": 11, "XII": 12}
 
 
@@ -34,6 +34,8 @@ def osszegyujt() -> list[dict]:
     tetelek = []
     for mappa in MAPPA.values():
         for path in sorted((ADATOK / mappa).glob("*.json")):
+            if path.name.startswith("_"):
+                continue  # belső állapotfájl
             for t in read_json(path, []):
                 txt = ADATOK / "szoveg" / f"{t['id']}.txt"
                 t = dict(t, szoveg=txt.read_text(encoding="utf-8") if txt.exists() else "")
@@ -83,6 +85,8 @@ def api_epit(tetelek: list[dict]) -> bool:
         "hatarozatok": len(hat),
         "hatarozatok_szoveggel": sum(1 for t in hat if t["szoveg"]),
         "tervezetek": sum(1 for t in tetelek if t["tipus"] == "tervezet"),
+        "hatalyos": sum(1 for t in tetelek if t["tipus"] == "hatalyos"),
+        "hatalyos_szoveggel": sum(1 for t in tetelek if t["tipus"] == "hatalyos" and t["szoveg"]),
         "forrasok": sorted({t["forras"] for t in tetelek}),
         "licenc": "Az adattár adatai CC BY 4.0 licenccel, a forrás megjelölésével szabadon felhasználhatók; a kód licence EUPL-1.2.",
         "licenc_adat": "CC-BY-4.0",

@@ -136,3 +136,25 @@ def test_tervezetek():
     assert t["velemeny_email"] == "jegyzo@szentendre.hu"
     assert t["url"] == "https://ph.szentendre.hu/nextcloud/index.php/s/TTT"
     assert t["id"].startswith("tervezet-2026-12-17-pirotechnikai")
+
+
+def test_hatalyos_lista_es_jogszabalytar():
+    from pipeline import hatalyos
+    html = """<main>
+    <p><strong>Szentendre Város Önkormányzata Képviselő-testületének 4/2026. (II. 17.) önkormányzati rendelete a költségvetésről</strong></p>
+    <a href="https://or.njt.hu/eli/731290/r/2026/4">Rendelet</a>
+    <p><strong>Szentendre Város Önkormányzat Képviselő-testületének 12/2010. (IV.15.) Önk. sz. rendelete az állattartásról</strong></p>
+    <a href="https://njt.jog.gov.hu/jogszabaly/2010-12-SP-5Y420.0">Rendelet</a>
+    <p><strong>Társulási hulladékgazdálkodási terv</strong></p>
+    <a href="https://ph.szentendre.hu/nextcloud/index.php/s/ABC">Rendelet</a></main>"""
+    lista = {t["id"]: t for t in hatalyos.parse(html)}
+    assert lista["hatalyos-2026-04"]["njt_url"] == "https://njt.jog.gov.hu/jogszabaly/2026-4-SP-5Y420"
+    assert lista["hatalyos-2010-12"]["njt_url"] == "https://njt.jog.gov.hu/jogszabaly/2010-12-SP-5Y420"  # „.0” nélkül
+    assert lista["hatalyos-2010-12"]["datum"] == "2010-04-15"
+    assert lista["hatalyos-egyeb-ABC"]["njt_url"] == ""
+    njt = """<div id="jogszab"><div class="changeVersionParent">x</div><h1>Cím</h1><div class="hataly">2026.11.04.</div>
+    <div class="szakasz">1. § A rendelet <span class="fnSup">1</span> hatálya kiterjed mindenkire, aki Szentendrén lakik vagy itt dolgozik, és ezt a mondatot elég hosszúra írjuk.</div>
+    <a class="resource_link" href="/document/aa/x.pdf">1. melléklet</a><div class="footnote">1 Módosította a 16/2026. rendelet.</div></div>"""
+    idoallapot, szoveg, mell = hatalyos.njt_szoveg(njt)
+    assert idoallapot == "2026-11-04" and mell == ["https://njt.jog.gov.hu/document/aa/x.pdf"]
+    assert "A rendelet [1] hatálya" in szoveg and "Lábjegyzetek" in szoveg and "changeVersion" not in szoveg
