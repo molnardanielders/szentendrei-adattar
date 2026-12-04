@@ -53,7 +53,7 @@
       const t = await (await fetch(a.href)).json();
       const fej = [
         t.cim,
-        `Szám: ${t.szam} · Kihirdetés: ${t.datum}`,
+        `Szám: ${t.szam} · ${t.tipus === "hatarozat" ? "Dátum" : "Kihirdetés"}: ${t.datum || "–"}`,
         `Eredeti dokumentum: ${t.url || "(a város oldalán még nincs link)"}`,
         `Forrás: ${t.forras}`,
         "Letöltve a szentendrei.hu adattárából (CC BY 4.0). Gépi szövegkinyerés: vitás esetben az eredeti dokumentum az irányadó.",
@@ -100,29 +100,47 @@
     document.querySelectorAll("[data-verzio]").forEach((el) => { el.textContent = "v" + m.verzio; });
     const st = $("#status");
     if (st) {
+      const hat = m.hatarozatok ? `<span class="ok">${esc(m.hatarozatok)} határozat, ebből ${esc(m.hatarozatok_szoveggel)} szöveggel</span>` : "";
       st.innerHTML =
-        `<span class="ok">${esc(m.rendeletek)} rendelet, ebből ${esc(m.teljes_szoveggel)} teljes szöveggel</span>` +
-        `<span class="ok">Frissítve: ${esc(huDate(m.frissitve))}</span>` +
-        `<span>Határozatok, ülések: hamarosan</span>`;
+        `<span class="ok">${esc(m.rendeletek)} rendelet, ebből ${esc(m.teljes_szoveggel)} teljes szöveggel</span>` + hat +
+        `<span class="ok">Frissítve: ${esc(huDate(m.frissitve))}</span>`;
     }
   });
+
+  // Típusonként: a statikus API mappája és a megnevezés.
+  const TIPUS = {
+    rendelet: { mappa: "rendeletek", nev: "Rendelet" },
+    hatarozat: { mappa: "hatarozatok", nev: "Határozat" },
+  };
+  const adatUrl = (t) => `/api/v1/${(TIPUS[t.tipus] || TIPUS.rendelet).mappa}/${encodeURIComponent(t.id)}.json`;
+  const letoltoLinkek = (t, rovid) => {
+    const u = adatUrl(t);
+    return (t.van_szoveg ? `<a href="${u}" data-szoveg="${esc(t.id)}">${rovid ? "TXT" : "Szöveg letöltése (TXT)"}</a>${rovid ? " · " : ""}` : "") +
+      `<a href="${u}" download="${esc(t.id)}.json">${rovid ? "JSON" : "Adat letöltése (JSON)"}</a>`;
+  };
+  const nincsLink = (t) => t.tipus === "hatarozat"
+    ? "A város oldalán ennél a határozatnál üres a link"
+    : "Az eredeti dokumentum linkje még nincs a város oldalán";
 
   // --- kereső (kezdőlap) ---
   const form = $("#keresoForm");
   if (form) {
     const input = $("#q"), out = $("#talalatok");
+    const tipusMezo = () => document.querySelector('input[name="tipus"]:checked')?.value || "";
     const run = async (q, push) => {
       q = q.trim();
+      const tipus = tipusMezo();
       if (push) {
         const u = new URL(location.href);
         if (q) u.searchParams.set("q", q); else u.searchParams.delete("q");
+        if (tipus) u.searchParams.set("tipus", tipus); else u.searchParams.delete("tipus");
         history.pushState(null, "", u);
       }
       document.title = q ? `${q} – szentendrei.hu` : "szentendrei.hu – ami nyilvános, az kereshető";
       if (!q) { out.innerHTML = ""; return; }
       out.innerHTML = `<p class="sum">Keresés…</p>`;
       try {
-        const r = await fetch(`/api/v1/kereses?q=${encodeURIComponent(q)}&limit=30`);
+        const r = await fetch(`/api/v1/kereses?q=${encodeURIComponent(q)}&limit=30${tipus ? "&tipus=" + tipus : ""}`);
         if (!r.ok) throw new Error(r.status);
         const d = await r.json();
         out.innerHTML = render(q, d.talalatok || []);
@@ -134,46 +152,55 @@
     const render = (q, list) => {
       if (!list.length) {
         return `<p class="sum" tabindex="-1">Nincs találat erre: <strong>${esc(q)}</strong>.</p>
-          <div class="empty-box">Próbálj rövidebb vagy más szót (pl. „parkolás”, „költségvetés”). Egyelőre a 2026-os rendeletekben keresünk; a határozatok és az ülések később jönnek.</div>`;
+          <div class="empty-box">Próbálj rövidebb vagy más szót (pl. „parkolás”, „költségvetés”). Egyelőre a 2026-os rendeletekben és határozatokban keresünk; az ülések később jönnek.</div>`;
       }
       const items = list.map((t) => {
         const snip = esc(t.reszlet || "").replace(/\[/g, "<mark>").replace(/\]/g, "</mark>");
         const temak = (t.temak || "").split(" ").filter(Boolean).map((x) => `<span class="tag">${esc(x)}</span>`).join("");
         const mell = (t.mellekletek || []).map((m, i) => `<a href="${esc(safeUrl(m))}" rel="noopener">Melléklet${t.mellekletek.length > 1 ? " " + (i + 1) : ""}</a>`).join("");
+        const tip = (TIPUS[t.tipus] || TIPUS.rendelet).nev;
         return `<article class="hit">
           <h2>${esc(t.cim)}</h2>
-          <div class="meta">${esc(t.szam)} · ${esc(huDate(t.datum))} ${temak}</div>
+          <div class="meta">${esc(tip)} · ${esc(t.szam)}${t.datum ? " · " + esc(huDate(t.datum)) : ""} ${temak}</div>
           ${snip ? `<p class="snip">${snip}</p>` : ""}
           <div class="links">
-            ${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">Eredeti dokumentum</a>` : `<span class="err">Az eredeti dokumentum linkje még nincs a város oldalán</span>`}
+            ${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">Eredeti dokumentum</a>` : `<span class="err">${nincsLink(t)}</span>`}
             ${mell}
-            ${t.van_szoveg ? `<a href="/api/v1/rendeletek/${encodeURIComponent(t.id)}.json" data-szoveg="${esc(t.id)}">Szöveg letöltése (TXT)</a>` : ""}
-            <a href="/api/v1/rendeletek/${encodeURIComponent(t.id)}.json" download="${esc(t.id)}.json">Adat letöltése (JSON)</a>
+            ${letoltoLinkek(t, false)}
           </div>
         </article>`;
       }).join("");
       return `<p class="sum" tabindex="-1">${list.length} találat erre: <strong>${esc(q)}</strong>. A pontos szöveg mindig az eredeti dokumentumban van.</p>${items}`;
     };
     form.addEventListener("submit", (ev) => { ev.preventDefault(); run(input.value, true); });
+    document.querySelectorAll('input[name="tipus"]').forEach((r) => r.addEventListener("change", () => { if (input.value.trim()) run(input.value, true); }));
     document.querySelectorAll(".ideas a").forEach((a) => a.addEventListener("click", (ev) => {
       ev.preventDefault(); input.value = a.dataset.q; run(a.dataset.q, true);
     }));
-    const fromUrl = () => { const q = new URL(location.href).searchParams.get("q") || ""; input.value = q; run(q, false); };
+    const fromUrl = () => {
+      const u = new URL(location.href);
+      const q = u.searchParams.get("q") || "";
+      const tipus = u.searchParams.get("tipus") || "";
+      const radio = document.querySelector(`input[name="tipus"][value="${TIPUS[tipus] ? tipus : ""}"]`);
+      if (radio) radio.checked = true;
+      input.value = q; run(q, false);
+    };
     addEventListener("popstate", fromUrl);
     fromUrl();
   }
 
   // --- adatforrások oldal: az adattár tartalma ---
-  const tbody = $("#rendeletekBody");
-  if (tbody) {
-    fetch("/api/v1/rendeletek.json", { cache: "no-cache" }).then((r) => r.json()).then((list) => {
-      list.sort((a, b) => (b.datum + b.id).localeCompare(a.datum + a.id));
+  const tablazat = (mappa, tbody, osszeg, nevelo) => {
+    if (!tbody) return;
+    fetch(`/api/v1/${mappa}.json`, { cache: "no-cache" }).then((r) => r.json()).then((list) => {
+      list.sort((a, b) => b.id.localeCompare(a.id));
       tbody.innerHTML = list.map((t) => `<tr>
-        <td>${esc(t.szam)}</td><td>${esc(huDate(t.datum))}</td>
+        <td>${esc(t.szam)}</td><td>${t.datum ? esc(huDate(t.datum)) : "–"}</td>
         <td>${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">${esc(t.cim)}</a>` : esc(t.cim) + ` <span class="pill terv">nincs link</span>`}</td>
-        <td>${t.van_szoveg ? `<a href="/api/v1/rendeletek/${encodeURIComponent(t.id)}.json" data-szoveg="${esc(t.id)}">TXT</a> · ` : ""}<a href="/api/v1/rendeletek/${encodeURIComponent(t.id)}.json" download="${esc(t.id)}.json">JSON</a></td></tr>`).join("");
-      const s = $("#rendeletekSum");
-      if (s) s.textContent = `${list.length} rendelet, ebből ${list.filter((t) => t.van_szoveg).length} teljes szöveggel.`;
+        <td>${letoltoLinkek(t, true)}</td></tr>`).join("");
+      if (osszeg) osszeg.textContent = `${list.length} ${nevelo}, ebből ${list.filter((t) => t.van_szoveg).length} szöveggel.`;
     }).catch(() => { tbody.innerHTML = `<tr><td colspan="4" class="err">Az adattár most nem érhető el.</td></tr>`; });
-  }
+  };
+  tablazat("rendeletek", $("#rendeletekBody"), $("#rendeletekSum"), "rendelet");
+  tablazat("hatarozatok", $("#hatarozatokBody"), $("#hatarozatokSum"), "határozat");
 })();

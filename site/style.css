@@ -70,6 +70,9 @@ form.search:focus-within{border-color:var(--danube)}
 form.search input{flex:1;min-width:0;font:inherit;color:var(--ink);background:transparent;border:0;padding:8px}
 form.search input:focus{outline:none}
 .btn{font:inherit;font-weight:600;border:0;border-radius:8px;padding:10px 18px;cursor:pointer;background:var(--danube);color:var(--surface)}
+.szuro{display:flex;flex-wrap:wrap;gap:6px 16px;border:0;margin:12px 0 0;padding:0;font-size:14.5px}
+.szuro label{display:flex;align-items:center;gap:6px;cursor:pointer;min-height:32px}
+.szuro input{accent-color:var(--danube);width:18px;height:18px;margin:0}
 .ideas{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
 .ideas a{font-size:14px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:5px 12px;text-decoration:none}
 .ideas a:hover{border-color:var(--danube)}

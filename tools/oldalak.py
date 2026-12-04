@@ -90,7 +90,7 @@ OLDALAK = {
                    """<div class="wrap">
   <div class="hello">
     <h1>Keress Szentendre nyilvános adataiban.</h1>
-    <p>Az önkormányzati rendeletek teljes szövegében keresünk, és minden találat mellé odatesszük az eredeti dokumentumot. Határozatok, ülések és adatigénylések hamarosan.</p>
+    <p>Az önkormányzati rendeletekben és a képviselő-testület határozataiban keresünk, és minden találat mellé odatesszük az eredeti dokumentumot. Ülések és adatigénylések hamarosan.</p>
   </div>
   <div class="status" id="status" aria-live="polite"><span>Adattár betöltése…</span></div>
   <form class="search" id="keresoForm" role="search" action="/" method="get">
@@ -98,12 +98,20 @@ OLDALAK = {
     <input id="q" name="q" type="search" placeholder="Pl. parkolás, költségvetés, építési szabályzat" autocomplete="off" enterkeyhint="search">
     <button class="btn" type="submit">Keresés</button>
   </form>
+  <fieldset class="szuro" form="keresoForm">
+    <legend class="sr">Miben keressünk?</legend>
+    <label><input type="radio" name="tipus" value="" form="keresoForm" checked> Mindenben</label>
+    <label><input type="radio" name="tipus" value="rendelet" form="keresoForm"> Rendeletek</label>
+    <label><input type="radio" name="tipus" value="hatarozat" form="keresoForm"> Határozatok</label>
+  </fieldset>
   <div class="ideas" aria-label="Példák">
     <a href="/?q=parkol%C3%A1s" data-q="parkolás">parkolás</a>
     <a href="/?q=k%C3%B6lts%C3%A9gvet%C3%A9s" data-q="költségvetés">költségvetés</a>
     <a href="/?q=%C3%A9p%C3%ADt%C3%A9si%20szab%C3%A1lyzat" data-q="építési szabályzat">építési szabályzat</a>
     <a href="/?q=tiszteletd%C3%ADj" data-q="tiszteletdíj">tiszteletdíj</a>
     <a href="/?q=t%C3%A1vh%C5%91" data-q="távhő">távhő</a>
+    <a href="/?q=k%C3%B6zbeszerz%C3%A9s" data-q="közbeszerzés">közbeszerzés</a>
+    <a href="/?q=aquapalace" data-q="aquapalace">Aquapalace</a>
   </div>
   <p class="hint">Ékezet nélkül is kereshetsz. A keresett szót nem tároljuk.</p>
   <section class="results" id="talalatok" aria-live="polite"></section>
@@ -120,17 +128,24 @@ OLDALAK = {
       <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/2026-os-rendeletek"><strong>2026-os önkormányzati rendeletek</strong></a><span class="src-what">A rendeletek száma, kihirdetési dátuma, címe és dokumentumlinkje – naponta frissítve.</span></td><td><span class="pill be">Bekötve</span></td></tr>
       <tr><td><a href="https://ph.szentendre.hu/nextcloud/"><strong>A Polgármesteri Hivatal fájlmegosztója</strong></a><span class="src-what">A rendeletek PDF-jei; ezekből nyerjük ki a teljes szöveget.</span></td><td><span class="pill be">Bekötve</span></td></tr>
       <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/hatalyos-rendeletek"><strong>Hatályos rendeletek</strong></a><span class="src-what">A ma érvényes rendeletek, a korábbi évekből is.</span></td><td><span class="pill terv">Tervezett</span></td></tr>
-      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/hatarozatok"><strong>Képviselő-testületi határozatok</strong></a><span class="src-what">A testület döntései: számuk, dátumuk, tárgyuk és szövegük.</span></td><td><span class="pill terv">Tervezett</span></td></tr>
+      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/hatarozatok/2026-os-hatarozatok"><strong>2026-os képviselő-testületi határozatok</strong></a><span class="src-what">A testület döntései: számuk, tárgyuk, dátumuk és szövegük – naponta frissítve. A 62/2026-tól a város oldalán a határozatok linkje üres, ezekből egyelőre csak a tárgy kereshető.</span></td><td><span class="pill reszben">Részben</span></td></tr>
       <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/kepviselo-testulet"><strong>Képviselő-testület</strong></a><span class="src-what">Képviselők, bizottságok, tisztségviselők – a közfeladatot ellátók nyilvános adatai.</span></td><td><span class="pill terv">Tervezett</span></td></tr>
       <tr><td><strong>Testületi ülések videói</strong><span class="src-what">Leirat készül belőlük, a lakossági felszólalók neve nélkül.</span></td><td><span class="pill terv">Tervezett</span></td></tr>
       <tr><td><a href="https://njt.jog.gov.hu/"><strong>Nemzeti Jogszabálytár</strong></a><span class="src-what">A rendeletek hiteles, egységes szerkezetű szövege; ellenőrző forrás.</span></td><td><span class="pill terv">Tervezett</span></td></tr>
     </tbody>
   </table></div>
   <h2>Az adattár tartalma</h2>
+  <h3>Rendeletek</h3>
   <p id="rendeletekSum">Betöltés…</p>
   <div class="tbl" tabindex="0" role="region" aria-label="Az adattár rendeletei (táblázat)"><table>
     <thead><tr><th>Szám</th><th>Kihirdetés</th><th>Tárgy (link az eredetire)</th><th>Adat</th></tr></thead>
     <tbody id="rendeletekBody"></tbody>
+  </table></div>
+  <h3>Határozatok</h3>
+  <p id="hatarozatokSum">Betöltés…</p>
+  <div class="tbl" tabindex="0" role="region" aria-label="Az adattár határozatai (táblázat)"><table>
+    <thead><tr><th>Szám</th><th>Dátum</th><th>Tárgy (link az eredetire)</th><th>Adat</th></tr></thead>
+    <tbody id="hatarozatokBody"></tbody>
   </table></div>
 </div>"""),
 
@@ -145,7 +160,9 @@ OLDALAK = {
       <tr><td><a href="/api/v1/meta.json"><code>/api/v1/meta.json</code></a></td><td>Verzió, a legutóbbi frissítés ideje, darabszámok, források.</td></tr>
       <tr><td><a href="/api/v1/rendeletek.json"><code>/api/v1/rendeletek.json</code></a></td><td>Minden rendelet adatai (szöveg nélkül).</td></tr>
       <tr><td><code>/api/v1/rendeletek/&lt;id&gt;.json</code></td><td>Egy rendelet a teljes szöveggel, pl. <a href="/api/v1/rendeletek/rendelet-2026-04.json"><code>rendelet-2026-04</code></a>.</td></tr>
-      <tr><td><a href="/api/v1/kereses?q=parkol%C3%A1s"><code>/api/v1/kereses?q=…</code></a></td><td>Teljes szöveges keresés (ékezet nélkül is), legfeljebb 50 találat (<code>limit</code>).</td></tr>
+      <tr><td><a href="/api/v1/hatarozatok.json"><code>/api/v1/hatarozatok.json</code></a></td><td>Minden képviselő-testületi határozat adatai (szöveg nélkül).</td></tr>
+      <tr><td><code>/api/v1/hatarozatok/&lt;id&gt;.json</code></td><td>Egy határozat a szövegével, pl. <a href="/api/v1/hatarozatok/hatarozat-2026-001.json"><code>hatarozat-2026-001</code></a>.</td></tr>
+      <tr><td><a href="/api/v1/kereses?q=parkol%C3%A1s"><code>/api/v1/kereses?q=…</code></a></td><td>Teljes szöveges keresés (ékezet nélkül is), legfeljebb 50 találat (<code>limit</code>); csak egy típusban: <code>tipus=rendelet</code> vagy <code>tipus=hatarozat</code>.</td></tr>
       <tr><td><a href="/api/v1/docs"><code>/api/v1/docs</code></a></td><td>Az élő API interaktív leírása (OpenAPI).</td></tr>
     </tbody>
   </table></div>

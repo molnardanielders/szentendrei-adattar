@@ -8,7 +8,7 @@ import datetime
 import sys
 import traceback
 
-from . import epites, rendeletek, szovegek
+from . import epites, hatarozatok, rendeletek, szovegek
 from .common import ADATOK, VERSION, log, setup_logging, write_json
 
 
@@ -18,6 +18,11 @@ def main() -> int:
     futas = {"verzio": VERSION, "kezdes": kezdes.isoformat(timespec="seconds"), "lepesek": {}, "siker": False}
     try:
         futas["lepesek"]["rendeletek"] = rendeletek.run()
+        try:
+            futas["lepesek"]["hatarozatok"] = hatarozatok.run()
+        except Exception as e:  # noqa: BLE001 – a határozatok hibája ne állítsa meg a rendeleteket
+            log.error("Határozatok: %s", e)
+            futas["lepesek"]["hatarozatok"] = {"hiba": str(e)}
         futas["lepesek"]["szovegek"] = szovegek.run()
         futas["lepesek"]["epites"] = epites.run()
         futas["siker"] = True

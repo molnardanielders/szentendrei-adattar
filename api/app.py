@@ -35,7 +35,10 @@ def fts_kifejezes(q: str) -> str:
     return " OR ".join(f'"{s[:6]}"*' if len(s) > 6 else f'"{s}"*' for s in szavak)
 
 
-def keres(q: str, limit: int) -> list[dict]:
+TIPUSOK = ("rendelet", "hatarozat")
+
+
+def keres(q: str, limit: int, tipus: str | None = None) -> list[dict]:
     kif = fts_kifejezes(q)
     if not kif:
         return []
@@ -45,15 +48,19 @@ def keres(q: str, limit: int) -> list[dict]:
                       snippet(kereso, 3, '[', ']', ' … ', 24) AS reszlet,
                       length(d.szoveg) > 0 AS van_szoveg
                FROM kereso JOIN dokumentum d ON d.id = kereso.id
-               WHERE kereso MATCH ? ORDER BY bm25(kereso, 0, 5.0, 3.0, 1.0) LIMIT ?""",
-            (kif, limit)).fetchall()
+               WHERE kereso MATCH ? AND (? IS NULL OR d.tipus = ?)
+               ORDER BY bm25(kereso, 0, 5.0, 3.0, 1.0) LIMIT ?""",
+            (kif, tipus, tipus, limit)).fetchall()
     return [dict(r) | {"mellekletek": [m for m in r["mellekletek"].split("\n") if m], "van_szoveg": bool(r["van_szoveg"])}
             for r in sorok]
 
 
 @app.get("/api/v1/kereses")
-def kereses(q: str, limit: int = 20):
-    return {"kerdes": q, "talalatok": keres(q, max(1, min(limit, 50)))}
+def kereses(q: str, limit: int = 20, tipus: str | None = None):
+    """Teljes szöveges keresés (ékezet nélkül is). tipus: rendelet vagy hatarozat (elhagyva: mind)."""
+    if tipus not in TIPUSOK:
+        tipus = None
+    return {"kerdes": q, "tipus": tipus, "talalatok": keres(q, max(1, min(limit, 50)), tipus)}
 
 
 # --- kérdés (chat) -----------------------------------------------------------

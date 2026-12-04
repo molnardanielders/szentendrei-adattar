@@ -81,3 +81,37 @@ def test_kereses_furcsa_bemenettel(adattar):
         r = kliens.get("/api/v1/kereses", params={"q": q})
         assert r.status_code == 200, q
     assert kliens.get("/api/v1/kereses", params={"q": "távhő", "limit": 9999}).status_code == 200
+
+
+HATAROZAT_HTML = """<main>
+<p><strong>1/2026. Előterjesztés a távhőszolgáltatáshoz szükséges gáz beszerzéséről</strong></p>
+<p><a href="https://ph.szentendre.hu/nextcloud/index.php/s/HHH">Határozat</a></p>
+<p><strong>62/2026.    Előterjesztés a Szentendre Város Egészségterv 2026. évi Cselekvési Programjáról</strong></p>
+<p><a href="#">Határozat</a> <a href="#">Melléklet</a></p>
+</main>"""
+
+
+def test_hatarozatlista_es_datum():
+    from pipeline import hatarozatok
+    lista = hatarozatok.parse(HATAROZAT_HTML, FORRAS, 2026)
+    assert [t["id"] for t in lista] == ["hatarozat-2026-001", "hatarozat-2026-062"]
+    assert lista[0]["url"].endswith("/HHH") and not lista[0]["ures_link"]
+    assert lista[1]["url"] == "" and lista[1]["ures_link"] is True
+    assert "egészségügy" in lista[1]["temak"]
+    szoveg = "KIVONAT ...\nSzentendre Város Önkormányzat Képviselő-testületének\n1/2026. (I.22.) Kt. sz. határozata:"
+    assert epites.datum_szovegbol("1/2026", szoveg) == "2026-01-22"
+    assert epites.datum_szovegbol("1/2026", "nincs benne dátum") == ""
+
+
+def test_kereses_tipus_szerint(adattar, tmp_path):
+    from pipeline import hatarozatok
+    (adattar / "hatarozatok").mkdir()
+    (adattar / "hatarozatok" / "2026.json").write_text(
+        json.dumps(hatarozatok.parse(HATAROZAT_HTML, FORRAS, 2026), ensure_ascii=False), encoding="utf-8")
+    epites.run()
+    kliens = TestClient(api_app.app)
+    mind = {t["tipus"] for t in kliens.get("/api/v1/kereses", params={"q": "távhő"}).json()["talalatok"]}
+    assert mind == {"rendelet", "hatarozat"}
+    csak = kliens.get("/api/v1/kereses", params={"q": "távhő", "tipus": "hatarozat"}).json()["talalatok"]
+    assert [t["id"] for t in csak] == ["hatarozat-2026-001"]
+    assert (adattar / "api" / "v1" / "hatarozatok" / "hatarozat-2026-062.json").exists()

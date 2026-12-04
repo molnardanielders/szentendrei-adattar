@@ -43,7 +43,7 @@
 <div class="wrap">
   <div class="hello">
     <h1>Keress Szentendre nyilvános adataiban.</h1>
-    <p>Az önkormányzati rendeletek teljes szövegében keresünk, és minden találat mellé odatesszük az eredeti dokumentumot. Határozatok, ülések és adatigénylések hamarosan.</p>
+    <p>Az önkormányzati rendeletekben és a képviselő-testület határozataiban keresünk, és minden találat mellé odatesszük az eredeti dokumentumot. Ülések és adatigénylések hamarosan.</p>
   </div>
   <div class="status" id="status" aria-live="polite"><span>Adattár betöltése…</span></div>
   <form class="search" id="keresoForm" role="search" action="/" method="get">
@@ -51,12 +51,20 @@
     <input id="q" name="q" type="search" placeholder="Pl. parkolás, költségvetés, építési szabályzat" autocomplete="off" enterkeyhint="search">
     <button class="btn" type="submit">Keresés</button>
   </form>
+  <fieldset class="szuro" form="keresoForm">
+    <legend class="sr">Miben keressünk?</legend>
+    <label><input type="radio" name="tipus" value="" form="keresoForm" checked> Mindenben</label>
+    <label><input type="radio" name="tipus" value="rendelet" form="keresoForm"> Rendeletek</label>
+    <label><input type="radio" name="tipus" value="hatarozat" form="keresoForm"> Határozatok</label>
+  </fieldset>
   <div class="ideas" aria-label="Példák">
     <a href="/?q=parkol%C3%A1s" data-q="parkolás">parkolás</a>
     <a href="/?q=k%C3%B6lts%C3%A9gvet%C3%A9s" data-q="költségvetés">költségvetés</a>
     <a href="/?q=%C3%A9p%C3%ADt%C3%A9si%20szab%C3%A1lyzat" data-q="építési szabályzat">építési szabályzat</a>
     <a href="/?q=tiszteletd%C3%ADj" data-q="tiszteletdíj">tiszteletdíj</a>
     <a href="/?q=t%C3%A1vh%C5%91" data-q="távhő">távhő</a>
+    <a href="/?q=k%C3%B6zbeszerz%C3%A9s" data-q="közbeszerzés">közbeszerzés</a>
+    <a href="/?q=aquapalace" data-q="aquapalace">Aquapalace</a>
   </div>
   <p class="hint">Ékezet nélkül is kereshetsz. A keresett szót nem tároljuk.</p>
   <section class="results" id="talalatok" aria-live="polite"></section>

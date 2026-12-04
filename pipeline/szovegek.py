@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: EUPL-1.2
-"""2. lépés: a rendeletek dokumentumainak letöltése és a szöveg kinyerése.
+"""2. lépés: a rendeletek és határozatok dokumentumainak letöltése és a szöveg kinyerése.
 
 A Nextcloud nyilvános megosztási linkjéből a /download végződéssel tölthető le a fájl.
 Kimenet: <adattár>/szoveg/<id>.txt (gitben verziózva), a nyers fájl: data/cache/ (nem kerül gitbe).
@@ -28,13 +28,14 @@ def run(force: bool = False) -> dict:
     (ADATOK / "szoveg").mkdir(parents=True, exist_ok=True)
     allapot = read_json(ALLAPOT, {})
     eredmeny = {"frissitett": [], "hibas": [], "szkennelt": []}
-    for path in sorted((ADATOK / "rendeletek").glob("*.json")):
+    listak = sorted((ADATOK / "rendeletek").glob("*.json")) + sorted((ADATOK / "hatarozatok").glob("*.json"))
+    for path in listak:
         for t in read_json(path, []):
             if not t.get("url"):
                 continue
             txt = ADATOK / "szoveg" / f"{t['id']}.txt"
             if txt.exists() and not force:
-                continue  # a kihirdetett rendelet szövege nem változik; --force újratölti
+                continue  # a kihirdetett rendelet/határozat szövege nem változik; --force újratölti
             try:
                 tartalom = http_get(t["url"].rstrip("/") + "/download", timeout=120).content
             except Exception as e:  # noqa: BLE001

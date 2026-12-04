@@ -6,20 +6,40 @@ Kimenet:
   <adattár>/api/v1/meta.json          – verzió, frissítés ideje, darabszámok
   <adattár>/api/v1/rendeletek.json    – minden rendelet metaadata
   <adattár>/api/v1/rendeletek/<id>.json – egy rendelet, teljes szöveggel
+  <adattár>/api/v1/hatarozatok.json   – minden határozat metaadata
+  <adattár>/api/v1/hatarozatok/<id>.json – egy határozat, szöveggel (ha a város közzétette)
 """
 import datetime
+import re
 import sqlite3
 
 from .common import ADATOK, DB_PATH, SITE_API, VERSION, log, read_json, setup_logging, write_json
 
 
+# Mappa a statikus API-ban típusonként.
+MAPPA = {"rendelet": "rendeletek", "hatarozat": "hatarozatok"}
+ROMAI = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9, "X": 10, "XI": 11, "XII": 12}
+
+
+def datum_szovegbol(szam: str, szoveg: str) -> str:
+    """A határozat dátuma a szövegéből: „12/2026. (II. 17.) Kt. határozat” → 2026-02-17. Ha nincs, üres."""
+    sorszam, ev = szam.split("/")
+    m = re.search(rf"\b{sorszam}/{ev}\.?\s*\(\s*([IVX]+)\.?\s*(\d{{1,2}})\.?\s*\)", szoveg[:3000])
+    if not m or m.group(1) not in ROMAI:
+        return ""
+    return f"{ev}-{ROMAI[m.group(1)]:02d}-{int(m.group(2)):02d}"
+
+
 def osszegyujt() -> list[dict]:
     tetelek = []
-    for path in sorted((ADATOK / "rendeletek").glob("*.json")):
-        for t in read_json(path, []):
-            txt = ADATOK / "szoveg" / f"{t['id']}.txt"
-            t = dict(t, szoveg=txt.read_text(encoding="utf-8") if txt.exists() else "")
-            tetelek.append(t)
+    for mappa in MAPPA.values():
+        for path in sorted((ADATOK / mappa).glob("*.json")):
+            for t in read_json(path, []):
+                txt = ADATOK / "szoveg" / f"{t['id']}.txt"
+                t = dict(t, szoveg=txt.read_text(encoding="utf-8") if txt.exists() else "")
+                if not t.get("datum") and t["szoveg"]:
+                    t["datum"] = datum_szovegbol(t["szam"], t["szoveg"])
+                tetelek.append(t)
     return tetelek
 
 
@@ -48,14 +68,20 @@ def sqlite_epit(tetelek: list[dict]) -> None:
 
 def api_epit(tetelek: list[dict]) -> bool:
     valtozott = False
-    lista = [{k: v for k, v in t.items() if k != "szoveg"} | {"van_szoveg": bool(t["szoveg"])} for t in tetelek]
-    valtozott |= write_json(SITE_API / "rendeletek.json", lista)
-    for t in tetelek:
-        valtozott |= write_json(SITE_API / "rendeletek" / f"{t['id']}.json", t)
+    for tipus, mappa in MAPPA.items():
+        sajat = [t for t in tetelek if t["tipus"] == tipus]
+        lista = [{k: v for k, v in t.items() if k != "szoveg"} | {"van_szoveg": bool(t["szoveg"])} for t in sajat]
+        valtozott |= write_json(SITE_API / f"{mappa}.json", lista)
+        for t in sajat:
+            valtozott |= write_json(SITE_API / mappa / f"{t['id']}.json", t)
+    rend = [t for t in tetelek if t["tipus"] == "rendelet"]
+    hat = [t for t in tetelek if t["tipus"] == "hatarozat"]
     meta = {
         "verzio": VERSION,
-        "rendeletek": len(tetelek),
-        "teljes_szoveggel": sum(1 for t in tetelek if t["szoveg"]),
+        "rendeletek": len(rend),
+        "teljes_szoveggel": sum(1 for t in rend if t["szoveg"]),
+        "hatarozatok": len(hat),
+        "hatarozatok_szoveggel": sum(1 for t in hat if t["szoveg"]),
         "forrasok": sorted({t["forras"] for t in tetelek}),
         "licenc": "Az adattár adatai CC BY 4.0 licenccel, a forrás megjelölésével szabadon felhasználhatók; a kód licence EUPL-1.2.",
         "licenc_adat": "CC-BY-4.0",

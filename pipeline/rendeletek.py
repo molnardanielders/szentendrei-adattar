@@ -32,6 +32,16 @@ TEMAK = {
     "tiszteletdíj": ["tiszteletdíj"],
     "illetmény": ["köztisztviselő", "illetmény"],
     "közrend": ["közösségi együttélés"],
+    "közbeszerzés": ["közbeszerz", "beszerzés"],
+    "ingatlan": ["hrsz", "ingatlan", "bérbeadás", "elidegenít", "cserelakás", "lakás"],
+    "egészségügy": ["orvos", "praxis", "egészség", "rendelő"],
+    "oktatás": ["óvoda", "iskola", "tanév", "bölcsőde"],
+    "kultúra": ["könyvtár", "múzeum", "kulturális", "művészet"],
+    "turizmus": ["turiszt", "látogatóközpont"],
+    "sport": ["sport", "uszoda", "aquapalace"],
+    "cégek": ["kft.", "korlátolt felelősségű", "ügyvezető", "nonprofit"],
+    "pályázat": ["pályázat", "program", "támogatás"],
+    "képviselő-testület": ["interpelláció", "szervezeti és működési", "bizottság"],
 }
 
 
