@@ -43,7 +43,8 @@ a futások gépi naplója pedig a `futasok/` mappában – mindkettő a külön 
 - Gyorsítótár: a betűk egy évig, minden más mindig ellenőrizve (egy frissítés azonnal látszik).
 - Akadálymentesség (axe, WCAG 2 AA): a görgethető táblázatok billentyűzettel is elérhetők és megnevezettek; mobilon nincs vízszintes kilógás (impresszum, adatforrások).
 - Új forrás: a 2026-os képviselő-testületi határozatok (`pipeline/hatarozatok.py`): szám, tárgy, Nextcloud-link, szöveg; a dátumot a határozat szövegéből olvassuk ki. Ahol a város oldalán a link üres („#”), a határozat a tárgya szerint kereshető, és ezt jelezzük. Statikus API: `/api/v1/hatarozatok.json`, `/api/v1/hatarozatok/<id>.json`; `meta.json`: `hatarozatok`, `hatarozatok_szoveggel`.
-- Kereső: szűrés típusra (Mindenben / Rendeletek / Határozatok), `/api/v1/kereses?tipus=`; több témacímke (közbeszerzés, ingatlan, egészségügy, oktatás, kultúra, turizmus, sport, cégek, pályázat, képviselő-testület).
+- Új forrás: társadalmi vitára bocsátott rendelettervezetek (`pipeline/tervezetek.py`): tárgy, ülésnap, véleményezési határidő, a vélemények címzettje, a tervezet szövege; a városi oldalról lekerült tervezeteket is megőrizzük. Kezdőlap: „Most véleményezhető” doboz, amíg van nyitott határidő. API: `/api/v1/tervezetek.json`, `/api/v1/tervezetek/<id>.json`.
+- Kereső: szűrés típusra (Mindenben / Rendeletek / Határozatok / Tervezetek), `/api/v1/kereses?tipus=`; több témacímke (közbeszerzés, ingatlan, egészségügy, oktatás, kultúra, turizmus, sport, cégek, pályázat, képviselő-testület).
 - Tesztek: `tests/` (rendeletlista-feldolgozás, adattár-építés, ékezetfüggetlen keresés, furcsa bemenetek), GitHub Actions minden feltöltésnél.
 
 ## 0.2.1–0.2.10 – teszt

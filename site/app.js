@@ -111,7 +111,15 @@
   const TIPUS = {
     rendelet: { mappa: "rendeletek", nev: "Rendelet" },
     hatarozat: { mappa: "hatarozatok", nev: "Határozat" },
+    tervezet: { mappa: "tervezetek", nev: "Rendelettervezet" },
   };
+  // Véleményezési határidő: „2026-12-02T16:00” (budapesti idő) – lejárt-e, és hogyan írjuk ki.
+  const hataridoSzoveg = (h) => {
+    if (!h) return "";
+    const [nap, ido] = h.split("T");
+    return `${huDate(nap)}${ido && ido !== "23:59" ? ", " + ido : ""}`;
+  };
+  const nyitott = (t) => !!t.hatarido && new Date(t.hatarido) > new Date();
   const adatUrl = (t) => `/api/v1/${(TIPUS[t.tipus] || TIPUS.rendelet).mappa}/${encodeURIComponent(t.id)}.json`;
   const letoltoLinkek = (t, rovid) => {
     const u = adatUrl(t);
@@ -161,7 +169,9 @@
         const tip = (TIPUS[t.tipus] || TIPUS.rendelet).nev;
         return `<article class="hit">
           <h2>${esc(t.cim)}</h2>
-          <div class="meta">${esc(tip)} · ${esc(t.szam)}${t.datum ? " · " + esc(huDate(t.datum)) : ""} ${temak}</div>
+          <div class="meta">${t.tipus === "tervezet"
+            ? `${esc(tip)} · ülés: ${esc(huDate(t.datum))}`
+            : `${esc(tip)} · ${esc(t.szam)}${t.datum ? " · " + esc(huDate(t.datum)) : ""}`} ${temak}</div>
           ${snip ? `<p class="snip">${snip}</p>` : ""}
           <div class="links">
             ${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">Eredeti dokumentum</a>` : `<span class="err">${nincsLink(t)}</span>`}
@@ -203,4 +213,28 @@
   };
   tablazat("rendeletek", $("#rendeletekBody"), $("#rendeletekSum"), "rendelet");
   tablazat("hatarozatok", $("#hatarozatokBody"), $("#hatarozatokSum"), "határozat");
+
+  // --- rendelettervezetek: kezdőlapi doboz (ha most véleményezhető) és táblázat ---
+  const tervezetSor = (t) => `<li><a href="${esc(safeUrl(t.url || t.forras))}" rel="noopener">${esc(t.cim.replace(/^Rendelettervezet – /, ""))}</a>
+    <span class="src-what">Véleményezési határidő: <strong>${esc(hataridoSzoveg(t.hatarido))}</strong> · címzett: <a href="mailto:${esc(t.velemeny_email)}">${esc(t.velemeny_email)}</a> · tárgyalja a képviselő-testület: ${esc(huDate(t.datum))}</span></li>`;
+  const doboz = $("#velemenyezheto");
+  const tervBody = $("#tervezetekBody");
+  if (doboz || tervBody) {
+    fetch("/api/v1/tervezetek.json", { cache: "no-cache" }).then((r) => r.json()).then((list) => {
+      const most = list.filter(nyitott);
+      if (doboz && most.length) {
+        doboz.innerHTML = `<h2>Most véleményezhető</h2><ul>${most.map(tervezetSor).join("")}</ul>
+          <p class="hint">A város a szentendrei lakcímmel rendelkezők és a helyi szervezetek véleményét várja. <a href="https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/tarsadalmi-vitara-bocsatott-rendelettervezetek" rel="noopener">A város oldalán</a></p>`;
+        doboz.hidden = false;
+      }
+      if (tervBody) {
+        tervBody.innerHTML = list.map((t) => `<tr>
+          <td>${esc(huDate(t.datum))}</td><td>${esc(hataridoSzoveg(t.hatarido))} ${nyitott(t) ? `<span class="pill be">nyitott</span>` : `<span class="pill terv">lezárult</span>`}</td>
+          <td>${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">${esc(t.cim)}</a>` : esc(t.cim)}</td>
+          <td>${letoltoLinkek(t, true)}</td></tr>`).join("");
+        const s = $("#tervezetekSum");
+        if (s) s.textContent = `${list.length} tervezet, ebből most véleményezhető: ${list.filter(nyitott).length}.`;
+      }
+    }).catch(() => { if (tervBody) tervBody.innerHTML = `<tr><td colspan="4" class="err">Az adattár most nem érhető el.</td></tr>`; });
+  }
 })();

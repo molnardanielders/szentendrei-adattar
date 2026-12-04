@@ -43,7 +43,7 @@
 <div class="wrap">
   <div class="hello">
     <h1>Keress Szentendre nyilvános adataiban.</h1>
-    <p>Az önkormányzati rendeletekben és a képviselő-testület határozataiban keresünk, és minden találat mellé odatesszük az eredeti dokumentumot. Ülések és adatigénylések hamarosan.</p>
+    <p>Az önkormányzati rendeletekben, a képviselő-testület határozataiban és a véleményezhető rendelettervezetekben keresünk, és minden találat mellé odatesszük az eredeti dokumentumot. Ülések és adatigénylések hamarosan.</p>
   </div>
   <div class="status" id="status" aria-live="polite"><span>Adattár betöltése…</span></div>
   <form class="search" id="keresoForm" role="search" action="/" method="get">
@@ -56,6 +56,7 @@
     <label><input type="radio" name="tipus" value="" form="keresoForm" checked> Mindenben</label>
     <label><input type="radio" name="tipus" value="rendelet" form="keresoForm"> Rendeletek</label>
     <label><input type="radio" name="tipus" value="hatarozat" form="keresoForm"> Határozatok</label>
+    <label><input type="radio" name="tipus" value="tervezet" form="keresoForm"> Tervezetek</label>
   </fieldset>
   <div class="ideas" aria-label="Példák">
     <a href="/?q=parkol%C3%A1s" data-q="parkolás">parkolás</a>
@@ -67,6 +68,7 @@
     <a href="/?q=aquapalace" data-q="aquapalace">Aquapalace</a>
   </div>
   <p class="hint">Ékezet nélkül is kereshetsz. A keresett szót nem tároljuk.</p>
+  <section class="kiemelt" id="velemenyezheto" hidden aria-live="polite"></section>
   <section class="results" id="talalatok" aria-live="polite"></section>
   <noscript><p class="err">A kereséshez JavaScript kell. Az adatok enélkül is elérhetők: <a href="/adatforrasok">Adatforrások</a>.</p></noscript>
 </div>

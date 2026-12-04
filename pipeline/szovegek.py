@@ -28,7 +28,7 @@ def run(force: bool = False) -> dict:
     (ADATOK / "szoveg").mkdir(parents=True, exist_ok=True)
     allapot = read_json(ALLAPOT, {})
     eredmeny = {"frissitett": [], "hibas": [], "szkennelt": []}
-    listak = sorted((ADATOK / "rendeletek").glob("*.json")) + sorted((ADATOK / "hatarozatok").glob("*.json"))
+    listak = [p for mappa in ("rendeletek", "hatarozatok", "tervezetek") for p in sorted((ADATOK / mappa).glob("*.json"))]
     for path in listak:
         for t in read_json(path, []):
             if not t.get("url"):
@@ -37,7 +37,7 @@ def run(force: bool = False) -> dict:
             if txt.exists() and not force:
                 continue  # a kihirdetett rendelet/határozat szövege nem változik; --force újratölti
             try:
-                tartalom = http_get(t["url"].rstrip("/") + "/download", timeout=120).content
+                tartalom = http_get(t["url"].split("?")[0].rstrip("/") + "/download", timeout=120).content
             except Exception as e:  # noqa: BLE001
                 log.warning("Nem tölthető le: %s (%s)", t["szam"], e)
                 eredmeny["hibas"].append(t["szam"])

@@ -115,3 +115,24 @@ def test_kereses_tipus_szerint(adattar, tmp_path):
     csak = kliens.get("/api/v1/kereses", params={"q": "távhő", "tipus": "hatarozat"}).json()["talalatok"]
     assert [t["id"] for t in csak] == ["hatarozat-2026-001"]
     assert (adattar / "api" / "v1" / "hatarozatok" / "hatarozat-2026-062.json").exists()
+
+
+TERVEZET_HTML = """<main>
+<div data-type="tinymce"><div class="wysiwyg-content"><h2>A képviselő-testület 2026. december 17-i ülésén tárgyalandó társadalmi vitára bocsátott rendelettervezet</h2>
+<p>A pirotechnikai eszközök felhasználásának szabályozásáról szóló rendelettervezet véleményezésére nyílik lehetőség.</p>
+<p>A véleményeket <strong>2026. december 2-án, szerdán 16:00 óráig</strong> a</p>
+<p><a href="mailto:Mailto:jegyzo@szentendre.hu">jegyzo@szentendre.hu</a> e-mail címre várjuk.</p></div></div>
+<div data-type="download_file"><span class="font-bold">Pirotechnikai eszközök szabályozásáról</span><button>Megnézem</button></div>
+</main>
+<script>[{"url":1,"name":2},"https:\\u002F\\u002Fph.szentendre.hu\\u002Fnextcloud\\u002Findex.php\\u002Fs\\u002FTTT","Pirotechnikai eszközök szabályozásáról"]</script>"""
+
+
+def test_tervezetek():
+    from pipeline import tervezetek
+    lista = tervezetek.parse(TERVEZET_HTML)
+    assert len(lista) == 1
+    t = lista[0]
+    assert t["datum"] == "2026-12-17" and t["hatarido"] == "2026-12-02T16:00"
+    assert t["velemeny_email"] == "jegyzo@szentendre.hu"
+    assert t["url"] == "https://ph.szentendre.hu/nextcloud/index.php/s/TTT"
+    assert t["id"].startswith("tervezet-2026-12-17-pirotechnikai")

@@ -78,6 +78,10 @@ form.search input:focus{outline:none}
 .ideas a:hover{border-color:var(--danube)}
 .hint{font-size:13px;color:var(--muted);margin:10px 0 0}
 
+.kiemelt{margin:24px 0 0;border-left:4px solid var(--ochre);background:var(--surface);border-radius:0 10px 10px 0;padding:14px 18px}
+.kiemelt h2{font-size:18px;margin:0 0 6px}
+.kiemelt ul{margin:0;padding-left:18px}
+.kiemelt li{margin:6px 0}
 .results{padding:28px 0 56px}
 .results .sum{color:var(--muted);font-size:14px;margin:0 0 12px}
 .results .sum:focus{outline:none}
