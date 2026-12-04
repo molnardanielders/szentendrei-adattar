@@ -42,11 +42,13 @@ def keres(q: str, limit: int) -> list[dict]:
     with db() as con:
         sorok = con.execute(
             """SELECT d.id, d.tipus, d.szam, d.datum, d.cim, d.url, d.mellekletek, d.temak,
-                      snippet(kereso, 3, '[', ']', ' … ', 24) AS reszlet
+                      snippet(kereso, 3, '[', ']', ' … ', 24) AS reszlet,
+                      length(d.szoveg) > 0 AS van_szoveg
                FROM kereso JOIN dokumentum d ON d.id = kereso.id
                WHERE kereso MATCH ? ORDER BY bm25(kereso, 0, 5.0, 3.0, 1.0) LIMIT ?""",
             (kif, limit)).fetchall()
-    return [dict(r) | {"mellekletek": [m for m in r["mellekletek"].split("\n") if m]} for r in sorok]
+    return [dict(r) | {"mellekletek": [m for m in r["mellekletek"].split("\n") if m], "van_szoveg": bool(r["van_szoveg"])}
+            for r in sorok]
 
 
 @app.get("/api/v1/kereses")

@@ -36,7 +36,9 @@ a futások gépi naplója pedig a `futasok/` mappában – mindkettő a külön 
 - Weboldal: kezdőlap kulcsszavas keresővel (MI nélkül), Adatforrások, Nyílt adat és API, Adatkezelési tájékoztató (tervezet), Impresszum; a lapokat a `tools/oldalak.py` állítja elő.
 - Saját tárhelyről betöltött betűk (Public Sans, Bricolage Grotesque, OFL-1.1), szigorú tartalombiztonsági szabály (CSP), süti nélkül.
 - A webszerver-napló a keresett szót (`q`) nem rögzíti.
-- A külső linkek (eredeti dokumentumok, források) és az adatfájlok (`/api/`) új lapon nyílnak, képernyőolvasónak jelezve; az oldal saját menüje ugyanabban az ablakban marad.
+- A külső linkek (eredeti dokumentumok, források) új lapon nyílnak, képernyőolvasónak jelezve; az oldal saját menüje ugyanabban az ablakban marad.
+- Letöltés: minden rendelet szövege egy kattintással .txt fájlként (fejléccel: cím, szám, dátum, eredeti dokumentum, forrás, licenc), az adata .json fájlként.
+- `/api/v1/kereses`: új mező a találatokban: `van_szoveg` (visszafelé kompatibilis).
 
 ## 0.2.1–0.2.10 – teszt
 - 0.2.10: Impresszum: tárhelyszolgáltató RackForest Zrt. (Budapest).

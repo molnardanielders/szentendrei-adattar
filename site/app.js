@@ -20,6 +20,7 @@
     let u;
     try { u = new URL(a.getAttribute("href"), location.href); } catch (e) { return; }
     if (!/^https?:$/.test(u.protocol)) return; // mailto: és társai maradnak
+    if (a.hasAttribute("download") || a.dataset.szoveg) return; // letöltés: nem kell új lap
     if (u.origin === location.origin && !u.pathname.startsWith("/api/")) return;
     a.target = "_blank";
     a.rel = "noopener noreferrer";
@@ -35,6 +36,34 @@
     if (n.nodeType !== 1) return;
     if (n.matches("a[href]")) ujAblakba(n); else linkekJelolese(n);
   }))).observe(document.body, { childList: true, subtree: true });
+
+  // --- letöltés: egy rendelet szövege .txt fájlként, fejléccel és forrással ---
+  const letolt = (nev, tartalom, tipus) => {
+    const url = URL.createObjectURL(new Blob([tartalom], { type: tipus }));
+    const a = document.createElement("a");
+    a.href = url; a.download = nev; a.dataset.ujAblak = "1";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  document.addEventListener("click", async (ev) => {
+    const a = ev.target.closest("a[data-szoveg]");
+    if (!a) return;
+    ev.preventDefault();
+    try {
+      const t = await (await fetch(a.href)).json();
+      const fej = [
+        t.cim,
+        `Szám: ${t.szam} · Kihirdetés: ${t.datum}`,
+        `Eredeti dokumentum: ${t.url || "(a város oldalán még nincs link)"}`,
+        `Forrás: ${t.forras}`,
+        "Letöltve a szentendrei.hu adattárából (CC BY 4.0). Gépi szövegkinyerés: vitás esetben az eredeti dokumentum az irányadó.",
+        "", "".padEnd(72, "-"), "",
+      ].join("\r\n");
+      letolt(`${t.id}.txt`, "\uFEFF" + fej + (t.szoveg || "").replace(/\r?\n/g, "\r\n"), "text/plain;charset=utf-8");
+    } catch (e) {
+      location.href = a.href; // ha valami nem megy, legalább a JSON megnyílik
+    }
+  });
 
   // --- megjelenés: automatikus (a készülék szerint), világos vagy sötét ---
   function setTheme(t) {
@@ -118,7 +147,8 @@
           <div class="links">
             ${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">Eredeti dokumentum</a>` : `<span class="err">Az eredeti dokumentum linkje még nincs a város oldalán</span>`}
             ${mell}
-            <a href="/api/v1/rendeletek/${encodeURIComponent(t.id)}.json">${t.reszlet ? "Adat (JSON, teljes szöveggel)" : "Adat (JSON)"}</a>
+            ${t.van_szoveg ? `<a href="/api/v1/rendeletek/${encodeURIComponent(t.id)}.json" data-szoveg="${esc(t.id)}">Szöveg letöltése (TXT)</a>` : ""}
+            <a href="/api/v1/rendeletek/${encodeURIComponent(t.id)}.json" download="${esc(t.id)}.json">Adat letöltése (JSON)</a>
           </div>
         </article>`;
       }).join("");
@@ -141,7 +171,7 @@
       tbody.innerHTML = list.map((t) => `<tr>
         <td>${esc(t.szam)}</td><td>${esc(huDate(t.datum))}</td>
         <td>${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">${esc(t.cim)}</a>` : esc(t.cim) + ` <span class="pill terv">nincs link</span>`}</td>
-        <td>${t.van_szoveg ? `<a href="/api/v1/rendeletek/${encodeURIComponent(t.id)}.json">JSON</a>` : "–"}</td></tr>`).join("");
+        <td>${t.van_szoveg ? `<a href="/api/v1/rendeletek/${encodeURIComponent(t.id)}.json" data-szoveg="${esc(t.id)}">TXT</a> · ` : ""}<a href="/api/v1/rendeletek/${encodeURIComponent(t.id)}.json" download="${esc(t.id)}.json">JSON</a></td></tr>`).join("");
       const s = $("#rendeletekSum");
       if (s) s.textContent = `${list.length} rendelet, ebből ${list.filter((t) => t.van_szoveg).length} teljes szöveggel.`;
     }).catch(() => { tbody.innerHTML = `<tr><td colspan="4" class="err">Az adattár most nem érhető el.</td></tr>`; });
