@@ -86,7 +86,7 @@
   });
 
   // --- aktuális oldal jelölése a lábléc menüjében ---
-  const here = location.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/";
+  const here = location.pathname.replace(/\.html$/, "").replace(/\/$/, "").replace(/^\/adattar\/.*/, "/adattar") || "/";
   document.querySelectorAll("nav.foot a").forEach((a) => {
     const p = new URL(a.href, location.href);
     if (p.origin === location.origin && (p.pathname.replace(/\/$/, "") || "/") === here) a.setAttribute("aria-current", "page");
@@ -137,7 +137,8 @@
   const form = $("#keresoForm");
   if (form) {
     const input = $("#q"), out = $("#talalatok");
-    const tipusMezo = () => document.querySelector('input[name="tipus"]:checked')?.value || "";
+    const tipusValaszto = $("#tipus");
+    const tipusMezo = () => tipusValaszto?.value || "";
     const run = async (q, push) => {
       q = q.trim();
       const tipus = tipusMezo();
@@ -188,7 +189,7 @@
       return `<p class="sum" tabindex="-1">${list.length} találat erre: <strong>${esc(q)}</strong>. A pontos szöveg mindig az eredeti dokumentumban van.</p>${items}`;
     };
     form.addEventListener("submit", (ev) => { ev.preventDefault(); run(input.value, true); });
-    document.querySelectorAll('input[name="tipus"]').forEach((r) => r.addEventListener("change", () => { if (input.value.trim()) run(input.value, true); }));
+    tipusValaszto?.addEventListener("change", () => { if (input.value.trim()) run(input.value, true); });
     document.querySelectorAll(".ideas a").forEach((a) => a.addEventListener("click", (ev) => {
       ev.preventDefault(); input.value = a.dataset.q; run(a.dataset.q, true);
     }));
@@ -196,51 +197,82 @@
       const u = new URL(location.href);
       const q = u.searchParams.get("q") || "";
       const tipus = u.searchParams.get("tipus") || "";
-      const radio = document.querySelector(`input[name="tipus"][value="${TIPUS[tipus] ? tipus : ""}"]`);
-      if (radio) radio.checked = true;
+      if (tipusValaszto) tipusValaszto.value = TIPUS[tipus] ? tipus : "";
       input.value = q; run(q, false);
     };
     addEventListener("popstate", fromUrl);
     fromUrl();
   }
 
-  // --- adatforrások oldal: az adattár tartalma ---
-  const tablazat = (mappa, tbody, osszeg, nevelo) => {
-    if (!tbody) return;
-    fetch(`/api/v1/${mappa}.json`, { cache: "no-cache" }).then((r) => r.json()).then((list) => {
-      list.sort((a, b) => b.id.localeCompare(a.id));
-      tbody.innerHTML = list.map((t) => `<tr>
-        <td>${esc(t.szam)}</td><td>${t.datum ? esc(huDate(t.datum)) : "–"}</td>
-        <td>${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">${esc(t.cim)}</a>` : esc(t.cim) + ` <span class="pill terv">nincs link</span>`}</td>
-        <td>${letoltoLinkek(t, true)}</td></tr>`).join("");
-      if (osszeg) osszeg.textContent = `${list.length} ${nevelo}, ebből ${list.filter((t) => t.van_szoveg).length} szöveggel.`;
-    }).catch(() => { tbody.innerHTML = `<tr><td colspan="4" class="err">Az adattár most nem érhető el.</td></tr>`; });
-  };
-  tablazat("rendeletek", $("#rendeletekBody"), $("#rendeletekSum"), "rendelet");
-  tablazat("hatarozatok", $("#hatarozatokBody"), $("#hatarozatokSum"), "határozat");
-  tablazat("hatalyos", $("#hatalyosBody"), $("#hatalyosSum"), "hatályos rendelet");
-
-  // --- rendelettervezetek: kezdőlapi doboz (ha most véleményezhető) és táblázat ---
+  // --- kezdőlap: „Most véleményezhető” doboz ---
   const tervezetSor = (t) => `<li><a href="${esc(safeUrl(t.url || t.forras))}" rel="noopener">${esc(t.cim.replace(/^Rendelettervezet – /, ""))}</a>
     <span class="src-what">Véleményezési határidő: <strong>${esc(hataridoSzoveg(t.hatarido))}</strong> · címzett: <a href="mailto:${esc(t.velemeny_email)}">${esc(t.velemeny_email)}</a> · tárgyalja a képviselő-testület: ${esc(huDate(t.datum))}</span></li>`;
   const doboz = $("#velemenyezheto");
-  const tervBody = $("#tervezetekBody");
-  if (doboz || tervBody) {
+  if (doboz) {
     fetch("/api/v1/tervezetek.json", { cache: "no-cache" }).then((r) => r.json()).then((list) => {
       const most = list.filter(nyitott);
-      if (doboz && most.length) {
-        doboz.innerHTML = `<h2>Most véleményezhető</h2><ul>${most.map(tervezetSor).join("")}</ul>
-          <p class="hint">A város a szentendrei lakcímmel rendelkezők és a helyi szervezetek véleményét várja. <a href="https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/tarsadalmi-vitara-bocsatott-rendelettervezetek" rel="noopener">A város oldalán</a></p>`;
-        doboz.hidden = false;
-      }
-      if (tervBody) {
-        tervBody.innerHTML = list.map((t) => `<tr>
-          <td>${esc(huDate(t.datum))}</td><td>${esc(hataridoSzoveg(t.hatarido))} ${nyitott(t) ? `<span class="pill be">nyitott</span>` : `<span class="pill terv">lezárult</span>`}</td>
-          <td>${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">${esc(t.cim)}</a>` : esc(t.cim)}</td>
-          <td>${letoltoLinkek(t, true)}</td></tr>`).join("");
-        const s = $("#tervezetekSum");
-        if (s) s.textContent = `${list.length} tervezet, ebből most véleményezhető: ${list.filter(nyitott).length}.`;
-      }
-    }).catch(() => { if (tervBody) tervBody.innerHTML = `<tr><td colspan="4" class="err">Az adattár most nem érhető el.</td></tr>`; });
+      if (!most.length) return;
+      doboz.innerHTML = `<h2>Most véleményezhető</h2><ul>${most.map(tervezetSor).join("")}</ul>
+        <p class="hint">A város a szentendrei lakcímmel rendelkezők és a helyi szervezetek véleményét várja. <a href="https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/tarsadalmi-vitara-bocsatott-rendelettervezetek" rel="noopener">A város oldalán</a></p>`;
+      doboz.hidden = false;
+    }).catch(() => {});
+  }
+
+  // --- adatforrások: darabszámok az adattár linkjeinél ---
+  metaP.then((m) => {
+    if (!m) return;
+    document.querySelectorAll("[data-darab]").forEach((a) => {
+      const n = m[a.dataset.darab];
+      if (n != null) a.textContent = `${n} dokumentum – megnézem`;
+    });
+  });
+
+  // --- adattár: egy típus táblázata szűkítéssel és lapozással ---
+  const adattar = $("section.adattar");
+  if (adattar) {
+    const tipus = adattar.dataset.tipus, mappa = adattar.dataset.mappa;
+    const fej = adattar.querySelector("thead tr"), test = adattar.querySelector("tbody");
+    const mezo = $("#szukit"), darab = adattar.querySelector(".darab"), tobb = adattar.querySelector(".tobb");
+    const OSZLOP = tipus === "tervezet"
+      ? ["Ülés", "Véleményezési határidő", "Tervezet (link az eredetire)", "Adat"]
+      : [tipus === "hatarozat" ? "Szám" : "Szám", tipus === "hatarozat" ? "Dátum" : "Kihirdetés", "Tárgy (link az eredetire)", "Adat"];
+    fej.innerHTML = OSZLOP.map((o) => `<th scope="col">${o}</th>`).join("");
+    const LAP = 25;
+    let mind = [], szurt = [], lathato = LAP;
+    const norm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const cimCella = (t) => t.url
+      ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">${esc(t.cim)}</a>`
+      : `${esc(t.cim)} <span class="pill terv">nincs link</span>`;
+    const sor = (t) => tipus === "tervezet"
+      ? `<tr><td>${esc(huDate(t.datum))}</td><td>${esc(hataridoSzoveg(t.hatarido))} ${nyitott(t) ? `<span class="pill be">nyitott</span>` : `<span class="pill terv">lezárult</span>`}</td><td>${cimCella(t)}</td><td>${letoltoLinkek(t, true)}</td></tr>`
+      : `<tr><td>${esc(t.szam || "–")}</td><td>${t.datum ? esc(t.datum.replace(/-/g, ". ") + ".") : "–"}</td><td>${cimCella(t)}${t.idoallapot ? `<span class="src-what">Egységes szerkezet, időállapot: ${esc(huDate(t.idoallapot))}</span>` : ""}</td><td>${letoltoLinkek(t, true)}</td></tr>`;
+    const rajzol = () => {
+      test.innerHTML = szurt.slice(0, lathato).map(sor).join("") ||
+        `<tr><td colspan="4">Nincs ilyen tétel. Próbálj más szót, vagy keress a teljes szövegben a <a href="/?q=${encodeURIComponent(mezo.value)}">Keresőben</a>.</td></tr>`;
+      const szoveggel = mind.filter((t) => t.van_szoveg).length;
+      darab.textContent = mezo.value.trim()
+        ? `${szurt.length} találat a(z) ${mind.length} tételből`
+        : `${mind.length} tétel, ebből ${szoveggel} szöveggel`;
+      tobb.hidden = szurt.length <= lathato;
+      tobb.textContent = `Még ${Math.min(LAP, szurt.length - lathato)} (összesen ${szurt.length})`;
+    };
+    const szukit = () => {
+      const szavak = norm(mezo.value).split(/\s+/).filter(Boolean);
+      szurt = mind.filter((t) => { const h = norm([t.szam, t.cim, (t.temak || []).join(" "), t.datum].join(" ")); return szavak.every((w) => h.includes(w)); });
+      lathato = LAP; rajzol();
+      try { const u = new URL(location.href); if (mezo.value.trim()) u.searchParams.set("szukit", mezo.value.trim()); else u.searchParams.delete("szukit"); history.replaceState(null, "", u); } catch (e) { /* nem baj */ }
+    };
+    fetch(`/api/v1/${mappa}.json`, { cache: "no-cache" }).then((r) => r.json()).then((list) => {
+      // legújabb elöl: dátum, majd azonosító szerint
+      // A határozatok és a 2026-os rendeletek sorszáma időrendi (a dátum nem mindig ismert); a többinél a dátum számít.
+      mind = (tipus === "hatarozat" || tipus === "rendelet")
+        ? list.sort((a, b) => b.id.localeCompare(a.id))
+        : list.sort((a, b) => (b.datum || "").localeCompare(a.datum || "") || b.id.localeCompare(a.id));
+      mezo.value = new URL(location.href).searchParams.get("szukit") || "";
+      szukit();
+    }).catch(() => { test.innerHTML = `<tr><td colspan="4" class="err">Az adattár most nem érhető el.</td></tr>`; darab.textContent = ""; });
+    mezo.addEventListener("input", szukit);
+    tobb.addEventListener("click", () => { lathato += LAP; rajzol(); });
+    adattar.closest(".page")?.querySelector('.fulek [aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" });
   }
 })();

@@ -29,6 +29,7 @@ FEJLEC = f"""<a class="skip" href="#tartalom">Ugrás a tartalomra</a>
 LABLEC = """<footer><div class="wrap">
   <nav class="foot" aria-label="Oldalak">
     <a href="/">Kereső</a>
+    <a href="/adattar/">Adattár</a>
     <a href="/adatforrasok">Adatforrások</a>
     <a href="/nyilt-adat">Nyílt adat és API</a>
     <a href="/adatkezeles">Adatkezelés</a>
@@ -98,14 +99,16 @@ OLDALAK = {
     <input id="q" name="q" type="search" placeholder="Pl. parkolás, költségvetés, építési szabályzat" autocomplete="off" enterkeyhint="search">
     <button class="btn" type="submit">Keresés</button>
   </form>
-  <fieldset class="szuro" form="keresoForm">
-    <legend class="sr">Miben keressünk?</legend>
-    <label><input type="radio" name="tipus" value="" form="keresoForm" checked> Mindenben</label>
-    <label><input type="radio" name="tipus" value="rendelet" form="keresoForm"> Rendeletek</label>
-    <label><input type="radio" name="tipus" value="hatarozat" form="keresoForm"> Határozatok</label>
-    <label><input type="radio" name="tipus" value="hatalyos" form="keresoForm"> Hatályos rendeletek</label>
-    <label><input type="radio" name="tipus" value="tervezet" form="keresoForm"> Tervezetek</label>
-  </fieldset>
+  <div class="szuro">
+    <label for="tipus">Miben keressünk:</label>
+    <select id="tipus" name="tipus" form="keresoForm">
+      <option value="">Mindenben</option>
+      <option value="rendelet">Rendeletek (2026)</option>
+      <option value="hatalyos">Hatályos rendeletek</option>
+      <option value="hatarozat">Határozatok</option>
+      <option value="tervezet">Rendelettervezetek</option>
+    </select>
+  </div>
   <div class="ideas" aria-label="Példák">
     <a href="/?q=parkol%C3%A1s" data-q="parkolás">parkolás</a>
     <a href="/?q=k%C3%B6lts%C3%A9gvet%C3%A9s" data-q="költségvetés">költségvetés</a>
@@ -126,43 +129,19 @@ OLDALAK = {
   <h1>Adatforrások</h1>
   <p>Innen gyűjtjük az adatokat. Minden forrás nyilvános; letöltéskor kíméljük a forrás szerverét (saját azonosító, szünet a kérések között), és minden tételnél hivatkozunk az eredeti dokumentumra. Vitás esetben mindig az eredeti, hivatalos dokumentum az irányadó.</p>
   <div class="tbl" tabindex="0" role="region" aria-label="Adatforrások (táblázat)"><table>
-    <thead><tr><th>Forrás</th><th>Állapot</th></tr></thead>
+    <thead><tr><th>Forrás</th><th>Állapot</th><th>Az adattárban</th></tr></thead>
     <tbody>
-      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/2026-os-rendeletek"><strong>2026-os önkormányzati rendeletek</strong></a><span class="src-what">A rendeletek száma, kihirdetési dátuma, címe és dokumentumlinkje – naponta frissítve.</span></td><td><span class="pill be">Bekötve</span></td></tr>
-      <tr><td><a href="https://ph.szentendre.hu/nextcloud/"><strong>A Polgármesteri Hivatal fájlmegosztója</strong></a><span class="src-what">A rendeletek PDF-jei; ezekből nyerjük ki a teljes szöveget.</span></td><td><span class="pill be">Bekötve</span></td></tr>
-      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/hatalyos-rendeletek"><strong>Hatályos rendeletek</strong></a><span class="src-what">A ma érvényes rendeletek listája, a korábbi évekből is (a legrégebbi 2001-es); a szövegük a Nemzeti Jogszabálytárból vagy a város fájlmegosztójáról.</span></td><td><span class="pill be">Bekötve</span></td></tr>
-      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/hatarozatok/2026-os-hatarozatok"><strong>2026-os képviselő-testületi határozatok</strong></a><span class="src-what">A testület döntései: számuk, tárgyuk, dátumuk és szövegük – naponta frissítve. A 62/2026-tól a város oldalán a határozatok linkje üres, ezekből egyelőre csak a tárgy kereshető.</span></td><td><span class="pill reszben">Részben</span></td></tr>
-      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/tarsadalmi-vitara-bocsatott-rendelettervezetek"><strong>Társadalmi vitára bocsátott rendelettervezetek</strong></a><span class="src-what">A még el nem fogadott rendeletek tervezete, a véleményezési határidővel és a vélemények címzettjével; a lekerült tervezeteket is megőrizzük.</span></td><td><span class="pill be">Bekötve</span></td></tr>
-      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/kepviselo-testulet"><strong>Képviselő-testület</strong></a><span class="src-what">Képviselők, bizottságok, tisztségviselők – a közfeladatot ellátók nyilvános adatai.</span></td><td><span class="pill terv">Tervezett</span></td></tr>
-      <tr><td><strong>Testületi ülések videói</strong><span class="src-what">Leirat készül belőlük, a lakossági felszólalók neve nélkül.</span></td><td><span class="pill terv">Tervezett</span></td></tr>
-      <tr><td><a href="https://njt.jog.gov.hu/"><strong>Nemzeti Jogszabálytár</strong></a><span class="src-what">A hatályos rendeletek egységes szerkezetű szövege, a módosításokat jelző lábjegyzetekkel; hetente frissítjük.</span></td><td><span class="pill be">Bekötve</span></td></tr>
+      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/2026-os-rendeletek"><strong>2026-os önkormányzati rendeletek</strong></a><span class="src-what">A rendeletek száma, kihirdetési dátuma, címe és dokumentumlinkje – naponta frissítve.</span></td><td><span class="pill be">Bekötve</span></td><td><a href="/adattar/rendeletek" data-darab="rendeletek">megnézem</a></td></tr>
+      <tr><td><a href="https://ph.szentendre.hu/nextcloud/"><strong>A Polgármesteri Hivatal fájlmegosztója</strong></a><span class="src-what">A rendeletek PDF-jei; ezekből nyerjük ki a teljes szöveget.</span></td><td><span class="pill be">Bekötve</span></td><td>–</td></tr>
+      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/hatalyos-rendeletek"><strong>Hatályos rendeletek</strong></a><span class="src-what">A ma érvényes rendeletek listája, a korábbi évekből is (a legrégebbi 2001-es); a szövegük a Nemzeti Jogszabálytárból vagy a város fájlmegosztójáról.</span></td><td><span class="pill be">Bekötve</span></td><td><a href="/adattar/hatalyos" data-darab="hatalyos">megnézem</a></td></tr>
+      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/hatarozatok/2026-os-hatarozatok"><strong>2026-os képviselő-testületi határozatok</strong></a><span class="src-what">A testület döntései: számuk, tárgyuk, dátumuk és szövegük – naponta frissítve. A 62/2026-tól a város oldalán a határozatok linkje üres, ezekből egyelőre csak a tárgy kereshető.</span></td><td><span class="pill reszben">Részben</span></td><td><a href="/adattar/hatarozatok" data-darab="hatarozatok">megnézem</a></td></tr>
+      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/tarsadalmi-vitara-bocsatott-rendelettervezetek"><strong>Társadalmi vitára bocsátott rendelettervezetek</strong></a><span class="src-what">A még el nem fogadott rendeletek tervezete, a véleményezési határidővel és a vélemények címzettjével; a lekerült tervezeteket is megőrizzük.</span></td><td><span class="pill be">Bekötve</span></td><td><a href="/adattar/tervezetek" data-darab="tervezetek">megnézem</a></td></tr>
+      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/kepviselo-testulet"><strong>Képviselő-testület</strong></a><span class="src-what">Képviselők, bizottságok, tisztségviselők – a közfeladatot ellátók nyilvános adatai.</span></td><td><span class="pill terv">Tervezett</span></td><td>–</td></tr>
+      <tr><td><strong>Testületi ülések videói</strong><span class="src-what">Leirat készül belőlük, a lakossági felszólalók neve nélkül.</span></td><td><span class="pill terv">Tervezett</span></td><td>–</td></tr>
+      <tr><td><a href="https://njt.jog.gov.hu/"><strong>Nemzeti Jogszabálytár</strong></a><span class="src-what">A hatályos rendeletek egységes szerkezetű szövege, a módosításokat jelző lábjegyzetekkel; hetente frissítjük.</span></td><td><span class="pill be">Bekötve</span></td><td>–</td></tr>
     </tbody>
   </table></div>
-  <h2>Az adattár tartalma</h2>
-  <h3>Rendeletek</h3>
-  <p id="rendeletekSum">Betöltés…</p>
-  <div class="tbl" tabindex="0" role="region" aria-label="Az adattár rendeletei (táblázat)"><table>
-    <thead><tr><th>Szám</th><th>Kihirdetés</th><th>Tárgy (link az eredetire)</th><th>Adat</th></tr></thead>
-    <tbody id="rendeletekBody"></tbody>
-  </table></div>
-  <h3>Hatályos rendeletek (egységes szerkezetben)</h3>
-  <p id="hatalyosSum">Betöltés…</p>
-  <div class="tbl" tabindex="0" role="region" aria-label="Hatályos rendeletek (táblázat)"><table>
-    <thead><tr><th>Szám</th><th>Kihirdetés</th><th>Tárgy (link az eredetire)</th><th>Adat</th></tr></thead>
-    <tbody id="hatalyosBody"></tbody>
-  </table></div>
-  <h3>Rendelettervezetek</h3>
-  <p id="tervezetekSum">Betöltés…</p>
-  <div class="tbl" tabindex="0" role="region" aria-label="Rendelettervezetek (táblázat)"><table>
-    <thead><tr><th>Ülés</th><th>Véleményezési határidő</th><th>Tervezet (link az eredetire)</th><th>Adat</th></tr></thead>
-    <tbody id="tervezetekBody"></tbody>
-  </table></div>
-  <h3>Határozatok</h3>
-  <p id="hatarozatokSum">Betöltés…</p>
-  <div class="tbl" tabindex="0" role="region" aria-label="Az adattár határozatai (táblázat)"><table>
-    <thead><tr><th>Szám</th><th>Dátum</th><th>Tárgy (link az eredetire)</th><th>Adat</th></tr></thead>
-    <tbody id="hatarozatokBody"></tbody>
-  </table></div>
+  <p>A begyűjtött dokumentumok típusonként az <a href="/adattar/">Adattár</a> oldalon böngészhetők és tölthetők le.</p>
 </div>"""),
 
     "nyilt-adat.html": ("Nyílt adat és API", "A szentendrei.hu adatai gépileg olvasható formában: statikus JSON, keresési API, teljes git-előzmény.",
@@ -240,7 +219,7 @@ OLDALAK["404.html"] = ("Nincs ilyen oldal", "A keresett oldal nem található a 
   <p><a href="/">Vissza a keresőhöz</a> · <a href="/adatforrasok">Adatforrások</a></p>
 </div>""")
 
-UTVONAL = {"index.html": "/", "404.html": "/404"}
+UTVONAL = {"index.html": "/", "404.html": "/404", "adattar/index.html": "/adattar/rendeletek"}
 
 ROBOTS = f"""# szentendrei.hu – a keresőrobotok szívesen látottak; a kereső végpontot kérjük nem bejárni.
 User-agent: *
@@ -249,6 +228,37 @@ Disallow: /*?q=
 Sitemap: {ALAP}/sitemap.xml
 """
 
+FULEK = [('rendeletek', 'rendelet', 'Rendeletek', 'A 2026-ban kihirdetett önkormányzati rendeletek, a város rendeletlistája szerint.'), ('hatarozatok', 'hatarozat', 'Határozatok', 'A képviselő-testület 2026-os határozatai. A 62/2026-tól a város oldalán a határozatok linkje üres: ezeknek egyelőre csak a tárgya ismert.'), ('hatalyos', 'hatalyos', 'Hatályos rendeletek', 'A ma érvényes rendeletek, 2001-ig visszamenőleg. A szöveg a Nemzeti Jogszabálytárból egységes szerkezetben (minden módosítással), ahol a város oda linkel; máshol a város fájlmegosztójáról.'), ('tervezetek', 'tervezet', 'Tervezetek', 'A társadalmi vitára bocsátott rendelettervezetek, a véleményezési határidővel. A város oldaláról lekerülteket is megőrizzük.')]
+
+
+def adattar_lap(aktiv: str) -> str:
+    fulek = "".join(
+        f'<a href="/adattar/{ut}"{' aria-current="page"' if ut == aktiv else ""}>{nev}</a>'
+        for ut, _, nev, _ in FULEK)
+    ut, tipus, nev, leiras = next(f for f in FULEK if f[0] == aktiv)
+    return f"""<div class="wrap page">
+  <h1>Adattár</h1>
+  <nav class="fulek" aria-label="Dokumentumtípusok">{fulek}</nav>
+  <section class="adattar" data-tipus="{tipus}" data-mappa="{ut}">
+    <h2 class="sr">{nev}</h2>
+    <p class="hint">{leiras}</p>
+    <div class="szukito">
+      <label for="szukit">Szűkítés</label>
+      <input id="szukit" type="search" placeholder="szám, tárgy vagy téma, pl. parkolás" autocomplete="off">
+      <span class="darab" aria-live="polite">Betöltés…</span>
+    </div>
+    <div class="tbl" tabindex="0" role="region" aria-label="{nev} (táblázat)"><table>
+      <thead><tr></tr></thead><tbody></tbody>
+    </table></div>
+    <p><button class="btn masodlagos tobb" type="button" hidden>Még 25</button></p>
+    <p class="hint">Teljes szöveges keresés mindenben: <a href="/">Kereső</a>. Az egész lista gépi formában: <a href="/api/v1/{ut}.json" download="{ut}.json">{ut}.json</a></p>
+  </section>
+</div>"""
+
+for _ut, _, _nev, _leiras in FULEK:
+    OLDALAK[f"adattar/{_ut}.html"] = (f"Adattár – {_nev}", _leiras, adattar_lap(_ut))
+OLDALAK["adattar/index.html"] = ("Adattár", "A szentendrei.hu adattára: rendeletek, határozatok, hatályos rendeletek, tervezetek.", adattar_lap("rendeletek"))
+
 FAVICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 72"><path d="M4 64V41l7-7 7 7v23z" fill="#E2B007"/><path d="M21 64V25l7-7 7 7v39z" fill="#C0392B"/><path d="M38 64V35l7-7 7 7v29z" fill="#23408E"/><path d="M55 64V17l7-7 7 7v47z" fill="#7D7D78"/><path d="M72 64V31l7-7 7 7v33z" fill="#161616"/><rect x="2" y="67" width="85" height="3" fill="#23408E"/></svg>
 """
 
@@ -256,8 +266,9 @@ if __name__ == "__main__":
     terkep = []
     for nev, (cim, leiras, tartalom) in OLDALAK.items():
         utvonal = UTVONAL.get(nev, "/" + nev.removesuffix(".html"))
+        (SITE / nev).parent.mkdir(parents=True, exist_ok=True)
         (SITE / nev).write_text(lap(cim, leiras, tartalom, utvonal, nev != "404.html"), encoding="utf-8")
-        if nev != "404.html":
+        if nev not in ("404.html", "adattar/index.html"):
             terkep.append(f"  <url><loc>{ALAP}{utvonal}</loc></url>")
         print("kész:", nev)
     (SITE / "robots.txt").write_text(ROBOTS, encoding="utf-8")

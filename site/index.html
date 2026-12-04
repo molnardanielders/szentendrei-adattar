@@ -51,14 +51,16 @@
     <input id="q" name="q" type="search" placeholder="Pl. parkolás, költségvetés, építési szabályzat" autocomplete="off" enterkeyhint="search">
     <button class="btn" type="submit">Keresés</button>
   </form>
-  <fieldset class="szuro" form="keresoForm">
-    <legend class="sr">Miben keressünk?</legend>
-    <label><input type="radio" name="tipus" value="" form="keresoForm" checked> Mindenben</label>
-    <label><input type="radio" name="tipus" value="rendelet" form="keresoForm"> Rendeletek</label>
-    <label><input type="radio" name="tipus" value="hatarozat" form="keresoForm"> Határozatok</label>
-    <label><input type="radio" name="tipus" value="hatalyos" form="keresoForm"> Hatályos rendeletek</label>
-    <label><input type="radio" name="tipus" value="tervezet" form="keresoForm"> Tervezetek</label>
-  </fieldset>
+  <div class="szuro">
+    <label for="tipus">Miben keressünk:</label>
+    <select id="tipus" name="tipus" form="keresoForm">
+      <option value="">Mindenben</option>
+      <option value="rendelet">Rendeletek (2026)</option>
+      <option value="hatalyos">Hatályos rendeletek</option>
+      <option value="hatarozat">Határozatok</option>
+      <option value="tervezet">Rendelettervezetek</option>
+    </select>
+  </div>
   <div class="ideas" aria-label="Példák">
     <a href="/?q=parkol%C3%A1s" data-q="parkolás">parkolás</a>
     <a href="/?q=k%C3%B6lts%C3%A9gvet%C3%A9s" data-q="költségvetés">költségvetés</a>
@@ -77,6 +79,7 @@
 <footer><div class="wrap">
   <nav class="foot" aria-label="Oldalak">
     <a href="/">Kereső</a>
+    <a href="/adattar/">Adattár</a>
     <a href="/adatforrasok">Adatforrások</a>
     <a href="/nyilt-adat">Nyílt adat és API</a>
     <a href="/adatkezeles">Adatkezelés</a>

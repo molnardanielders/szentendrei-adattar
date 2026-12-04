@@ -70,9 +70,19 @@ form.search:focus-within{border-color:var(--danube)}
 form.search input{flex:1;min-width:0;font:inherit;color:var(--ink);background:transparent;border:0;padding:8px}
 form.search input:focus{outline:none}
 .btn{font:inherit;font-weight:600;border:0;border-radius:8px;padding:10px 18px;cursor:pointer;background:var(--danube);color:var(--surface)}
-.szuro{display:flex;flex-wrap:wrap;gap:6px 16px;border:0;margin:12px 0 0;padding:0;font-size:14.5px}
-.szuro label{display:flex;align-items:center;gap:6px;cursor:pointer;min-height:32px}
-.szuro input{accent-color:var(--danube);width:18px;height:18px;margin:0}
+.szuro{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:14.5px;color:var(--muted)}
+.szuro select,.szukito input{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:38px}
+.szuro select:focus,.szukito input:focus{outline:2px solid var(--danube);outline-offset:1px}
+.fulek{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin;border-bottom:1px solid var(--line);margin:4px 0 16px}
+.fulek a{white-space:nowrap;padding:9px 14px;border-radius:8px 8px 0 0;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px;border:1px solid transparent;margin-bottom:-1px}
+.fulek a:hover{color:var(--danube)}
+.fulek a[aria-current="page"]{background:var(--surface);border-color:var(--line);border-bottom-color:var(--surface);color:var(--danube)}
+.szukito{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 0 0;font-size:14.5px}
+.szukito label{font-weight:600}
+.szukito input{flex:1;min-width:200px}
+.szukito .darab{color:var(--muted);font-size:13.5px}
+.btn.masodlagos{background:transparent;color:var(--danube);border:1px solid var(--line)}
+.btn.masodlagos:hover{border-color:var(--danube)}
 .ideas{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
 .ideas a{font-size:14px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:5px 12px;text-decoration:none}
 .ideas a:hover{border-color:var(--danube)}
@@ -127,3 +137,5 @@ nav.foot a:hover{color:var(--danube);text-decoration:underline}
 nav.foot a[aria-current="page"]{color:var(--danube);text-decoration:underline;text-underline-offset:4px}
 .foot-meta{display:flex;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
 @media (max-width:600px){dl.imp{grid-template-columns:1fr;gap:2px}dl.imp dd{margin-bottom:10px}.logo .slogan{display:none}.hello{padding-top:28px}.theme button{width:34px;height:34px}.logo{gap:8px}.logo .word{font-size:20px}}
+.adattar td:nth-child(1),.adattar td:nth-child(2),.adattar td:nth-child(4){white-space:nowrap}
+.adattar td:nth-child(3){min-width:260px}
