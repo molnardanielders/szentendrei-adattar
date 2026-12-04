@@ -12,6 +12,30 @@
     return isNaN(d) ? iso : d.toLocaleDateString("hu-HU", { year: "numeric", month: "long", day: "numeric" });
   };
 
+  // --- új ablakban nyíló linkek ---
+  // A külső oldalak (eredeti dokumentumok, források) és az adatfájlok (/api/) új lapon nyílnak, így a találati
+  // lista megmarad. Az oldal saját menüje ugyanabban az ablakban marad. Képernyőolvasónak jelezzük.
+  const ujAblakba = (a) => {
+    if (a.dataset.ujAblak) return;
+    let u;
+    try { u = new URL(a.getAttribute("href"), location.href); } catch (e) { return; }
+    if (!/^https?:$/.test(u.protocol)) return; // mailto: és társai maradnak
+    if (u.origin === location.origin && !u.pathname.startsWith("/api/")) return;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.dataset.ujAblak = "1";
+    const sr = document.createElement("span");
+    sr.className = "sr";
+    sr.textContent = " (új ablakban nyílik)";
+    a.appendChild(sr);
+  };
+  const linkekJelolese = (gyoker) => gyoker.querySelectorAll?.("a[href]").forEach(ujAblakba);
+  linkekJelolese(document);
+  new MutationObserver((valtozasok) => valtozasok.forEach((v) => v.addedNodes.forEach((n) => {
+    if (n.nodeType !== 1) return;
+    if (n.matches("a[href]")) ujAblakba(n); else linkekJelolese(n);
+  }))).observe(document.body, { childList: true, subtree: true });
+
   // --- megjelenés: automatikus (a készülék szerint), világos vagy sötét ---
   function setTheme(t) {
     if (t !== "light" && t !== "dark") t = "auto";

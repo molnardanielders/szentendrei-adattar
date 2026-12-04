@@ -36,6 +36,7 @@ a futások gépi naplója pedig a `futasok/` mappában – mindkettő a külön 
 - Weboldal: kezdőlap kulcsszavas keresővel (MI nélkül), Adatforrások, Nyílt adat és API, Adatkezelési tájékoztató (tervezet), Impresszum; a lapokat a `tools/oldalak.py` állítja elő.
 - Saját tárhelyről betöltött betűk (Public Sans, Bricolage Grotesque, OFL-1.1), szigorú tartalombiztonsági szabály (CSP), süti nélkül.
 - A webszerver-napló a keresett szót (`q`) nem rögzíti.
+- A külső linkek (eredeti dokumentumok, források) és az adatfájlok (`/api/`) új lapon nyílnak, képernyőolvasónak jelezve; az oldal saját menüje ugyanabban az ablakban marad.
 
 ## 0.2.1–0.2.10 – teszt
 - 0.2.10: Impresszum: tárhelyszolgáltató RackForest Zrt. (Budapest).
