@@ -60,6 +60,7 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python -m pipeline.napi            # teljes futás (kimenet: ./adatok)
 python3 tools/oldalak.py           # a site/*.html lapok újraépítése
+pip install -r requirements-dev.txt && python -m pytest -q   # tesztek
 uvicorn api.app:app --reload       # API: http://127.0.0.1:8000/api/v1/docs
 ```
 

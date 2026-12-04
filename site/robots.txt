@@ -1,0 +1,5 @@
+# szentendrei.hu – a keresőrobotok szívesen látottak; a kereső végpontot kérjük nem bejárni.
+User-agent: *
+Disallow: /api/v1/kereses
+Disallow: /*?q=
+Sitemap: https://szentendrei.hu/sitemap.xml

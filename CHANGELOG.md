@@ -39,6 +39,10 @@ a futások gépi naplója pedig a `futasok/` mappában – mindkettő a külön 
 - A külső linkek (eredeti dokumentumok, források) új lapon nyílnak, képernyőolvasónak jelezve; az oldal saját menüje ugyanabban az ablakban marad.
 - Letöltés: minden rendelet szövege egy kattintással .txt fájlként (fejléccel: cím, szám, dátum, eredeti dokumentum, forrás, licenc), az adata .json fájlként.
 - `/api/v1/kereses`: új mező a találatokban: `van_szoveg` (visszafelé kompatibilis).
+- Indulás előtti ellenőrzés: valódi 404-es hibaoldal, `robots.txt`, `sitemap.xml`, megosztási kép és Open Graph adatok (Facebook, Messenger előnézet), kanonikus címek.
+- Gyorsítótár: a betűk egy évig, minden más mindig ellenőrizve (egy frissítés azonnal látszik).
+- Akadálymentesség (axe, WCAG 2 AA): a görgethető táblázatok billentyűzettel is elérhetők és megnevezettek; mobilon nincs vízszintes kilógás (impresszum, adatforrások).
+- Tesztek: `tests/` (rendeletlista-feldolgozás, adattár-építés, ékezetfüggetlen keresés, furcsa bemenetek), GitHub Actions minden feltöltésnél.
 
 ## 0.2.1–0.2.10 – teszt
 - 0.2.10: Impresszum: tárhelyszolgáltató RackForest Zrt. (Budapest).

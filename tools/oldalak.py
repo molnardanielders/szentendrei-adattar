@@ -42,8 +42,12 @@ LABLEC = """<footer><div class="wrap">
 </div></footer>"""
 
 
-def lap(cim: str, leiras: str, tartalom: str) -> str:
+ALAP = "https://szentendrei.hu"
+
+
+def lap(cim: str, leiras: str, tartalom: str, utvonal: str = "/", indexelheto: bool = True) -> str:
     teljes = cim if cim.startswith("szentendrei.hu") else f"{cim} – szentendrei.hu"
+    robot = "" if indexelheto else '<meta name="robots" content="noindex">\n'
     return f"""<!DOCTYPE html>
 <!-- SPDX-License-Identifier: EUPL-1.2 – a tools/oldalak.py állítja elő, ne kézzel szerkeszd. -->
 <html lang="hu">
@@ -53,6 +57,17 @@ def lap(cim: str, leiras: str, tartalom: str) -> str:
 <title>{teljes}</title>
 <meta name="description" content="{leiras}">
 <meta name="color-scheme" content="light dark">
+{robot}<link rel="canonical" href="{ALAP}{utvonal}">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="hu_HU">
+<meta property="og:site_name" content="szentendrei.hu">
+<meta property="og:title" content="{teljes}">
+<meta property="og:description" content="{leiras}">
+<meta property="og:url" content="{ALAP}{utvonal}">
+<meta property="og:image" content="{ALAP}/megosztas.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/public-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
@@ -99,7 +114,7 @@ OLDALAK = {
                           """<div class="wrap page">
   <h1>Adatforrások</h1>
   <p>Innen gyűjtjük az adatokat. Minden forrás nyilvános; letöltéskor kíméljük a forrás szerverét (saját azonosító, szünet a kérések között), és minden tételnél hivatkozunk az eredeti dokumentumra. Vitás esetben mindig az eredeti, hivatalos dokumentum az irányadó.</p>
-  <div class="tbl"><table>
+  <div class="tbl" tabindex="0" role="region" aria-label="Adatforrások (táblázat)"><table>
     <thead><tr><th>Forrás</th><th>Állapot</th></tr></thead>
     <tbody>
       <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/2026-os-rendeletek"><strong>2026-os önkormányzati rendeletek</strong></a><span class="src-what">A rendeletek száma, kihirdetési dátuma, címe és dokumentumlinkje – naponta frissítve.</span></td><td><span class="pill be">Bekötve</span></td></tr>
@@ -113,7 +128,7 @@ OLDALAK = {
   </table></div>
   <h2>Az adattár tartalma</h2>
   <p id="rendeletekSum">Betöltés…</p>
-  <div class="tbl"><table>
+  <div class="tbl" tabindex="0" role="region" aria-label="Az adattár rendeletei (táblázat)"><table>
     <thead><tr><th>Szám</th><th>Kihirdetés</th><th>Tárgy (link az eredetire)</th><th>Adat</th></tr></thead>
     <tbody id="rendeletekBody"></tbody>
   </table></div>
@@ -124,7 +139,7 @@ OLDALAK = {
   <h1>Nyílt adat és API</h1>
   <p>Minden, amit az oldalon látsz, gépileg olvasható formában is elérhető, ingyen, regisztráció nélkül. Építs rá saját elemzést, alkalmazást, hírlevelet.</p>
   <h2>Végpontok</h2>
-  <div class="tbl"><table>
+  <div class="tbl" tabindex="0" role="region" aria-label="Végpontok (táblázat)"><table>
     <thead><tr><th>Cím</th><th>Mit ad</th></tr></thead>
     <tbody>
       <tr><td><a href="/api/v1/meta.json"><code>/api/v1/meta.json</code></a></td><td>Verzió, a legutóbbi frissítés ideje, darabszámok, források.</td></tr>
@@ -150,7 +165,7 @@ OLDALAK = {
   <h2>Az adatkezelő</h2>
   <p>Molnár Dániel Ders magánszemély, az oldal üzemeltetője. Kapcsolat: <a href="mailto:johogy@szentendrei.hu">johogy@szentendrei.hu</a>.</p>
   <h2>Milyen adatot kezelünk rólad</h2>
-  <div class="tbl"><table>
+  <div class="tbl" tabindex="0" role="region" aria-label="Kezelt adatok (táblázat)"><table>
     <thead><tr><th>Adat</th><th>Cél és jogalap</th><th>Meddig</th></tr></thead>
     <tbody>
       <tr><td>Szervernapló: csonkított IP-cím (IPv4 esetén az utolsó két szám nélkül), időpont, a lekért oldal (a keresett szó nélkül), a böngésző típusa</td><td>Az üzemeltetés biztonsága, hibakeresés, a túlterhelés kivédése; jogos érdek (GDPR 6. cikk (1) f)</td><td>7 nap, utána automatikusan törlődik</td></tr>
@@ -184,11 +199,34 @@ OLDALAK = {
 </div>"""),
 }
 
+OLDALAK["404.html"] = ("Nincs ilyen oldal", "A keresett oldal nem található a szentendrei.hu-n.", """<div class="wrap page">
+  <h1>Nincs ilyen oldal</h1>
+  <p>Ezt a címet nem találjuk. Lehet, hogy elírás, vagy az oldal már máshol van.</p>
+  <p><a href="/">Vissza a keresőhöz</a> · <a href="/adatforrasok">Adatforrások</a></p>
+</div>""")
+
+UTVONAL = {"index.html": "/", "404.html": "/404"}
+
+ROBOTS = f"""# szentendrei.hu – a keresőrobotok szívesen látottak; a kereső végpontot kérjük nem bejárni.
+User-agent: *
+Disallow: /api/v1/kereses
+Disallow: /*?q=
+Sitemap: {ALAP}/sitemap.xml
+"""
+
 FAVICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 89 72"><path d="M4 64V41l7-7 7 7v23z" fill="#E2B007"/><path d="M21 64V25l7-7 7 7v39z" fill="#C0392B"/><path d="M38 64V35l7-7 7 7v29z" fill="#23408E"/><path d="M55 64V17l7-7 7 7v47z" fill="#7D7D78"/><path d="M72 64V31l7-7 7 7v33z" fill="#161616"/><rect x="2" y="67" width="85" height="3" fill="#23408E"/></svg>
 """
 
 if __name__ == "__main__":
+    terkep = []
     for nev, (cim, leiras, tartalom) in OLDALAK.items():
-        (SITE / nev).write_text(lap(cim, leiras, tartalom), encoding="utf-8")
+        utvonal = UTVONAL.get(nev, "/" + nev.removesuffix(".html"))
+        (SITE / nev).write_text(lap(cim, leiras, tartalom, utvonal, nev != "404.html"), encoding="utf-8")
+        if nev != "404.html":
+            terkep.append(f"  <url><loc>{ALAP}{utvonal}</loc></url>")
         print("kész:", nev)
+    (SITE / "robots.txt").write_text(ROBOTS, encoding="utf-8")
+    (SITE / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
+                                      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                                      + "\n".join(terkep) + "\n</urlset>\n", encoding="utf-8")
     (SITE / "favicon.svg").write_text(FAVICON, encoding="utf-8")

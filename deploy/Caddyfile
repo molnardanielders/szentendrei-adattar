@@ -32,10 +32,27 @@ szentendrei.hu {
 	# Weboldal (a kódtároló site/ mappája). Szigorú tartalombiztonsági szabály: csak saját fájlok.
 	handle {
 		header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
-		header /fonts/* Cache-Control "public, max-age=31536000, immutable"
+		# Betűk: sosem változnak. Minden más: a böngésző mindig rákérdez, van-e újabb (így egy frissítés azonnal látszik).
+		@betuk path /fonts/*
+		header @betuk Cache-Control "public, max-age=31536000, immutable"
+		@tobbi not path /fonts/*
+		header @tobbi Cache-Control "no-cache"
 		root * /srv/szentendrei/repo/site
-		try_files {path} {path}.html {path}/ /index.html
+		try_files {path} {path}.html
 		file_server
+	}
+
+	# Nem létező oldal: valódi 404-es válasz, saját hibaoldallal (az API-nál egyszerű szöveg).
+	handle_errors 404 {
+		@weboldal not path /api/*
+		handle @weboldal {
+			root * /srv/szentendrei/repo/site
+			rewrite * /404.html
+			file_server
+		}
+		handle {
+			respond "Nincs ilyen erőforrás." 404
+		}
 	}
 
 	# GDPR: az IP-címet csonkolva naplózzuk, és 7 napig őrizzük.

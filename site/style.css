@@ -57,7 +57,7 @@ header.top{background:var(--surface);border-bottom:1px solid var(--line)}
 .theme button[aria-pressed="true"]{background:var(--danube-soft);color:var(--danube)}
 .theme svg{width:19px;height:19px}
 
-main{flex:1}
+main{flex:1;min-width:0;width:100%}
 .hello{padding:40px 0 8px}
 .hello h1{font-size:clamp(28px,5vw,40px);letter-spacing:-.5px;max-width:20ch}
 .hello p{color:var(--muted);max-width:60ch;margin:12px 0 0}
@@ -94,15 +94,16 @@ form.search input:focus{outline:none}
 .page h2{font-size:20px;margin:28px 0 8px}
 .page p,.page li{max-width:68ch}
 .draft{background:var(--ochre-soft);border-radius:8px;padding:10px 14px;font-size:14.5px;margin:0 0 20px}
-.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin-top:12px}
+.tbl:focus-visible{outline:2px solid var(--danube);outline-offset:2px}
+.tbl{position:relative;overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin-top:12px}
 table{border-collapse:collapse;width:100%;min-width:520px;font-size:14.5px}
 th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:13px;color:var(--muted);font-weight:600}
 tr:last-child td{border-bottom:0}
 td a{overflow-wrap:anywhere}
-dl.imp{display:grid;grid-template-columns:minmax(140px,max-content) 1fr;gap:8px 20px;margin:0}
+dl.imp{display:grid;grid-template-columns:minmax(140px,max-content) minmax(0,1fr);gap:8px 20px;margin:0}
 dl.imp dt{color:var(--muted)}
-dl.imp dd{margin:0}
+dl.imp dd{margin:0;overflow-wrap:anywhere}
 code{font-size:.92em;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:0 4px;overflow-wrap:anywhere}
 .pill{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
 .pill.be{background:var(--danube-soft);color:var(--danube)}
@@ -118,4 +119,4 @@ nav.foot a{color:var(--ink);text-decoration:none;font-weight:600;padding:4px 0}
 nav.foot a:hover{color:var(--danube);text-decoration:underline}
 nav.foot a[aria-current="page"]{color:var(--danube);text-decoration:underline;text-underline-offset:4px}
 .foot-meta{display:flex;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
-@media (max-width:600px){.logo .slogan{display:none}.hello{padding-top:28px}.theme button{width:34px;height:34px}.logo{gap:8px}.logo .word{font-size:20px}}
+@media (max-width:600px){dl.imp{grid-template-columns:1fr;gap:2px}dl.imp dd{margin-bottom:10px}.logo .slogan{display:none}.hello{padding-top:28px}.theme button{width:34px;height:34px}.logo{gap:8px}.logo .word{font-size:20px}}
