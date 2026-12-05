@@ -277,6 +277,7 @@
       doboz.className = "kor";
       doboz.innerHTML = `<div class="k">${esc(k)}</div><div class="v"><p class="var">A dokumentumokat olvasom</p></div>`;
       lista.appendChild(doboz);
+      doboz.scrollIntoView({ block: "nearest", behavior: "smooth" });
       const v = doboz.querySelector(".v");
       gomb.disabled = true; mezo.value = "";
       try {
@@ -286,9 +287,9 @@
         if (!r.ok) throw new Error(d.detail || "A válasz most nem készült el. Próbáld újra kicsit később.");
         const ervenyes = new Set((d.forrasok || []).map((t) => t.n));
         v.innerHTML = formaz(d.valasz, kor, ervenyes)
-          + (d.forrasok?.length ? `<p class="forras-cim">Források</p><ol class="forrasok">${d.forrasok.map((t) => forrasSor(t, kor)).join("")}</ol>` : "")
-          + (d.modell_nev ? `<p class="modell-jel">Válaszolt: ${esc(d.modell_nev)}</p>` : "")
-          + (d.tovabbi?.length ? `<details><summary>További dokumentumok, amelyeket átnéztem</summary><ol class="forrasok">${d.tovabbi.map((t) => forrasSor(t, kor)).join("")}</ol></details>` : "");
+          + (d.forrasok?.length ? `<details class="forras-blokk"><summary>Források (${d.forrasok.length})</summary><ol class="forrasok">${d.forrasok.map((t) => forrasSor(t, kor)).join("")}</ol></details>` : "")
+          + (d.tovabbi?.length ? `<details class="forras-blokk"><summary>További dokumentumok, amelyeket átnéztem (${d.tovabbi.length})</summary><ol class="forrasok">${d.tovabbi.map((t) => forrasSor(t, kor)).join("")}</ol></details>` : "")
+          + (d.modell_nev ? `<p class="modell-jel">Válaszolt: ${esc(d.modell_nev)}</p>` : "");
         elozmeny = [...elozmeny, { kerdes: k, valasz: d.valasz }].slice(-4);
         uj.hidden = false;
       } catch (e) {
@@ -298,6 +299,19 @@
         mezo.focus();
       }
     };
+    // A [n] hivatkozás kinyitja az összecsukott forráslistát, és odagörget.
+    lista.addEventListener("click", (ev) => {
+      const ref = ev.target.closest("a.ref");
+      if (!ref) return;
+      const cel = document.getElementById(ref.getAttribute("href").slice(1));
+      if (!cel) return;
+      ev.preventDefault();
+      const blokk = cel.closest("details");
+      if (blokk) blokk.open = true;
+      cel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      cel.classList.add("kiemelve");
+      setTimeout(() => cel.classList.remove("kiemelve"), 1600);
+    });
     urlap.addEventListener("submit", (ev) => { ev.preventDefault(); kerdez(mezo.value); });
     mezo.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); kerdez(mezo.value); } });
     kerdezz.querySelectorAll("[data-k]").forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); kerdez(a.dataset.k); }));
@@ -316,11 +330,26 @@
       valaszto.addEventListener("change", () => { frissit(); try { localStorage.setItem("modell", valaszto.value); } catch (e) {} });
       frissit();
       $("#modellDoboz").hidden = a.modellek.length < 2;
-      // MI nélküli módban a panel helyett egy sor jelzi, hogy ki van kapcsolva, és hogyan kapcsolható be.
+      // Egy felület, két mód: fülek a mező felett. MI nélküli módban csak a kulcsszavas kereső látszik,
+      // alatta egy sor jelzi, hogyan kapcsolható be az MI. Kulcsszavas link (?q=) a kulcsszó fület nyitja.
+      const valto = $("#modValto"), fulMi = $("#fulMi"), fulKulcs = $("#fulKulcs"), kulcsPanel = $("#kulcsPanel");
+      const fulre = (mi, fokusz) => {
+        fulMi.setAttribute("aria-selected", mi); fulKulcs.setAttribute("aria-selected", !mi);
+        fulMi.tabIndex = mi ? 0 : -1; fulKulcs.tabIndex = mi ? -1 : 0;
+        kerdezz.hidden = !mi; kulcsPanel.hidden = mi;
+        if (fokusz) (mi ? mezo : $("#q")).focus();
+      };
+      fulMi.addEventListener("click", () => fulre(true, true));
+      fulKulcs.addEventListener("click", () => fulre(false, true));
+      valto.addEventListener("keydown", (ev) => {
+        if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") { ev.preventDefault(); const mi = fulKulcs.getAttribute("aria-selected") === "true"; fulre(mi, false); (mi ? fulMi : fulKulcs).focus(); }
+      });
       const mutat = () => {
         const ki = kiserletiMod === "mi-nelkul";
-        kerdezz.hidden = ki;
+        valto.hidden = ki;
         $("#miKi").hidden = !ki;
+        if (ki) fulre(false, false);
+        else fulre(!new URLSearchParams(location.search).get("q"), false);
       };
       document.addEventListener("kiserleti-mod", mutat);
       $("#miBe").addEventListener("click", kiserletiNyit);

@@ -142,7 +142,7 @@ nav.foot a[aria-current="page"]{color:var(--danube);text-decoration:underline;te
 .adattar td:nth-child(3){min-width:260px}
 
 /* MI-kereső: kérdés-válasz a dokumentumokból */
-.kerdezz{margin:28px 0 0;background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--danube);border-radius:12px;padding:18px 20px 16px}
+.kerdezz{margin:0}
 .kerdezz h2{font-size:20px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .kerdezz > p:first-of-type{margin:8px 0 0;color:var(--muted);font-size:15px}
 .kerdes-form{margin-top:14px}
@@ -194,3 +194,19 @@ nav.foot a[aria-current="page"]{color:var(--danube);text-decoration:underline;te
 .mi-ki{margin:20px 0 0;font-size:14.5px;color:var(--muted)}
 .link-gomb{font:inherit;font-weight:600;color:var(--danube);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}
 .kiserleti-megj a{color:var(--muted)}
+
+/* Kereső: egy felület, két mód (fülek a mező felett) */
+.mod-valto{display:flex;gap:4px;margin:4px 0 10px;border-bottom:1px solid var(--line)}
+.mod-valto [role=tab]{font:inherit;font-weight:600;font-size:15px;color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;
+  margin-bottom:-1px;padding:8px 12px 7px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.mod-valto [role=tab][aria-selected=true]{color:var(--ink);border-bottom-color:var(--danube)}
+.mod-valto [role=tab]:focus-visible{outline:2px solid var(--danube);outline-offset:2px;border-radius:6px 6px 0 0}
+.mod-valto .pill{font-size:11px}
+.kerdes-form{margin-top:0}
+.kerdes-form textarea{font-size:17px;min-height:72px}
+.kerdezz .hint{margin-top:10px}
+.forras-blokk{margin-top:6px;font-size:14px}
+.forras-blokk summary{cursor:pointer;font-weight:600;color:var(--danube)}
+.forras-blokk[open] summary{margin-bottom:6px}
+.forrasok li.kiemelve{outline:2px solid var(--ochre)}
+.modell-valaszto[hidden]{display:none}
