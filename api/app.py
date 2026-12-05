@@ -217,7 +217,7 @@ async def modell_valasz(uzenetek: list[dict], szolgaltato: str = "") -> tuple[st
             else:
                 r = await c.post("https://api.anthropic.com/v1/messages",
                                  headers={"x-api-key": API_KEY, "anthropic-version": "2023-06-01"},
-                                 json={"model": MODEL, "max_tokens": 900, "temperature": 0.2,
+                                 json={"model": MODEL, "max_tokens": 900,  # a Haiku 5.5 már nem fogad temperature-t
                                        "system": UTASITAS, "messages": uzenetek})
     except httpx.HTTPError:
         raise ModellHiba("A válasz most nem készült el időben. Próbáld újra.", 504)
