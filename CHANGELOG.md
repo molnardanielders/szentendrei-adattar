@@ -29,6 +29,9 @@ a futások gépi naplója pedig a `futasok/` mappában – mindkettő a külön 
 - Két MI-szolgáltató, beállítással váltható (`KERDES_SZOLGALTATO=anthropic|mistral`): Claude Haiku 5.5 vagy Mistral Large 4 az EU-végponton (`api.eu.mistral.ai`); a költségkeret szolgáltatónkénti árral számol.
 - Codeberg-tükör (EU): a kódtároló GitHub Actionsszel (`.github/workflows/codeberg-tukor.yml`, `CODEBERG_TOKEN`), az adattároló a napi futásból (`codeberg` remote, ha be van állítva).
 - `KERDES_NYILVANOS=1` kapcsolja be a kezdőlapi panelt; addig a kulcsokkal csak a parancssori összevetés fut.
+- Modellválasztó a kérdezőmező alatt: Claude Haiku 5.5, Sonnet 5.5, Mistral Large 4 (EU) nyilvánosan (`KERDES_MODELLEK`), Claude Opus 5.5 később kutatóknak; modellenkénti ár, gondolkodási szint (`*_EFFORT`) és költéskimutatás.
+- Nagyobb dokumentumrészletek (dokumentumonként 9000 karakter), 8000 tokenes válaszkeret; a válaszok magáznak.
+- Adatkezelési tájékoztató: modellek és szolgáltatók, GitHub és Codeberg.
 - `tools/mi_osszevetes.py`: a két szolgáltató válaszai egymás mellett, ugyanazokon a kérdéseken (belső HTML-jelentés).
 - Adatkezelési tájékoztató: az Anthropic mint adatfeldolgozó, adattovábbítás az USA-ba.
 - Napi adatfrissítés: rendeletek letöltése a szentendre.hu-ról, szövegkinyerés a Nextcloud PDF-ekből.

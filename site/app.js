@@ -250,12 +250,13 @@
       gomb.disabled = true; mezo.value = "";
       try {
         const r = await fetch("/api/v1/kerdes", { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kerdes: k, elozmeny }) });
+          body: JSON.stringify({ kerdes: k, elozmeny, modell: $("#modellValaszto").value || "" }) });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.detail || "A válasz most nem készült el. Próbáld újra kicsit később.");
         const ervenyes = new Set((d.forrasok || []).map((t) => t.n));
         v.innerHTML = formaz(d.valasz, kor, ervenyes)
           + (d.forrasok?.length ? `<p class="forras-cim">Források</p><ol class="forrasok">${d.forrasok.map((t) => forrasSor(t, kor)).join("")}</ol>` : "")
+          + (d.modell_nev ? `<p class="modell-jel">Válaszolt: ${esc(d.modell_nev)}</p>` : "")
           + (d.tovabbi?.length ? `<details><summary>További dokumentumok, amelyeket átnéztem</summary><ol class="forrasok">${d.tovabbi.map((t) => forrasSor(t, kor)).join("")}</ol></details>` : "");
         elozmeny = [...elozmeny, { kerdes: k, valasz: d.valasz }].slice(-4);
         uj.hidden = false;
@@ -271,9 +272,19 @@
     kerdezz.querySelectorAll("[data-k]").forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); kerdez(a.dataset.k); }));
     uj.addEventListener("click", () => { elozmeny = []; lista.innerHTML = ""; uj.hidden = true; mezo.focus(); });
     fetch("/api/v1/kerdes/allapot", { cache: "no-store" }).then((r) => r.json()).then((a) => {
-      if (!a.elerheto) return;
-      const nev = { mistral: "Mistral AI, EU-s feldolgozással", anthropic: "Claude, Anthropic" }[a.szolgaltato];
-      if (nev) $("#miSzolgaltato").textContent = nev;
+      if (!a.elerheto || !a.modellek?.length) return;
+      // Modellválasztó a szövegmező alatt; a figyelmeztetés mindig a választott szolgáltatót nevezi meg.
+      const valaszto = $("#modellValaszto");
+      valaszto.innerHTML = a.modellek.map((m) =>
+        `<option value="${esc(m.kulcs)}">${esc(m.nev)}${m.eu ? " (EU)" : ""}</option>`).join("");
+      try { const v = localStorage.getItem("modell"); if (a.modellek.some((m) => m.kulcs === v)) valaszto.value = v; } catch (e) {}
+      const frissit = () => {
+        const m = a.modellek.find((x) => x.kulcs === valaszto.value) || a.modellek[0];
+        $("#miSzolgaltato").textContent = `${m.nev}, ${m.ceg}`;
+      };
+      valaszto.addEventListener("change", () => { frissit(); try { localStorage.setItem("modell", valaszto.value); } catch (e) {} });
+      frissit();
+      $("#modellDoboz").hidden = a.modellek.length < 2;
       kerdezz.hidden = false;
     }).catch(() => {});
   }

@@ -16,11 +16,6 @@ TZ = ZoneInfo("Europe/Budapest")
 
 HAVI_USD = float(os.environ.get("KERDES_HAVI_KERET_USD", "100"))
 NAPI_USD = float(os.environ.get("KERDES_NAPI_KERET_USD", str(round(HAVI_USD / 30 * 1.5, 2))))
-# A modellek ára USD-ben, egymillió tokenenként (bemenet, kimenet). A Mistral EU-végpontja 10% felárral számol.
-ARAK = {
-    "anthropic": (0.10, 0.50),   # Claude Haiku 5.5, 100 000 tokennél rövidebb kérésekre
-    "mistral": (0.77, 2.31),     # Mistral Large 4 az EU-végponton (0,70 / 2,10 × 1,1)
-}
 
 
 def _kapcsolat() -> sqlite3.Connection:
@@ -30,6 +25,9 @@ def _kapcsolat() -> sqlite3.Connection:
     con.execute("""CREATE TABLE IF NOT EXISTS koltes (
         nap TEXT PRIMARY KEY, usd REAL NOT NULL DEFAULT 0, kerdes INTEGER NOT NULL DEFAULT 0,
         token_be INTEGER NOT NULL DEFAULT 0, token_ki INTEGER NOT NULL DEFAULT 0)""")
+    con.execute("""CREATE TABLE IF NOT EXISTS koltes_modell (
+        nap TEXT NOT NULL, modell TEXT NOT NULL, usd REAL NOT NULL DEFAULT 0, kerdes INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (nap, modell))""")
     return con
 
 
@@ -37,17 +35,9 @@ def ma() -> str:
     return datetime.datetime.now(TZ).date().isoformat()
 
 
-def ar(szolgaltato: str) -> tuple[float, float]:
-    """Ár egymillió tokenre; környezeti változóval felülírható (pl. KERDES_AR_MISTRAL=0.77/2.31)."""
-    if v := os.environ.get(f"KERDES_AR_{szolgaltato.upper()}"):
-        be, ki = v.split("/")
-        return float(be), float(ki)
-    return ARAK.get(szolgaltato, max(ARAK.values()))
-
-
-def koltseg(token_be: int, token_ki: int, szolgaltato: str = "anthropic") -> float:
-    be, ki = ar(szolgaltato)
-    return token_be / 1e6 * be + token_ki / 1e6 * ki
+def koltseg(token_be: int, token_ki: int, ar: tuple[float, float]) -> float:
+    """USD; az ár egymillió tokenre (bemenet, kimenet)."""
+    return token_be / 1e6 * ar[0] + token_ki / 1e6 * ar[1]
 
 
 def allapot() -> dict:
@@ -64,11 +54,23 @@ def van_keret(becsult_usd: float = 0.0) -> bool:
     return a["napi_usd"] + becsult_usd <= NAPI_USD and a["havi_usd"] + becsult_usd <= HAVI_USD
 
 
-def konyvel(token_be: int, token_ki: int, szolgaltato: str = "anthropic") -> float:
-    usd = koltseg(token_be, token_ki, szolgaltato)
+def konyvel(token_be: int, token_ki: int, ar: tuple[float, float], modell: str = "") -> float:
+    usd = koltseg(token_be, token_ki, ar)
     with _kapcsolat() as con:
         con.execute("""INSERT INTO koltes (nap, usd, kerdes, token_be, token_ki) VALUES (?, ?, 1, ?, ?)
                        ON CONFLICT(nap) DO UPDATE SET usd = usd + excluded.usd, kerdes = kerdes + 1,
                        token_be = token_be + excluded.token_be, token_ki = token_ki + excluded.token_ki""",
                     (ma(), usd, token_be, token_ki))
+        if modell:
+            con.execute("""INSERT INTO koltes_modell (nap, modell, usd, kerdes) VALUES (?, ?, ?, 1)
+                           ON CONFLICT(nap, modell) DO UPDATE SET usd = usd + excluded.usd, kerdes = kerdes + 1""",
+                        (ma(), modell, usd))
     return usd
+
+
+def modellenkent(honap: str = "") -> dict:
+    """A hónap költése modellenként: {modell: (usd, kérdés)}."""
+    honap = honap or ma()[:7]
+    with _kapcsolat() as con:
+        return {m: (round(u, 4), n) for m, u, n in con.execute(
+            "SELECT modell, SUM(usd), SUM(kerdes) FROM koltes_modell WHERE nap LIKE ? GROUP BY modell", (honap + "%",))}

@@ -127,6 +127,8 @@ OLDALAK = {
       <label for="kerdesMezo" class="sr">Kérdésed</label>
       <textarea id="kerdesMezo" rows="2" maxlength="1000" required placeholder="Pl. Mennyibe kerül a parkolás a belvárosban?"></textarea>
       <div class="kerdes-sor">
+        <span class="modell-valaszto" id="modellDoboz" hidden><label for="modellValaszto">Modell</label>
+          <select id="modellValaszto"></select></span>
         <button class="btn" type="submit">Kérdezek</button>
         <button class="btn masodlagos" type="button" id="ujBeszelgetes" hidden>Új beszélgetés</button>
       </div>
@@ -204,19 +206,25 @@ OLDALAK = {
       <tr><td>Szervernapló: csonkított IP-cím (IPv4 esetén az utolsó két szám nélkül), időpont, a lekért oldal (a keresett szó nélkül), a böngésző típusa</td><td>Az üzemeltetés biztonsága, hibakeresés, a túlterhelés kivédése; jogos érdek (GDPR 6. cikk (1) f)</td><td>7 nap, utána automatikusan törlődik</td></tr>
       <tr><td>A keresett szó</td><td>A találatok előállítása; csak a kérés idejére</td><td>Nem tároljuk</td></tr>
       <tr><td>Az MI-keresőnek feltett kérdés és a beszélgetés előzménye</td><td>A válasz elkészítése: a kérdés a releváns dokumentumrészletekkel együtt az MI-szolgáltatóhoz kerül (lásd lent), amely a választ megírja; a te kérésedre</td><td>Mi nem tároljuk. A szolgáltató a saját feltételei szerint törli (az Anthropic alapesetben 30 napon belül)</td></tr>
+      <tr><td>A választott MI-modell, a saját böngésződben</td><td>A kérésedre jegyezzük meg, hogy legközelebb is az legyen kiválasztva; a szerverre csak a kérdéssel együtt jut el</td><td>Amíg a böngészőben nem törlöd</td></tr>
       <tr><td>Az MI-kereső napi költsége (összeg és a kérdések száma naponta)</td><td>A költségkeret betartása; személyes adatot nem tartalmaz</td><td>Az elszámoláshoz szükséges ideig</td></tr>
       <tr><td>A választott megjelenés (világos/sötét), a saját böngésződben</td><td>A kérésedre jegyezzük meg; a szerverre nem jut el</td><td>Amíg a böngészőben nem törlöd</td></tr>
     </tbody>
   </table></div>
   <p>Ha e-mailt írsz nekünk, a leveledet és a címedet csak a válaszhoz használjuk, és az ügy lezárása után legfeljebb egy évig őrizzük.</p>
-  <h2>Adatfeldolgozó</h2>
+  <h2>Adatfeldolgozók és más szolgáltatók</h2>
+  <h3>Tárhely</h3>
   <p>A szerver a RackForest Zrt. budapesti adatközpontjában fut (1132 Budapest, Victor Hugo utca 11.); az adatok az Európai Unióban maradnak.</p>
-  <p>Az MI-kereső válaszait a beállítástól függően az egyik alábbi szolgáltató modellje írja; a kérdezőpanel alatt mindig látod, melyik. Csak a kérdésed, a beszélgetés előzménye és a nyilvános dokumentumok részletei jutnak el hozzá, az IP-címed és más azonosító nem.</p>
+  <h3>Az MI-kereső modelljei</h3>
+  <p>Az MI-kereső válaszát az a modell írja, amelyet a kérdezőmező alatt kiválasztasz; a figyelmeztetés mindig megnevezi a szolgáltatót. A választott szolgáltatóhoz csak a kérdésed, a beszélgetés előzménye és a nyilvános dokumentumok részletei jutnak el, az IP-címed és más azonosító nem.</p>
   <ul>
-    <li><b>Mistral AI</b> (Franciaország), az EU-s végponton: a feldolgozás az Európai Unióban marad.</li>
-    <li><b>Anthropic</b> (Anthropic PBC, USA, és európai leányvállalata), Claude modell: az adattovábbítás az Európai Unión kívülre (az USA-ba) az Anthropic adatfeldolgozási feltételei és általános szerződési feltételek alapján történik.</li>
+    <li><b>Mistral Large</b> – Mistral AI (Franciaország), az EU-s végponton: a feldolgozás az Európai Unióban marad.</li>
+    <li><b>Claude Haiku</b> és <b>Claude Sonnet</b> – Anthropic (Anthropic PBC, USA, és európai leányvállalata): az adattovábbítás az Európai Unión kívülre (az USA-ba) az Anthropic adatfeldolgozási feltételei és általános szerződési feltételek alapján történik.</li>
+    <li><b>Claude Opus</b> – Anthropic: később, bejelentkezett kutatók számára. A bejelentkezéshez szükséges adatok kezeléséről a funkció indulása előtt kiegészítjük ezt a tájékoztatót.</li>
   </ul>
   <p>Ha nem szeretnéd, ne használd az MI-keresőt: a kulcsszavas kereső nélküle is működik.</p>
+  <h3>A forráskód és az adattár nyilvános tárolói</h3>
+  <p>A szentendrei.hu forráskódja és nyilvános adattára két helyen is elérhető: a <a href="https://github.com/molnardanielders">GitHubon</a> (GitHub Inc., a Microsoft leányvállalata, USA) és tükörként a <a href="https://codeberg.org/molnardanielders">Codebergen</a> (Codeberg e.V., Berlin, Németország). Ezekre a tárolókra csak nyilvános dokumentumok, a belőlük készült adatok és a program kódja kerül; a látogatók adatai (keresések, kérdések, naplók) nem. Ha a tárolókat felkeresed, ott az adott szolgáltató saját adatkezelési tájékoztatója vonatkozik rád. A változtatások mellett az üzemeltető neve szerepel.</p>
   <h2>A közzétett dokumentumokban szereplő személyek</h2>
   <p>A forrásdokumentumokban nevek is szerepelhetnek. A közfeladatot ellátók (polgármester, képviselők, hivatali vezetők) feladatkörükkel összefüggő adatai közérdekből nyilvánosak. Más magánszemélyek nevét a később készülő ülésleiratokban nem közöljük, szerepükkel jelöljük őket. Ha úgy látod, hogy rólad olyan adat jelenik meg, aminek nem kellene, írj, és soron kívül intézkedünk.</p>
   <h2>Jogaid</h2>

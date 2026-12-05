@@ -177,6 +177,7 @@ def mi_kereso(adattar, tmp_path, monkeypatch):
     monkeypatch.setattr(keret, "KERET_DB", tmp_path / "keret.sqlite")
     monkeypatch.setattr(api_app, "API_KEY", "teszt")
     monkeypatch.setattr(api_app, "NYILVANOS", True)
+    monkeypatch.setattr(api_app, "NYILVANOS_MODELLEK", ["haiku", "sonnet"])
     elkuldott = {}
 
     class HamisKliens:
@@ -234,7 +235,7 @@ def test_reszletek_a_relevans_bekezdest_tartja_meg():
 def test_mi_kereso_mistral_eu_vegpont(adattar, tmp_path, monkeypatch):
     from api import keret
     monkeypatch.setattr(keret, "KERET_DB", tmp_path / "keret.sqlite")
-    monkeypatch.setattr(api_app, "SZOLGALTATO", "mistral")
+    monkeypatch.setattr(api_app, "NYILVANOS_MODELLEK", ["mistral"])
     monkeypatch.setattr(api_app, "MISTRAL_API_KEY", "teszt")
     monkeypatch.setattr(api_app, "API_KEY", "")
     monkeypatch.setattr(api_app, "NYILVANOS", True)
@@ -257,12 +258,13 @@ def test_mi_kereso_mistral_eu_vegpont(adattar, tmp_path, monkeypatch):
 
     monkeypatch.setattr(api_app.httpx, "AsyncClient", HamisKliens)
     kliens = TestClient(api_app.app)
-    assert kliens.get("/api/v1/kerdes/allapot").json()["szolgaltato"] == "mistral"
+    allapot = kliens.get("/api/v1/kerdes/allapot").json()
+    assert allapot["alapertelmezett"] == "mistral" and allapot["modellek"][0]["eu"] is True
     d = kliens.post("/api/v1/kerdes", json={"kerdes": "távhő számlázás"}).json()
     assert hivas["url"].startswith("https://api.eu.mistral.ai/") and hivas["json"]["messages"][0]["role"] == "system"
     assert d["modell"] == "mistral-large-4-0" and d["forrasok"][0]["n"] == 1 and "_usd" not in d
     assert keret.allapot()["havi_kerdes"] == 1
-    assert abs(keret.koltseg(1000, 100, "mistral") - (1000 * 0.77 + 100 * 2.31) / 1e6) < 1e-12
+    assert abs(keret.koltseg(1000, 100, api_app.MODELLEK["mistral"]["ar"]) - (1000 * 0.77 + 100 * 2.31) / 1e6) < 1e-12
 
 
 def test_mi_kereso_alapbol_nem_nyilvanos(monkeypatch):
@@ -271,3 +273,17 @@ def test_mi_kereso_alapbol_nem_nyilvanos(monkeypatch):
     kliens = TestClient(api_app.app)
     assert kliens.get("/api/v1/kerdes/allapot").json()["elerheto"] is False
     assert kliens.post("/api/v1/kerdes", json={"kerdes": "távhő"}).status_code == 503
+
+
+def test_mi_kereso_modellvalasztas(mi_kereso):
+    elkuldott, keret = mi_kereso
+    kliens = TestClient(api_app.app)
+    a = kliens.get("/api/v1/kerdes/allapot").json()
+    assert [m["kulcs"] for m in a["modellek"]] == ["haiku", "sonnet"] and a["alapertelmezett"] == "haiku"
+    d = kliens.post("/api/v1/kerdes", json={"kerdes": "távhő számlázás", "modell": "sonnet"}).json()
+    assert elkuldott["model"] == "claude-sonnet-5-5" and "temperature" not in elkuldott
+    assert elkuldott["output_config"] == {"effort": "medium"} and d["modell_nev"] == "Claude Sonnet 5.5"
+    assert "sonnet" in keret.modellenkent()
+    r = kliens.post("/api/v1/kerdes", json={"kerdes": "távhő", "modell": "opus"})  # kutatóknak lesz, nyilvánosan nem
+    assert r.status_code == 400
+    assert "magázd" in api_app.UTASITAS
