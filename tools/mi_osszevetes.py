@@ -54,7 +54,7 @@ async def egy(kerdes: str, szolgaltato: str) -> tuple[dict | None, str, float]:
     try:
         return await mi.valaszol(mi.Kerdes(kerdes=kerdes), szolgaltato), "", time.monotonic() - t
     except Exception as e:  # noqa: BLE001
-        return None, f"Hiba: {e}", time.monotonic() - t
+        return None, f"Hiba: {getattr(e, 'reszlet', '') or e}", time.monotonic() - t
 
 
 async def main() -> None:
@@ -71,6 +71,8 @@ async def main() -> None:
         kartyak = []
         for s in szolgaltatok:
             e, hiba, mp = await egy(k, s)
+            if hiba:
+                print(f"   {nevek[s]}: {hiba}", flush=True)
             osszeg[s] += (e or {}).get("_usd", 0)
             kartyak.append(kartya(nevek[s], e, hiba, mp))
         sorok.append(f'<section><h2>{i}. {html.escape(k)}</h2><div class="g">{"".join(kartyak)}</div>'

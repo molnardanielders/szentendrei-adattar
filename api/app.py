@@ -4,6 +4,7 @@
 A statikus végpontokat (meta, rendeletek) közvetlenül a Caddy szolgálja ki a site/ mappából.
 Adatvédelem: a kérdések szövegét nem naplózzuk és nem tároljuk.
 """
+import logging
 import os
 import re
 import sqlite3
@@ -16,6 +17,8 @@ from pydantic import BaseModel, Field
 
 from api import keret
 from pipeline.common import DB_PATH, VERSION
+
+log = logging.getLogger("szentendrei.api")
 
 MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-haiku-5-5")
 # Melyik MI-szolgáltató írja a választ: "anthropic" (Claude) vagy "mistral" (Mistral AI, EU-végpont).
@@ -191,9 +194,10 @@ def dokumentumok(k: Kerdes) -> list[dict]:
 class ModellHiba(Exception):
     """A szolgáltató nem adott választ (hálózat, túlterhelés, hibás kulcs)."""
 
-    def __init__(self, uzenet: str, statusz: int = 502):
+    def __init__(self, uzenet: str, statusz: int = 502, reszlet: str = ""):
         super().__init__(uzenet)
         self.statusz = statusz
+        self.reszlet = reszlet  # a szolgáltató válasza: csak a szervernaplóba és az összevető szkriptbe, a látogatónak nem
 
 
 def beallitva(szolgaltato: str = "") -> bool:
@@ -218,7 +222,10 @@ async def modell_valasz(uzenetek: list[dict], szolgaltato: str = "") -> tuple[st
     except httpx.HTTPError:
         raise ModellHiba("A válasz most nem készült el időben. Próbáld újra.", 504)
     if r.status_code != 200:
-        raise ModellHiba("A válasz most nem készült el. Próbáld újra kicsit később.", 503 if r.status_code == 429 else 502)
+        reszlet = f"{szolgaltato} HTTP {r.status_code}: {r.text[:300]}"
+        log.warning("MI-kereső: %s", reszlet)
+        raise ModellHiba("A válasz most nem készült el. Próbáld újra kicsit később.",
+                         503 if r.status_code == 429 else 502, reszlet)
     adat = r.json()
     if szolgaltato == "mistral":
         h = adat.get("usage", {})
