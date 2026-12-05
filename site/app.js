@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 // szentendrei.hu – közös oldalszkript: megjelenésváltó, verzió a láblécben, kereső, adatforrás-táblázat.
-// Nincs süti, nincs külső szkript; a választott megjelenést csak a böngésző jegyzi meg (localStorage).
+// Nincs süti, nincs külső szkript; a megjelenést, a választott modellt és a tájékoztató elfogadását csak a böngésző jegyzi meg (localStorage).
 (function () {
   "use strict";
   const $ = (s) => document.querySelector(s);
@@ -204,6 +204,37 @@
     fromUrl();
   }
 
+  // --- „Kísérleti oldal” tájékoztató: első látogatáskor, amíg nem döntenek ---
+  // Két döntés: "mind" (az MI-kereső is) vagy "mi-nelkul" (csak a kulcsszavas kereső). A böngésző megjegyzi,
+  // verzióval. A kilépés sima link a város hivatalos oldalára. A lábléc linkje bármikor újra megnyitja.
+  const kiserleti = $("#kiserleti");
+  const KISERLETI_KULCS = "szentendrei-kiserleti";
+  const kiserletiVerzio = kiserleti?.dataset.kiserletiVerzio || "1";
+  let kiserletiMod = null;
+  try {
+    const [v, mod] = (localStorage.getItem(KISERLETI_KULCS) || "").split(":");
+    if (v === kiserletiVerzio) kiserletiMod = mod === "mi-nelkul" ? "mi-nelkul" : "mind";
+  } catch (e) { /* privát mód: minden oldalon megkérdezzük */ }
+  const kiserletiDont = (mod) => {
+    kiserletiMod = mod;
+    try { localStorage.setItem(KISERLETI_KULCS, `${kiserletiVerzio}:${mod}`); } catch (e) { /* ebben a lapban így is érvényes */ }
+    document.dispatchEvent(new CustomEvent("kiserleti-mod", { detail: mod }));
+    kiserleti.close();
+  };
+  const kiserletiNyit = () => { if (kiserleti && !kiserleti.open && typeof kiserleti.showModal === "function") kiserleti.showModal(); };
+  if (kiserleti && typeof kiserleti.showModal === "function") {
+    // Esc-re csak akkor zárul, ha már döntöttek; különben döntést kérünk. (A böngésző egy idő után az Esc-et
+    // nem engedi letiltani, ezért ha döntés nélkül bezárul, újra megnyitjuk.)
+    kiserleti.addEventListener("cancel", (ev) => { if (!kiserletiMod) ev.preventDefault(); });
+    kiserleti.addEventListener("close", () => { if (!kiserletiMod) kiserleti.showModal(); });
+    $("#kiserletiIgen").addEventListener("click", () => kiserletiDont("mind"));
+    $("#kiserletiMiNelkul").addEventListener("click", () => kiserletiDont("mi-nelkul"));
+    $("#kiserletiBeallitas")?.addEventListener("click", (ev) => { ev.preventDefault(); kiserletiNyit(); });
+    // Az adatkezelési tájékoztatót és az impresszumot a döntés előtt is el lehessen olvasni.
+    const olvasnivalo = /^\/(adatkezeles|impresszum)/.test(location.pathname);
+    if (!kiserletiMod && !olvasnivalo) kiserletiNyit();
+  }
+
   // --- kezdőlap: MI-kereső (kérdés-válasz a dokumentumokból, forrásmegjelöléssel) ---
   // A beszélgetés csak ebben a lapban, a memóriában él; semmit nem mentünk el.
   const kerdezz = $("#kerdezz");
@@ -285,7 +316,15 @@
       valaszto.addEventListener("change", () => { frissit(); try { localStorage.setItem("modell", valaszto.value); } catch (e) {} });
       frissit();
       $("#modellDoboz").hidden = a.modellek.length < 2;
-      kerdezz.hidden = false;
+      // MI nélküli módban a panel helyett egy sor jelzi, hogy ki van kapcsolva, és hogyan kapcsolható be.
+      const mutat = () => {
+        const ki = kiserletiMod === "mi-nelkul";
+        kerdezz.hidden = ki;
+        $("#miKi").hidden = !ki;
+      };
+      document.addEventListener("kiserleti-mod", mutat);
+      $("#miBe").addEventListener("click", kiserletiNyit);
+      mutat();
     }).catch(() => {});
   }
 

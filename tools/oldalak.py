@@ -26,6 +26,25 @@ FEJLEC = f"""<a class="skip" href="#tartalom">Ugrás a tartalomra</a>
   </div>
 </header>"""
 
+# Kísérleti oldal: tájékoztató ablak az első látogatáskor. A döntést (mindent elfogad / MI nélkül használja)
+# a böngésző jegyzi meg (localStorage, verziózva: ha a szöveg érdemben változik, a KISERLETI_VERZIO emelésével
+# újra megkérdezzük). A lábléc „Kísérleti beállítás” linkje bármikor újra megnyitja.
+KISERLETI_VERZIO = "1"
+KISERLETI = f"""<dialog class="kiserleti" id="kiserleti" data-kiserleti-verzio="{KISERLETI_VERZIO}" aria-labelledby="kiserletiCim" aria-describedby="kiserletiSzoveg">
+  <h2 id="kiserletiCim">Kísérleti oldal</h2>
+  <div id="kiserletiSzoveg">
+    <p>A szentendrei.hu egy magánszemély önkéntes, <b>kísérleti</b> projektje, nem az önkormányzat oldala. Az adatokat gép gyűjti a város nyilvános oldalairól, ezért hiányosak vagy hibásak lehetnek. A hiteles forrás mindig az eredeti dokumentum: minden tételnél belinkeljük.</p>
+    <p>Az MI-kereső válaszait mesterséges intelligencia írja, és tévedhet. Az oldalt <b>saját felelősségedre</b> használod: a válaszok és az adatok pontosságáért, teljességéért nem vállalunk felelősséget. Döntés előtt mindig nézd meg az eredeti dokumentumot.</p>
+    <p>Ahogy az interneten általában, itt is utat járnak be az adatok: az MI-keresőnek feltett kérdésed a válasz elkészítéséhez a kiválasztott szolgáltatóhoz kerül (az Európai Unióba vagy az USA-ba). Mi a kérdéseket nem tároljuk, de ne írj bele személyes adatot. Részletek: <a href="/adatkezeles">Adatkezelés</a>.</p>
+    <p><b>MI nélkül</b> is használhatod az oldalt: a kulcsszavas kereső és az Adattár működik, és a kérdéseid nem jutnak el külső szolgáltatóhoz.</p>
+  </div>
+  <div class="kiserleti-gombok">
+    <button type="button" class="btn" id="kiserletiIgen" autofocus>Elfogadom</button>
+    <button type="button" class="btn masodlagos" id="kiserletiMiNelkul">MI nélkül használom</button>
+  </div>
+  <p class="kiserleti-megj"><a id="kiserletiNem" href="https://szentendre.hu/">Kilépés a város hivatalos oldalára (szentendre.hu)</a></p>
+</dialog>"""
+
 LABLEC = """<footer><div class="wrap">
   <nav class="foot" aria-label="Oldalak">
     <a href="/">Kereső</a>
@@ -35,6 +54,7 @@ LABLEC = """<footer><div class="wrap">
     <a href="/adatkezeles">Adatkezelés</a>
     <a href="/impresszum">Impresszum</a>
     <a href="https://github.com/molnardanielders/szentendrei-adattar">Forráskód</a>
+    <a href="#kiserleti" id="kiserletiBeallitas">Kísérleti beállítás</a>
   </nav>
   <div class="foot-meta">
     <span>szentendrei.hu <span data-verzio></span>. Kód: <a href="https://github.com/molnardanielders/szentendrei-adattar/blob/main/LICENSE">EUPL-1.2</a>, adatok: <a href="https://creativecommons.org/licenses/by/4.0/deed.hu">CC BY 4.0</a>.</span>
@@ -80,6 +100,7 @@ def lap(cim: str, leiras: str, tartalom: str, utvonal: str = "/", indexelheto: b
 {tartalom}
 </main>
 {LABLEC}
+{KISERLETI}
 </body>
 </html>
 """
@@ -140,6 +161,7 @@ OLDALAK = {
     </div>
     <p class="hint">A választ mesterséges intelligencia (<span id="miSzolgaltato">Claude, Anthropic</span>) írja, és tévedhet: döntés előtt mindig nézd meg az eredeti dokumentumot. A kérdésedet nem tároljuk; a válasz elkészítéséhez a szolgáltatóhoz kerül, ezért ne írj bele személyes adatot. <a href="/adatkezeles">Adatkezelés</a></p>
   </section>
+  <p class="mi-ki" id="miKi" hidden>Az MI-kereső ki van kapcsolva, a kulcsszavas kereső működik. <button type="button" class="link-gomb" id="miBe">Bekapcsolom</button></p>
   <section class="kiemelt" id="velemenyezheto" hidden aria-live="polite"></section>
   <section class="results" id="talalatok" aria-live="polite"></section>
   <noscript><p class="err">A kereséshez JavaScript kell. Az adatok enélkül is elérhetők: <a href="/adatforrasok">Adatforrások</a>.</p></noscript>
@@ -206,6 +228,7 @@ OLDALAK = {
       <tr><td>Szervernapló: csonkított IP-cím (IPv4 esetén az utolsó két szám nélkül), időpont, a lekért oldal (a keresett szó nélkül), a böngésző típusa</td><td>Az üzemeltetés biztonsága, hibakeresés, a túlterhelés kivédése; jogos érdek (GDPR 6. cikk (1) f)</td><td>7 nap, utána automatikusan törlődik</td></tr>
       <tr><td>A keresett szó</td><td>A találatok előállítása; csak a kérés idejére</td><td>Nem tároljuk</td></tr>
       <tr><td>Az MI-keresőnek feltett kérdés és a beszélgetés előzménye</td><td>A válasz elkészítése: a kérdés a releváns dokumentumrészletekkel együtt az MI-szolgáltatóhoz kerül (lásd lent), amely a választ megírja; a te kérésedre</td><td>Mi nem tároljuk. A szolgáltató a saját feltételei szerint törli (az Anthropic alapesetben 30 napon belül)</td></tr>
+      <tr><td>A „Kísérleti oldal” ablakban hozott döntésed (mindent elfogadtál, vagy MI nélkül használod), a saját böngésződben</td><td>Hogy ne kérdezzük meg minden oldalon újra, és MI nélküli módban ne jelenjen meg az MI-kereső; a szerverre nem jut el</td><td>Amíg a böngészőben nem törlöd</td></tr>
       <tr><td>A választott MI-modell, a saját böngésződben</td><td>A kérésedre jegyezzük meg, hogy legközelebb is az legyen kiválasztva; a szerverre csak a kérdéssel együtt jut el</td><td>Amíg a böngészőben nem törlöd</td></tr>
       <tr><td>Az MI-kereső napi költsége (összeg és a kérdések száma naponta)</td><td>A költségkeret betartása; személyes adatot nem tartalmaz</td><td>Az elszámoláshoz szükséges ideig</td></tr>
       <tr><td>A választott megjelenés (világos/sötét), a saját böngésződben</td><td>A kérésedre jegyezzük meg; a szerverre nem jut el</td><td>Amíg a böngészőben nem törlöd</td></tr>
