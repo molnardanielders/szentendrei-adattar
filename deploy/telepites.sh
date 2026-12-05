@@ -29,7 +29,7 @@ sudo -u szentendrei python3 -m venv .venv
 sudo -u szentendrei .venv/bin/pip install -r requirements.txt
 sudo -u szentendrei git config user.name "szentendrei.hu adatrobot"
 sudo -u szentendrei git config user.email "adat@szentendrei.hu"
-sudo -u szentendrei mkdir -p data/adatigenyles  # az API szolgáltatásfájlja írási jogot ad rá
+sudo -u szentendrei mkdir -p data/adatigenyles data/kerdes  # az API szolgáltatásfájlja írási jogot ad rájuk
 
 # Titkok (az API-kulcs ide kerül, a gitbe soha)
 mkdir -p /etc/szentendrei

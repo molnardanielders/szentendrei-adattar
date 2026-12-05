@@ -11,7 +11,7 @@ Restart=always
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadOnlyPaths=/srv/szentendrei/repo
-ReadWritePaths=-/srv/szentendrei/repo/data/adatigenyles
+ReadWritePaths=-/srv/szentendrei/repo/data/adatigenyles -/srv/szentendrei/repo/data/kerdes
 PrivateTmp=true
 
 [Install]

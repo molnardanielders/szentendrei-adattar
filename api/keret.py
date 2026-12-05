@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 from pipeline.common import DATA
 
-KERET_DB = DATA / "kerdes-keret.sqlite"
+KERET_DB = DATA / "kerdes" / "keret.sqlite"  # az API csak ezt a mappát írhatja (systemd: ReadWritePaths)
 TZ = ZoneInfo("Europe/Budapest")
 
 HAVI_USD = float(os.environ.get("KERDES_HAVI_KERET_USD", "100"))

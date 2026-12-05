@@ -32,6 +32,7 @@ a futások gépi naplója pedig a `futasok/` mappában – mindkettő a külön 
 - Modellválasztó a kérdezőmező alatt: Claude Haiku 5.5, Sonnet 5.5, Mistral Large 4 (EU) nyilvánosan (`KERDES_MODELLEK`), Claude Opus 5.5 később kutatóknak; modellenkénti ár, gondolkodási szint (`*_EFFORT`) és költéskimutatás.
 - Nagyobb dokumentumrészletek (dokumentumonként 9000 karakter), 8000 tokenes válaszkeret; a válaszok magáznak.
 - Adatkezelési tájékoztató: modellek és szolgáltatók, GitHub és Codeberg.
+- Javítás: a költségkeret adatbázisa a `data/kerdes/` mappába került, mert az API (systemd: ProtectSystem=strict) csak a kijelölt mappákat írhatja.
 - „Kísérleti oldal” tájékoztató ablak az első látogatáskor: Elfogadom / MI nélkül használom (csak kulcsszavas kereső, az MI-panel nem jelenik meg) / kilépés a szentendre.hu-ra. A döntést a böngésző jegyzi meg, verzióval; a lábléc „Kísérleti beállítás” linkje újra megnyitja. Az adatkezelési tájékoztató és az impresszum a döntés előtt is olvasható.
 - `docs/mi-modellvalasztas.md`: a modellválasztás módszere, eredményei és indoklása.
 - `tools/mi_osszevetes.py`: a két szolgáltató válaszai egymás mellett, ugyanazokon a kérdéseken (belső HTML-jelentés).
