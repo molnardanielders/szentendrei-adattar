@@ -176,6 +176,7 @@ def mi_kereso(adattar, tmp_path, monkeypatch):
     from api import keret
     monkeypatch.setattr(keret, "KERET_DB", tmp_path / "keret.sqlite")
     monkeypatch.setattr(api_app, "API_KEY", "teszt")
+    monkeypatch.setattr(api_app, "NYILVANOS", True)
     elkuldott = {}
 
     class HamisKliens:
@@ -236,6 +237,7 @@ def test_mi_kereso_mistral_eu_vegpont(adattar, tmp_path, monkeypatch):
     monkeypatch.setattr(api_app, "SZOLGALTATO", "mistral")
     monkeypatch.setattr(api_app, "MISTRAL_API_KEY", "teszt")
     monkeypatch.setattr(api_app, "API_KEY", "")
+    monkeypatch.setattr(api_app, "NYILVANOS", True)
     hivas = {}
 
     class HamisKliens:
@@ -261,3 +263,11 @@ def test_mi_kereso_mistral_eu_vegpont(adattar, tmp_path, monkeypatch):
     assert d["modell"] == "mistral-large-4-0" and d["forrasok"][0]["n"] == 1 and "_usd" not in d
     assert keret.allapot()["havi_kerdes"] == 1
     assert abs(keret.koltseg(1000, 100, "mistral") - (1000 * 0.77 + 100 * 2.31) / 1e6) < 1e-12
+
+
+def test_mi_kereso_alapbol_nem_nyilvanos(monkeypatch):
+    monkeypatch.setattr(api_app, "API_KEY", "teszt")
+    monkeypatch.setattr(api_app, "NYILVANOS", False)
+    kliens = TestClient(api_app.app)
+    assert kliens.get("/api/v1/kerdes/allapot").json()["elerheto"] is False
+    assert kliens.post("/api/v1/kerdes", json={"kerdes": "távhő"}).status_code == 503

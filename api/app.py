@@ -23,6 +23,8 @@ SZOLGALTATO = os.environ.get("KERDES_SZOLGALTATO", "anthropic").strip().lower()
 MISTRAL_API_KEY = os.environ.get("MISTRAL_API_KEY", "")
 MISTRAL_MODEL = os.environ.get("MISTRAL_MODEL", "mistral-large-4-0")
 MISTRAL_URL = os.environ.get("MISTRAL_URL", "https://api.eu.mistral.ai/v1/chat/completions")
+# A kezdőlapi MI-kereső csak akkor nyilvános, ha ez 1; addig a kulcsokkal csak a parancssori összevetés fut.
+NYILVANOS = os.environ.get("KERDES_NYILVANOS", "0") == "1"
 API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 LIMIT_PER_PERC = int(os.environ.get("KERDES_LIMIT_PER_PERC", "6"))
 
@@ -263,15 +265,15 @@ async def valaszol(k: Kerdes, szolgaltato: str = "") -> dict:
 @app.get("/api/v1/kerdes/allapot")
 def kerdes_allapot():
     """Működik-e most a MI-kereső (be van-e állítva, van-e még keret). Összegeket nem ad ki."""
-    if not beallitva():
-        return {"elerheto": False, "ok": "nincs beállítva"}
+    if not beallitva() or not NYILVANOS:
+        return {"elerheto": False, "ok": "nincs bekapcsolva"}
     return {"elerheto": keret.van_keret(BECSULT_MAX_USD), "szolgaltato": SZOLGALTATO,
             "modell": MISTRAL_MODEL if SZOLGALTATO == "mistral" else MODEL}
 
 
 @app.post("/api/v1/kerdes")
 async def kerdes(k: Kerdes, request: Request):
-    if not beallitva():
+    if not beallitva() or not NYILVANOS:
         raise HTTPException(503, "A MI-kereső még nincs bekapcsolva.")
     if not keret.van_keret(BECSULT_MAX_USD):
         raise HTTPException(503, "A MI-kereső mai (vagy havi) kerete elfogyott. A kulcsszavas kereső tovább működik.")

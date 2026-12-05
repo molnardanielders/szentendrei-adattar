@@ -28,6 +28,7 @@ a futások gépi naplója pedig a `futasok/` mappában – mindkettő a külön 
 - `GET /api/v1/kerdes/allapot`: működik-e most a MI-kereső. Találat nélkül nem hívjuk a modellt.
 - Két MI-szolgáltató, beállítással váltható (`KERDES_SZOLGALTATO=anthropic|mistral`): Claude Haiku 5.5 vagy Mistral Large 4 az EU-végponton (`api.eu.mistral.ai`); a költségkeret szolgáltatónkénti árral számol.
 - Codeberg-tükör (EU): a kódtároló GitHub Actionsszel (`.github/workflows/codeberg-tukor.yml`, `CODEBERG_TOKEN`), az adattároló a napi futásból (`codeberg` remote, ha be van állítva).
+- `KERDES_NYILVANOS=1` kapcsolja be a kezdőlapi panelt; addig a kulcsokkal csak a parancssori összevetés fut.
 - `tools/mi_osszevetes.py`: a két szolgáltató válaszai egymás mellett, ugyanazokon a kérdéseken (belső HTML-jelentés).
 - Adatkezelési tájékoztató: az Anthropic mint adatfeldolgozó, adattovábbítás az USA-ba.
 - Napi adatfrissítés: rendeletek letöltése a szentendre.hu-ról, szövegkinyerés a Nextcloud PDF-ekből.

@@ -34,7 +34,7 @@ sudo -u szentendrei mkdir -p data/adatigenyles  # az API szolgáltatásfájlja �
 # Titkok (az API-kulcs ide kerül, a gitbe soha)
 mkdir -p /etc/szentendrei
 if [ ! -f /etc/szentendrei/env ]; then
-  printf 'SZENTENDREI_ADATOK=/srv/szentendrei/adatok\nANTHROPIC_API_KEY=\nANTHROPIC_MODEL=claude-haiku-5-5\nKERDES_SZOLGALTATO=anthropic\nMISTRAL_API_KEY=\nMISTRAL_MODEL=mistral-large-4-0\nKERDES_LIMIT_PER_PERC=6\nKERDES_LIMIT_PER_NAP=40\nKERDES_HAVI_KERET_USD=100\nKERDES_NAPI_KERET_USD=5\n# adatigenyles (docs/adatigenyles.md)\nAI_EMAIL=adatigenyles@szentendrei.hu\nAI_SMTP_HOST=\nAI_SMTP_PORT=465\nAI_SMTP_USER=\nAI_SMTP_PASS=\nAI_IMAP_HOST=\nAI_IMAP_USER=\nAI_IMAP_PASS=\nAI_KULDES=0\n# mentés másik EU-országba (deploy/mentes.sh)\nMENTES_REPO=\nRESTIC_PASSWORD=\n' > /etc/szentendrei/env
+  printf 'SZENTENDREI_ADATOK=/srv/szentendrei/adatok\nANTHROPIC_API_KEY=\nANTHROPIC_MODEL=claude-haiku-5-5\nKERDES_SZOLGALTATO=anthropic\nKERDES_NYILVANOS=0\nMISTRAL_API_KEY=\nMISTRAL_MODEL=mistral-large-4-0\nKERDES_LIMIT_PER_PERC=6\nKERDES_LIMIT_PER_NAP=40\nKERDES_HAVI_KERET_USD=100\nKERDES_NAPI_KERET_USD=5\n# adatigenyles (docs/adatigenyles.md)\nAI_EMAIL=adatigenyles@szentendrei.hu\nAI_SMTP_HOST=\nAI_SMTP_PORT=465\nAI_SMTP_USER=\nAI_SMTP_PASS=\nAI_IMAP_HOST=\nAI_IMAP_USER=\nAI_IMAP_PASS=\nAI_KULDES=0\n# mentés másik EU-országba (deploy/mentes.sh)\nMENTES_REPO=\nRESTIC_PASSWORD=\n' > /etc/szentendrei/env
 fi
 chown root:szentendrei /etc/szentendrei/env && chmod 640 /etc/szentendrei/env
 
