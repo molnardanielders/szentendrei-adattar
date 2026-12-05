@@ -287,3 +287,13 @@ def test_mi_kereso_modellvalasztas(mi_kereso):
     r = kliens.post("/api/v1/kerdes", json={"kerdes": "távhő", "modell": "opus"})  # kutatóknak lesz, nyilvánosan nem
     assert r.status_code == 400
     assert "magázd" in api_app.UTASITAS
+
+
+def test_vegyes_irasu_szo_javitasa_cirill_idezet_marad():
+    # „órадíj”: latin szóban cirill а és д (a modell elcsúszása); a „Благовештенска” tisztán cirill idézet
+    szoveg = "A parkolás órадíja 600 Ft. A templom neve: Благовештенска црква. A kеrеsés gyors."
+    javitott, gyanus = api_app.vegyes_irasok(szoveg)
+    assert "óraдíja" in javitott and gyanus == ["óraдíja"]        # az а javítva, a nem egyértelmű д csak jelezve
+    assert "Благовештенска црква" in javitott                      # tisztán cirill: érintetlen
+    assert "A keresés gyors." in javitott                            # cirill е → latin e
+    assert api_app.vegyes_irasok("Tiszta magyar szöveg, ékezetekkel: őrült ügy.")[1] == []

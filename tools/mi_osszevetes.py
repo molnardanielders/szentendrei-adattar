@@ -49,7 +49,8 @@ def kartya(nev: str, e: dict | None, hiba: str, mp: float) -> str:
     return (f'<div class="v"><h3>{html.escape(nev)}</h3>'
             f'<pre>{html.escape(e["valasz"])}</pre><ol>{forrasok}</ol>'
             f'<p class="m">{mp:.1f} mp · {tok[0]} + {tok[1]} token · {e.get("_usd", 0) * 100:.3f} cent'
-            f'{" · <b>CSONKA</b>" if e.get("_csonka") else ""}</p></div>')
+            f'{" · <b>CSONKA</b>" if e.get("_csonka") else ""}'
+            f'{" · <b>VEGYES ÍRÁS:</b> " + html.escape(", ".join(e["_vegyes"])) if e.get("_vegyes") else ""}</p></div>')
 
 
 async def egy(kerdes: str, modell: str) -> tuple[dict | None, str, float]:
