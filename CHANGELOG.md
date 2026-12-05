@@ -32,6 +32,7 @@ a futások gépi naplója pedig a `futasok/` mappában – mindkettő a külön 
 - Modellválasztó a kérdezőmező alatt: Claude Haiku 5.5, Sonnet 5.5, Mistral Large 4 (EU) nyilvánosan (`KERDES_MODELLEK`), Claude Opus 5.5 később kutatóknak; modellenkénti ár, gondolkodási szint (`*_EFFORT`) és költéskimutatás.
 - Nagyobb dokumentumrészletek (dokumentumonként 9000 karakter), 8000 tokenes válaszkeret; a válaszok magáznak.
 - Adatkezelési tájékoztató: modellek és szolgáltatók, GitHub és Codeberg.
+- `docs/mi-modellvalasztas.md`: a modellválasztás módszere, eredményei és indoklása.
 - `tools/mi_osszevetes.py`: a két szolgáltató válaszai egymás mellett, ugyanazokon a kérdéseken (belső HTML-jelentés).
 - Adatkezelési tájékoztató: az Anthropic mint adatfeldolgozó, adattovábbítás az USA-ba.
 - Napi adatfrissítés: rendeletek letöltése a szentendre.hu-ról, szövegkinyerés a Nextcloud PDF-ekből.

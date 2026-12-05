@@ -8,6 +8,7 @@ Független, állampolgári kezdeményezés: Szentendre nyilvános önkormányzat
 ## Dokumentáció
 
 - `docs/adatigenyles.md` – automatikus közérdekű adatigénylés
+- `docs/mi-modellvalasztas.md` – melyik MI válaszol, és miért (mérés, eredmények, döntés)
 - `CLAUDE.md` – munkautasítások Claude Code-nak
 
 ## Hogyan működik
