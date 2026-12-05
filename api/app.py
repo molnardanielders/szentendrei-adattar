@@ -83,7 +83,8 @@ def kereses(q: str, limit: int = 20, tipus: str | None = None):
 LIMIT_PER_NAP = int(os.environ.get("KERDES_LIMIT_PER_NAP", "40"))
 MAX_DOK = 8                # ennyi dokumentum kerül a modell elé
 DOK_KERET = 3500           # karakter dokumentumonként (a legrelevánsabb részletekből)
-BECSULT_MAX_USD = 0.01     # egy kérdés felső becslése a keret ellenőrzéséhez
+MAX_TOKEN = int(os.environ.get("KERDES_MAX_TOKEN", "4000"))  # a válasz és a modell gondolkodása együtt
+BECSULT_MAX_USD = 0.02     # egy kérdés felső becslése a keret ellenőrzéséhez
 
 _hivasok: dict[str, deque] = defaultdict(deque)
 _napi: dict[str, list] = {}
@@ -205,19 +206,20 @@ def beallitva(szolgaltato: str = "") -> bool:
     return bool(MISTRAL_API_KEY if szolgaltato == "mistral" else API_KEY)
 
 
-async def modell_valasz(uzenetek: list[dict], szolgaltato: str = "") -> tuple[str, int, int, str]:
-    """Egy válasz a választott szolgáltatótól: (szöveg, bemeneti token, kimeneti token, modell neve)."""
+async def modell_valasz(uzenetek: list[dict], szolgaltato: str = "") -> tuple[str, int, int, str, bool]:
+    """Egy válasz a választott szolgáltatótól: (szöveg, bemeneti token, kimeneti token, modell neve, csonka-e).
+    A kimeneti tokenkeretbe a modell belső gondolkodása is beleszámít, ezért kell bőven hagyni."""
     szolgaltato = szolgaltato or SZOLGALTATO
     try:
-        async with httpx.AsyncClient(timeout=60) as c:
+        async with httpx.AsyncClient(timeout=120) as c:
             if szolgaltato == "mistral":  # Mistral AI, EU-s feldolgozás (api.eu.mistral.ai)
                 r = await c.post(MISTRAL_URL, headers={"Authorization": f"Bearer {MISTRAL_API_KEY}"},
-                                 json={"model": MISTRAL_MODEL, "max_tokens": 900, "temperature": 0.2,
+                                 json={"model": MISTRAL_MODEL, "max_tokens": MAX_TOKEN, "temperature": 0.2,
                                        "messages": [{"role": "system", "content": UTASITAS}, *uzenetek]})
             else:
                 r = await c.post("https://api.anthropic.com/v1/messages",
                                  headers={"x-api-key": API_KEY, "anthropic-version": "2023-06-01"},
-                                 json={"model": MODEL, "max_tokens": 900,  # a Haiku 5.5 már nem fogad temperature-t
+                                 json={"model": MODEL, "max_tokens": MAX_TOKEN,  # a Haiku 5.5 már nem fogad temperature-t
                                        "system": UTASITAS, "messages": uzenetek})
     except httpx.HTTPError:
         raise ModellHiba("A válasz most nem készült el időben. Próbáld újra.", 504)
@@ -229,13 +231,15 @@ async def modell_valasz(uzenetek: list[dict], szolgaltato: str = "") -> tuple[st
     adat = r.json()
     if szolgaltato == "mistral":
         h = adat.get("usage", {})
-        tartalom = (adat.get("choices") or [{}])[0].get("message", {}).get("content", "")
-        if isinstance(tartalom, list):  # egyes modellek darabokban adják vissza
-            tartalom = "".join(d.get("text", "") for d in tartalom if isinstance(d, dict))
-        return str(tartalom).strip(), int(h.get("prompt_tokens", 0)), int(h.get("completion_tokens", 0)), MISTRAL_MODEL
+        valasztas = (adat.get("choices") or [{}])[0]
+        tartalom = valasztas.get("message", {}).get("content", "")
+        if isinstance(tartalom, list):  # a gondolkodó modellek darabokban adják: csak a "text" darab a válasz
+            tartalom = "".join(d.get("text", "") for d in tartalom if isinstance(d, dict) and d.get("type", "text") == "text")
+        return (str(tartalom or "").strip(), int(h.get("prompt_tokens", 0)), int(h.get("completion_tokens", 0)),
+                MISTRAL_MODEL, valasztas.get("finish_reason") == "length")
     h = adat.get("usage", {})
     szoveg = "".join(b.get("text", "") for b in adat.get("content", []) if b.get("type") == "text").strip()
-    return szoveg, int(h.get("input_tokens", 0)), int(h.get("output_tokens", 0)), MODEL
+    return szoveg, int(h.get("input_tokens", 0)), int(h.get("output_tokens", 0)), MODEL, adat.get("stop_reason") == "max_tokens"
 
 
 NINCS_TALALAT = ("Erről nem találtam dokumentumot az adattárban. Próbáld más szavakkal, vagy keress rá a kulcsszavas "
@@ -261,12 +265,18 @@ async def valaszol(k: Kerdes, szolgaltato: str = "") -> dict:
         uzenetek += [{"role": "user", "content": str(e.get("kerdes", ""))[:1000] or "-"},
                      {"role": "assistant", "content": str(e.get("valasz", ""))[:3000] or "-"}]
     uzenetek.append({"role": "user", "content": f"DOKUMENTUMOK:\n{dok}\n\nKÉRDÉS: {k.kerdes}"})
-    valasz, be, ki, modell = await modell_valasz(uzenetek, szolgaltato)
+    valasz, be, ki, modell, csonka = await modell_valasz(uzenetek, szolgaltato)
     usd = keret.konyvel(be, ki, szolgaltato)
+    if not valasz:
+        raise ModellHiba("A válasz most nem készült el. Próbáld újra kicsit később.", 502,
+                         f"{szolgaltato}: üres válasz ({ki} kimeneti token{', a keret elfogyott' if csonka else ''})")
+    if csonka:
+        log.warning("MI-kereső: %s csonka válasz (%s token)", szolgaltato, ki)
+        valasz += "\n\n(A válasz itt megszakadt. A részletek a forrásokban olvashatók.)"
     hivatkozott = sorted({int(n) for n in re.findall(r"\[(\d{1,2})\]", valasz) if 1 <= int(n) <= len(talalatok)})
     return {"kerdes": k.kerdes, "valasz": valasz, "forrasok": [talalatok[n - 1] | {"n": n} for n in hivatkozott],
             "tovabbi": [t | {"n": i} for i, t in enumerate(talalatok, 1) if i not in hivatkozott][:4],
-            "modell": modell, "verzio": VERSION, "_token": (be, ki), "_usd": usd}
+            "modell": modell, "verzio": VERSION, "_token": (be, ki), "_usd": usd, "_csonka": csonka}
 
 
 @app.get("/api/v1/kerdes/allapot")
@@ -291,6 +301,7 @@ async def kerdes(k: Kerdes, request: Request):
         raise HTTPException(e.statusz, str(e))
     eredmeny.pop("_token", None)
     eredmeny.pop("_usd", None)
+    eredmeny.pop("_csonka", None)
     return eredmeny
 
 
