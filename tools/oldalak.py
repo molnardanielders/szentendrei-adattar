@@ -119,6 +119,25 @@ OLDALAK = {
     <a href="/?q=aquapalace" data-q="aquapalace">Aquapalace</a>
   </div>
   <p class="hint">Ékezet nélkül is kereshetsz. A keresett szót nem tároljuk.</p>
+  <section class="kerdezz" id="kerdezz" hidden aria-labelledby="kerdezzCim">
+    <h2 id="kerdezzCim">Kérdezz a város dokumentumairól <span class="pill be">MI · próba</span></h2>
+    <p>Írd le hétköznapi nyelven, mire vagy kíváncsi. A válasz a szentendrei.hu dokumentumaiból készül, és minden állítás mellett ott a forrás.</p>
+    <div class="beszelgetes" id="beszelgetes" aria-live="polite"></div>
+    <form class="kerdes-form" id="kerdesForm">
+      <label for="kerdesMezo" class="sr">Kérdésed</label>
+      <textarea id="kerdesMezo" rows="2" maxlength="1000" required placeholder="Pl. Mennyibe kerül a parkolás a belvárosban?"></textarea>
+      <div class="kerdes-sor">
+        <button class="btn" type="submit">Kérdezek</button>
+        <button class="btn masodlagos" type="button" id="ujBeszelgetes" hidden>Új beszélgetés</button>
+      </div>
+    </form>
+    <div class="ideas" aria-label="Példakérdések">
+      <a href="#kerdezz" data-k="Mennyibe kerül a parkolás a belvárosban?">Mennyibe kerül a parkolás?</a>
+      <a href="#kerdezz" data-k="Mire költ a város a legtöbbet idén?">Mire költ a város?</a>
+      <a href="#kerdezz" data-k="Milyen szabályok vonatkoznak a tűzijátékra?">Szabad tűzijátékozni?</a>
+    </div>
+    <p class="hint">A választ mesterséges intelligencia (<span id="miSzolgaltato">Claude, Anthropic</span>) írja, és tévedhet: döntés előtt mindig nézd meg az eredeti dokumentumot. A kérdésedet nem tároljuk; a válasz elkészítéséhez a szolgáltatóhoz kerül, ezért ne írj bele személyes adatot. <a href="/adatkezeles">Adatkezelés</a></p>
+  </section>
   <section class="kiemelt" id="velemenyezheto" hidden aria-live="polite"></section>
   <section class="results" id="talalatok" aria-live="polite"></section>
   <noscript><p class="err">A kereséshez JavaScript kell. Az adatok enélkül is elérhetők: <a href="/adatforrasok">Adatforrások</a>.</p></noscript>
@@ -175,7 +194,7 @@ OLDALAK = {
   <h1>Adatkezelési tájékoztató</h1>
   <p class="draft">Tervezet, jogi átnézés alatt. Hatályos: az oldal indulásától.</p>
   <h2>Röviden</h2>
-  <p>Nem kell regisztrálnod, nem használunk sütit, nem mérjük a látogatottságot külső szolgáltatóval, és nem töltünk be semmit más szerverről (a betűtípusokat is magunk szolgáljuk ki). A keresett szavakat nem tároljuk.</p>
+  <p>Nem kell regisztrálnod, nem használunk sütit, nem mérjük a látogatottságot külső szolgáltatóval, és nem töltünk be semmit más szerverről (a betűtípusokat is magunk szolgáljuk ki). A keresett szavakat és az MI-keresőnek feltett kérdéseket nem tároljuk.</p>
   <h2>Az adatkezelő</h2>
   <p>Molnár Dániel Ders magánszemély, az oldal üzemeltetője. Kapcsolat: <a href="mailto:johogy@szentendrei.hu">johogy@szentendrei.hu</a>.</p>
   <h2>Milyen adatot kezelünk rólad</h2>
@@ -184,12 +203,20 @@ OLDALAK = {
     <tbody>
       <tr><td>Szervernapló: csonkított IP-cím (IPv4 esetén az utolsó két szám nélkül), időpont, a lekért oldal (a keresett szó nélkül), a böngésző típusa</td><td>Az üzemeltetés biztonsága, hibakeresés, a túlterhelés kivédése; jogos érdek (GDPR 6. cikk (1) f)</td><td>7 nap, utána automatikusan törlődik</td></tr>
       <tr><td>A keresett szó</td><td>A találatok előállítása; csak a kérés idejére</td><td>Nem tároljuk</td></tr>
+      <tr><td>Az MI-keresőnek feltett kérdés és a beszélgetés előzménye</td><td>A válasz elkészítése: a kérdés a releváns dokumentumrészletekkel együtt az MI-szolgáltatóhoz kerül (lásd lent), amely a választ megírja; a te kérésedre</td><td>Mi nem tároljuk. A szolgáltató a saját feltételei szerint törli (az Anthropic alapesetben 30 napon belül)</td></tr>
+      <tr><td>Az MI-kereső napi költsége (összeg és a kérdések száma naponta)</td><td>A költségkeret betartása; személyes adatot nem tartalmaz</td><td>Az elszámoláshoz szükséges ideig</td></tr>
       <tr><td>A választott megjelenés (világos/sötét), a saját böngésződben</td><td>A kérésedre jegyezzük meg; a szerverre nem jut el</td><td>Amíg a böngészőben nem törlöd</td></tr>
     </tbody>
   </table></div>
   <p>Ha e-mailt írsz nekünk, a leveledet és a címedet csak a válaszhoz használjuk, és az ügy lezárása után legfeljebb egy évig őrizzük.</p>
   <h2>Adatfeldolgozó</h2>
   <p>A szerver a RackForest Zrt. budapesti adatközpontjában fut (1132 Budapest, Victor Hugo utca 11.); az adatok az Európai Unióban maradnak.</p>
+  <p>Az MI-kereső válaszait a beállítástól függően az egyik alábbi szolgáltató modellje írja; a kérdezőpanel alatt mindig látod, melyik. Csak a kérdésed, a beszélgetés előzménye és a nyilvános dokumentumok részletei jutnak el hozzá, az IP-címed és más azonosító nem.</p>
+  <ul>
+    <li><b>Mistral AI</b> (Franciaország), az EU-s végponton: a feldolgozás az Európai Unióban marad.</li>
+    <li><b>Anthropic</b> (Anthropic PBC, USA, és európai leányvállalata), Claude modell: az adattovábbítás az Európai Unión kívülre (az USA-ba) az Anthropic adatfeldolgozási feltételei és általános szerződési feltételek alapján történik.</li>
+  </ul>
+  <p>Ha nem szeretnéd, ne használd az MI-keresőt: a kulcsszavas kereső nélküle is működik.</p>
   <h2>A közzétett dokumentumokban szereplő személyek</h2>
   <p>A forrásdokumentumokban nevek is szerepelhetnek. A közfeladatot ellátók (polgármester, képviselők, hivatali vezetők) feladatkörükkel összefüggő adatai közérdekből nyilvánosak. Más magánszemélyek nevét a később készülő ülésleiratokban nem közöljük, szerepükkel jelöljük őket. Ha úgy látod, hogy rólad olyan adat jelenik meg, aminek nem kellene, írj, és soron kívül intézkedünk.</p>
   <h2>Jogaid</h2>

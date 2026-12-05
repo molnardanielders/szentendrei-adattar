@@ -158,3 +158,106 @@ def test_hatalyos_lista_es_jogszabalytar():
     idoallapot, szoveg, mell = hatalyos.njt_szoveg(njt)
     assert idoallapot == "2026-11-04" and mell == ["https://njt.jog.gov.hu/document/aa/x.pdf"]
     assert "A rendelet [1] hatálya" in szoveg and "Lábjegyzetek" in szoveg and "changeVersion" not in szoveg
+
+
+class _HamisValasz:
+    status_code = 200
+
+    def __init__(self, adat):
+        self._adat = adat
+
+    def json(self):
+        return self._adat
+
+
+@pytest.fixture
+def mi_kereso(adattar, tmp_path, monkeypatch):
+    """Az MI-kereső hálózat nélkül: a Claude-hívást egy hamis kliens válaszolja meg, a keret ideiglenes fájlban."""
+    from api import keret
+    monkeypatch.setattr(keret, "KERET_DB", tmp_path / "keret.sqlite")
+    monkeypatch.setattr(api_app, "API_KEY", "teszt")
+    elkuldott = {}
+
+    class HamisKliens:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def post(self, url, headers=None, json=None):
+            elkuldott.update(json)
+            return _HamisValasz({"content": [{"type": "text", "text": "A díjat **havonta** számlázzák [1]. Rossz hivatkozás [7]."}],
+                                 "usage": {"input_tokens": 5000, "output_tokens": 400}})
+
+    monkeypatch.setattr(api_app.httpx, "AsyncClient", HamisKliens)
+    return elkuldott, keret
+
+
+def test_mi_kereso_valasz_forrassal_es_koltseggel(mi_kereso):
+    elkuldott, keret = mi_kereso
+    kliens = TestClient(api_app.app)
+    assert kliens.get("/api/v1/kerdes/allapot").json()["elerheto"] is True
+    d = kliens.post("/api/v1/kerdes", json={"kerdes": "Milyen gyakran számlázza a távhőt a szolgáltató?"}).json()
+    assert elkuldott["model"] == "claude-haiku-5-5"
+    assert "havonta számlázza" in elkuldott["messages"][-1]["content"]  # a dokumentum szövege a modell elé kerül
+    assert [f["id"] for f in d["forrasok"]] == ["rendelet-2026-06"] and d["forrasok"][0]["n"] == 1
+    a = keret.allapot()
+    assert a["havi_kerdes"] == 1 and abs(a["havi_usd"] - (5000 * 0.10 + 400 * 0.50) / 1e6) < 1e-9
+
+
+def test_mi_kereso_keret_elfogyott(mi_kereso, monkeypatch):
+    _, keret = mi_kereso
+    monkeypatch.setattr(keret, "NAPI_USD", 0.0)
+    kliens = TestClient(api_app.app)
+    assert kliens.get("/api/v1/kerdes/allapot").json()["elerheto"] is False
+    r = kliens.post("/api/v1/kerdes", json={"kerdes": "távhő számlázás"})
+    assert r.status_code == 503 and "keret" in r.json()["detail"]
+
+
+def test_mi_kereso_talalat_nelkul_nem_hiv_modellt(mi_kereso):
+    elkuldott, _ = mi_kereso
+    d = TestClient(api_app.app).post("/api/v1/kerdes", json={"kerdes": "Mikor lesz űrhajóskiállítás?"}).json()
+    assert d["forrasok"] == [] and not elkuldott
+
+
+def test_reszletek_a_relevans_bekezdest_tartja_meg():
+    szoveg = "Cím\n" + "\n".join(f"{i}. § Általános szabály, semmi különös itt." for i in range(300)) + "\n301. § A parkolási díj 400 forint óránként.\n"
+    ki = api_app.reszletek(szoveg, api_app.szotovek("Mennyi a parkolási díj?"), keret=1500)
+    assert ki.startswith("Cím") and "400 forint" in ki and "[…]" in ki and len(ki) < 2000
+
+
+def test_mi_kereso_mistral_eu_vegpont(adattar, tmp_path, monkeypatch):
+    from api import keret
+    monkeypatch.setattr(keret, "KERET_DB", tmp_path / "keret.sqlite")
+    monkeypatch.setattr(api_app, "SZOLGALTATO", "mistral")
+    monkeypatch.setattr(api_app, "MISTRAL_API_KEY", "teszt")
+    monkeypatch.setattr(api_app, "API_KEY", "")
+    hivas = {}
+
+    class HamisKliens:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def post(self, url, headers=None, json=None):
+            hivas.update(url=url, json=json)
+            return _HamisValasz({"choices": [{"message": {"content": "Havonta számlázzák [1]."}}],
+                                 "usage": {"prompt_tokens": 1000, "completion_tokens": 100}})
+
+    monkeypatch.setattr(api_app.httpx, "AsyncClient", HamisKliens)
+    kliens = TestClient(api_app.app)
+    assert kliens.get("/api/v1/kerdes/allapot").json()["szolgaltato"] == "mistral"
+    d = kliens.post("/api/v1/kerdes", json={"kerdes": "távhő számlázás"}).json()
+    assert hivas["url"].startswith("https://api.eu.mistral.ai/") and hivas["json"]["messages"][0]["role"] == "system"
+    assert d["modell"] == "mistral-large-4-0" and d["forrasok"][0]["n"] == 1 and "_usd" not in d
+    assert keret.allapot()["havi_kerdes"] == 1
+    assert abs(keret.koltseg(1000, 100, "mistral") - (1000 * 0.77 + 100 * 2.31) / 1e6) < 1e-12

@@ -204,6 +204,80 @@
     fromUrl();
   }
 
+  // --- kezdőlap: MI-kereső (kérdés-válasz a dokumentumokból, forrásmegjelöléssel) ---
+  // A beszélgetés csak ebben a lapban, a memóriában él; semmit nem mentünk el.
+  const kerdezz = $("#kerdezz");
+  if (kerdezz) {
+    const urlap = $("#kerdesForm"), mezo = $("#kerdesMezo"), lista = $("#beszelgetes"), uj = $("#ujBeszelgetes");
+    const gomb = urlap.querySelector('button[type="submit"]');
+    let elozmeny = [], sorszam = 0;
+    // Biztonságos mini-formázó: előbb mindent escape-elünk, csak utána jön a **félkövér**, a felsorolás és a [n] hivatkozás.
+    const formaz = (szoveg, kor, ervenyes) => {
+      const sorok = String(szoveg || "").replace(/\r/g, "").split("\n");
+      let html = "", lista = false, bek = [];
+      const inline = (x) => esc(x)
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/\[(\d{1,2})\]([.,;:!?)]?)/g, (m, n, irasjel) => ervenyes.has(+n)
+          ? `<span class="nw"><a class="ref" href="#f${kor}-${n}" aria-label="${n}. forrás">${n}</a>${irasjel}</span>` : irasjel);
+      const zarBek = () => { if (bek.length) { html += `<p>${bek.map(inline).join("<br>")}</p>`; bek = []; } };
+      for (const sor of sorok) {
+        const t = sor.trim();
+        if (/^[-*•]\s+/.test(t)) {
+          zarBek();
+          if (!lista) { html += "<ul>"; lista = true; }
+          html += `<li>${inline(t.replace(/^[-*•]\s+/, ""))}</li>`;
+          continue;
+        }
+        if (lista) { html += "</ul>"; lista = false; }
+        if (!t) zarBek(); else bek.push(t.replace(/^#+\s*/, ""));
+      }
+      zarBek(); if (lista) html += "</ul>";
+      return html;
+    };
+    const forrasSor = (t, kor) => `<li id="f${kor}-${t.n}"><span class="n">${t.n}</span>
+      <span class="cim">${esc(t.cim)}</span>
+      <span class="meta">${esc((TIPUS[t.tipus] || TIPUS.rendelet).nev)}${t.szam ? " · " + esc(t.szam) : ""}${t.datum ? " · " + esc(huDate(t.datum)) : ""} ·
+        ${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">Eredeti dokumentum</a>` : `<span class="err">${nincsLink(t)}</span>`}</span></li>`;
+    const kerdez = async (k) => {
+      k = k.trim();
+      if (!k || gomb.disabled) return;
+      const kor = ++sorszam;
+      const doboz = document.createElement("div");
+      doboz.className = "kor";
+      doboz.innerHTML = `<div class="k">${esc(k)}</div><div class="v"><p class="var">A dokumentumokat olvasom</p></div>`;
+      lista.appendChild(doboz);
+      const v = doboz.querySelector(".v");
+      gomb.disabled = true; mezo.value = "";
+      try {
+        const r = await fetch("/api/v1/kerdes", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kerdes: k, elozmeny }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.detail || "A válasz most nem készült el. Próbáld újra kicsit később.");
+        const ervenyes = new Set((d.forrasok || []).map((t) => t.n));
+        v.innerHTML = formaz(d.valasz, kor, ervenyes)
+          + (d.forrasok?.length ? `<p class="forras-cim">Források</p><ol class="forrasok">${d.forrasok.map((t) => forrasSor(t, kor)).join("")}</ol>` : "")
+          + (d.tovabbi?.length ? `<details><summary>További dokumentumok, amelyeket átnéztem</summary><ol class="forrasok">${d.tovabbi.map((t) => forrasSor(t, kor)).join("")}</ol></details>` : "");
+        elozmeny = [...elozmeny, { kerdes: k, valasz: d.valasz }].slice(-4);
+        uj.hidden = false;
+      } catch (e) {
+        v.innerHTML = `<p class="err">${esc(e.message)}</p><p>Addig is keress kulcsszóval: <a href="/?q=${encodeURIComponent(k)}">${esc(k)}</a></p>`;
+      } finally {
+        gomb.disabled = false;
+        mezo.focus();
+      }
+    };
+    urlap.addEventListener("submit", (ev) => { ev.preventDefault(); kerdez(mezo.value); });
+    mezo.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); kerdez(mezo.value); } });
+    kerdezz.querySelectorAll("[data-k]").forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); kerdez(a.dataset.k); }));
+    uj.addEventListener("click", () => { elozmeny = []; lista.innerHTML = ""; uj.hidden = true; mezo.focus(); });
+    fetch("/api/v1/kerdes/allapot", { cache: "no-store" }).then((r) => r.json()).then((a) => {
+      if (!a.elerheto) return;
+      const nev = { mistral: "Mistral AI, EU-s feldolgozással", anthropic: "Claude, Anthropic" }[a.szolgaltato];
+      if (nev) $("#miSzolgaltato").textContent = nev;
+      kerdezz.hidden = false;
+    }).catch(() => {});
+  }
+
   // --- kezdőlap: „Most véleményezhető” doboz ---
   const tervezetSor = (t) => `<li><a href="${esc(safeUrl(t.url || t.forras))}" rel="noopener">${esc(t.cim.replace(/^Rendelettervezet – /, ""))}</a>
     <span class="src-what">Véleményezési határidő: <strong>${esc(hataridoSzoveg(t.hatarido))}</strong> · címzett: <a href="mailto:${esc(t.velemeny_email)}">${esc(t.velemeny_email)}</a> · tárgyalja a képviselő-testület: ${esc(huDate(t.datum))}</span></li>`;

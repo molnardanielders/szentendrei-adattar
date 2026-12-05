@@ -71,6 +71,25 @@
     <a href="/?q=aquapalace" data-q="aquapalace">Aquapalace</a>
   </div>
   <p class="hint">Ékezet nélkül is kereshetsz. A keresett szót nem tároljuk.</p>
+  <section class="kerdezz" id="kerdezz" hidden aria-labelledby="kerdezzCim">
+    <h2 id="kerdezzCim">Kérdezz a város dokumentumairól <span class="pill be">MI · próba</span></h2>
+    <p>Írd le hétköznapi nyelven, mire vagy kíváncsi. A válasz a szentendrei.hu dokumentumaiból készül, és minden állítás mellett ott a forrás.</p>
+    <div class="beszelgetes" id="beszelgetes" aria-live="polite"></div>
+    <form class="kerdes-form" id="kerdesForm">
+      <label for="kerdesMezo" class="sr">Kérdésed</label>
+      <textarea id="kerdesMezo" rows="2" maxlength="1000" required placeholder="Pl. Mennyibe kerül a parkolás a belvárosban?"></textarea>
+      <div class="kerdes-sor">
+        <button class="btn" type="submit">Kérdezek</button>
+        <button class="btn masodlagos" type="button" id="ujBeszelgetes" hidden>Új beszélgetés</button>
+      </div>
+    </form>
+    <div class="ideas" aria-label="Példakérdések">
+      <a href="#kerdezz" data-k="Mennyibe kerül a parkolás a belvárosban?">Mennyibe kerül a parkolás?</a>
+      <a href="#kerdezz" data-k="Mire költ a város a legtöbbet idén?">Mire költ a város?</a>
+      <a href="#kerdezz" data-k="Milyen szabályok vonatkoznak a tűzijátékra?">Szabad tűzijátékozni?</a>
+    </div>
+    <p class="hint">A választ mesterséges intelligencia (<span id="miSzolgaltato">Claude, Anthropic</span>) írja, és tévedhet: döntés előtt mindig nézd meg az eredeti dokumentumot. A kérdésedet nem tároljuk; a válasz elkészítéséhez a szolgáltatóhoz kerül, ezért ne írj bele személyes adatot. <a href="/adatkezeles">Adatkezelés</a></p>
+  </section>
   <section class="kiemelt" id="velemenyezheto" hidden aria-live="polite"></section>
   <section class="results" id="talalatok" aria-live="polite"></section>
   <noscript><p class="err">A kereséshez JavaScript kell. Az adatok enélkül is elérhetők: <a href="/adatforrasok">Adatforrások</a>.</p></noscript>

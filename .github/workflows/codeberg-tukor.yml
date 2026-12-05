@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: EUPL-1.2
+# Kiegészítő tükör az EU-ban: minden push és címke után a teljes tároló a Codebergre is felkerül.
+# Beállítás: a GitHub-tároló Settings → Secrets and variables → Actions részében CODEBERG_TOKEN
+# (Codeberg → Beállítások → Alkalmazások → hozzáférési token, „repository: read and write” joggal).
+# Ha a titok nincs megadva, a lépés kimarad.
+name: Codeberg-tükör
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  tukor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Feltöltés a Codebergre
+        env:
+          CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+          CODEBERG_TAROLO: ${{ vars.CODEBERG_TAROLO || 'molnardanielders/szentendrei-adattar' }}
+        run: |
+          if [ -z "$CODEBERG_TOKEN" ]; then echo "Nincs CODEBERG_TOKEN, kihagyom."; exit 0; fi
+          git push --force "https://oauth2:${CODEBERG_TOKEN}@codeberg.org/${CODEBERG_TAROLO}.git" "refs/remotes/origin/main:refs/heads/main" "refs/tags/*:refs/tags/*"

@@ -35,6 +35,10 @@ else
 fi
 # Feltöltés a GitHubra (a telepítési kulcs csak ehhez a tárolóhoz ad írási jogot).
 git push -q origin HEAD:main || echo "A feltöltés nem sikerült (szentendrei-adatok); a következő futás újrapróbálja."
+# Kiegészítő tükör az EU-ban (Codeberg), ha be van állítva: git remote add codeberg git@codeberg.org:<fiók>/szentendrei-adatok.git
+if git remote | grep -qx codeberg; then
+  git push -q codeberg HEAD:main || echo "A Codeberg-tükör frissítése nem sikerült; a következő futás újrapróbálja."
+fi
 cd - >/dev/null
 
 # Régi naplófájlok törlése (90 nap).

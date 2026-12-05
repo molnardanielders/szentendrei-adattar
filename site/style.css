@@ -139,3 +139,39 @@ nav.foot a[aria-current="page"]{color:var(--danube);text-decoration:underline;te
 @media (max-width:600px){dl.imp{grid-template-columns:1fr;gap:2px}dl.imp dd{margin-bottom:10px}.logo .slogan{display:none}.hello{padding-top:28px}.theme button{width:34px;height:34px}.logo{gap:8px}.logo .word{font-size:20px}}
 .adattar td:nth-child(1),.adattar td:nth-child(2),.adattar td:nth-child(4){white-space:nowrap}
 .adattar td:nth-child(3){min-width:260px}
+
+/* MI-kereső: kérdés-válasz a dokumentumokból */
+.kerdezz{margin:28px 0 0;background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--danube);border-radius:12px;padding:18px 20px 16px}
+.kerdezz h2{font-size:20px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.kerdezz > p:first-of-type{margin:8px 0 0;color:var(--muted);font-size:15px}
+.kerdes-form{margin-top:14px}
+.kerdes-form textarea{display:block;width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;resize:vertical;min-height:62px}
+.kerdes-form textarea:focus{outline:2px solid var(--danube);outline-offset:1px}
+.kerdes-sor{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.btn[disabled]{opacity:.6;cursor:progress}
+.beszelgetes:empty{display:none}
+.beszelgetes{margin-top:14px;display:grid;gap:14px}
+.kor{display:grid;gap:10px}
+.kor .k{justify-self:end;max-width:85%;background:var(--danube-soft);color:var(--ink);border-radius:12px 12px 2px 12px;padding:8px 12px;font-weight:600;overflow-wrap:anywhere}
+.kor .v{border-left:3px solid var(--ochre);padding:2px 0 2px 14px}
+.kor .v p{margin:0 0 8px}
+.kor .v ul{margin:0 0 8px;padding-left:20px}
+.kor .v li{margin:3px 0}
+.kor .v .ref{display:inline-block;min-width:1.5em;text-align:center;font-size:11.5px;font-weight:700;line-height:1.5;border-radius:4px;background:var(--ochre-soft);color:var(--ink);text-decoration:none;margin:0 1px;vertical-align:2px}
+.kor .v .ref:hover{background:var(--ochre)}
+.kor .var{color:var(--muted);font-size:14px}
+.kor .var::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:pontok 1.2s steps(4,end) infinite}
+@keyframes pontok{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+@media (prefers-reduced-motion:reduce){.kor .var::after{animation:none;content:"…"}}
+.forrasok{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:6px;font-size:14px}
+.forrasok li{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;background:var(--bg);border-radius:8px;padding:8px 10px}
+.forrasok li:target{outline:2px solid var(--ochre)}
+.forrasok .n{grid-row:span 2;font-weight:700;font-size:12px;background:var(--ochre-soft);border-radius:4px;padding:1px 6px;align-self:start;margin-top:2px}
+.forrasok .cim{font-weight:600;line-height:1.35}
+.forrasok .meta{color:var(--muted);font-size:13px}
+.forrasok .meta a{font-weight:600}
+.forras-cim{font-size:13px;font-weight:700;color:var(--muted);margin:4px 0 0;text-transform:uppercase;letter-spacing:.04em}
+.kor details{font-size:13.5px;color:var(--muted)}
+.kor details a{font-weight:600}
+.kerdezz .ideas{margin-top:12px}
+.kor .v .nw{white-space:nowrap}

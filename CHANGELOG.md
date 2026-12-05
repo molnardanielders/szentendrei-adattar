@@ -23,6 +23,13 @@ a futások gépi naplója pedig a `futasok/` mappában – mindkettő a külön 
 - Metaadatok (`metaadat.py`): létrehozási és módosítási idő, munkalapok, előállító szoftver, szerző, aláírás; tényszerű megfigyelésként az ügy eseményei között, pontozás nélkül.
 
 ## 0.3.0 – tervezett (éles alap, RackForest)
+- MI-kereső a kezdőlapon (Claude Haiku 5.5): kérdés-válasz a dokumentumokból, számozott forrásmegjelöléssel; a releváns bekezdéseket adja a modell elé; visszakérdezés az előzménnyel.
+- Költségkeret: havi 100 és napi 5 USD felső határ (`KERDES_HAVI_KERET_USD`, `KERDES_NAPI_KERET_USD`), napi összesítő SQLite-ban, kérdésszöveg nélkül; elfogyáskor a panel elrejtőzik, a kulcsszavas kereső működik. Látogatónként napi 40 kérdés.
+- `GET /api/v1/kerdes/allapot`: működik-e most a MI-kereső. Találat nélkül nem hívjuk a modellt.
+- Két MI-szolgáltató, beállítással váltható (`KERDES_SZOLGALTATO=anthropic|mistral`): Claude Haiku 5.5 vagy Mistral Large 4 az EU-végponton (`api.eu.mistral.ai`); a költségkeret szolgáltatónkénti árral számol.
+- Codeberg-tükör (EU): a kódtároló GitHub Actionsszel (`.github/workflows/codeberg-tukor.yml`, `CODEBERG_TOKEN`), az adattároló a napi futásból (`codeberg` remote, ha be van állítva).
+- `tools/mi_osszevetes.py`: a két szolgáltató válaszai egymás mellett, ugyanazokon a kérdéseken (belső HTML-jelentés).
+- Adatkezelési tájékoztató: az Anthropic mint adatfeldolgozó, adattovábbítás az USA-ba.
 - Napi adatfrissítés: rendeletek letöltése a szentendre.hu-ról, szövegkinyerés a Nextcloud PDF-ekből.
 - Adattár: SQLite, ékezetfüggetlen teljes szöveges kereséssel.
 - Statikus API: `/api/v1/meta.json`, `/api/v1/rendeletek.json`, `/api/v1/rendeletek/<id>.json`.
