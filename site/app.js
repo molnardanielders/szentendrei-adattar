@@ -277,9 +277,11 @@
       doboz.className = "kor";
       doboz.innerHTML = `<div class="k">${esc(k)}</div><div class="v"><p class="var">A dokumentumokat olvasom</p></div>`;
       lista.appendChild(doboz);
-      doboz.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      $("#kerdesPeldak").hidden = true;
+      const gorget = () => doboz.scrollIntoView({ block: "start", behavior: "smooth" }); // a kérdés és a válasz eleje látsszon
+      gorget();
       const v = doboz.querySelector(".v");
-      gomb.disabled = true; mezo.value = "";
+      gomb.disabled = true; mezo.value = ""; mezo.style.height = "auto";
       try {
         const r = await fetch("/api/v1/kerdes", { method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ kerdes: k, elozmeny, modell: $("#modellValaszto").value || "" }) });
@@ -291,6 +293,7 @@
           + (d.tovabbi?.length ? `<details class="forras-blokk"><summary>További dokumentumok, amelyeket átnéztem (${d.tovabbi.length})</summary><ol class="forrasok">${d.tovabbi.map((t) => forrasSor(t, kor)).join("")}</ol></details>` : "")
           + (d.modell_nev ? `<p class="modell-jel">Válaszolt: ${esc(d.modell_nev)}</p>` : "");
         elozmeny = [...elozmeny, { kerdes: k, valasz: d.valasz }].slice(-4);
+        gorget();
         uj.hidden = false;
       } catch (e) {
         v.innerHTML = `<p class="err">${esc(e.message)}</p><p>Addig is keress kulcsszóval: <a href="/?q=${encodeURIComponent(k)}">${esc(k)}</a></p>`;
@@ -315,7 +318,10 @@
     urlap.addEventListener("submit", (ev) => { ev.preventDefault(); kerdez(mezo.value); });
     mezo.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); kerdez(mezo.value); } });
     kerdezz.querySelectorAll("[data-k]").forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); kerdez(a.dataset.k); }));
-    uj.addEventListener("click", () => { elozmeny = []; lista.innerHTML = ""; uj.hidden = true; mezo.focus(); });
+    uj.addEventListener("click", () => { elozmeny = []; lista.innerHTML = ""; uj.hidden = true; $("#kerdesPeldak").hidden = false; mezo.focus(); });
+    // A beviteli mező a szöveggel együtt nő (legfeljebb kb. 6 sorig), mint egy csevegőablakban.
+    const noveszt = () => { mezo.style.height = "auto"; mezo.style.height = Math.min(mezo.scrollHeight, 180) + "px"; };
+    mezo.addEventListener("input", noveszt);
     fetch("/api/v1/kerdes/allapot", { cache: "no-store" }).then((r) => r.json()).then((a) => {
       if (!a.elerheto || !a.modellek?.length) return;
       // Modellválasztó a szövegmező alatt; a figyelmeztetés mindig a választott szolgáltatót nevezi meg.
@@ -337,6 +343,7 @@
         fulMi.setAttribute("aria-selected", mi); fulKulcs.setAttribute("aria-selected", !mi);
         fulMi.tabIndex = mi ? 0 : -1; fulKulcs.tabIndex = mi ? -1 : 0;
         kerdezz.hidden = !mi; kulcsPanel.hidden = mi;
+        $("#kerdesBevitel").hidden = !mi; $("#kulcsBevitel").hidden = mi;
         if (fokusz) (mi ? mezo : $("#q")).focus();
       };
       fulMi.addEventListener("click", () => fulre(true, true));
@@ -348,7 +355,7 @@
         const ki = kiserletiMod === "mi-nelkul";
         valto.hidden = ki;
         $("#miKi").hidden = !ki;
-        if (ki) fulre(false, false);
+        if (ki) { fulre(false, false); $("#kerdesBevitel").hidden = true; }
         else fulre(!new URLSearchParams(location.search).get("q"), false);
       };
       document.addEventListener("kiserleti-mod", mutat);

@@ -109,52 +109,26 @@ def lap(cim: str, leiras: str, tartalom: str, utvonal: str = "/", indexelheto: b
 OLDALAK = {
     "index.html": ("szentendrei.hu – ami nyilvános, az kereshető",
                    "Szentendre nyilvános önkormányzati adatai egy helyen, kereshetően. Független, állampolgári kezdeményezés.",
-                   """<div class="wrap">
+                   """<div class="wrap csevego">
   <div class="hello">
     <h1>Keress Szentendre nyilvános adataiban.</h1>
     <p>Az önkormányzati rendeletekben (a ma hatályosakban is, 2001-ig visszamenőleg), a képviselő-testület határozataiban és a véleményezhető rendelettervezetekben keresünk, és minden találat mellé odatesszük az eredeti dokumentumot. Ülések és adatigénylések hamarosan.</p>
   </div>
   <div class="status" id="status" aria-live="polite"><span>Adattár betöltése…</span></div>
-  <div class="mod-valto" id="modValto" role="tablist" aria-label="Keresési mód" hidden>
-    <button type="button" role="tab" id="fulMi" aria-controls="kerdezz" aria-selected="true">Kérdezz <span class="pill be">MI · próba</span></button>
-    <button type="button" role="tab" id="fulKulcs" aria-controls="kulcsPanel" aria-selected="false" tabindex="-1">Kulcsszó</button>
-  </div>
+  <section class="kiemelt" id="velemenyezheto" hidden aria-live="polite"></section>
+  <!-- A beszélgetés és a találatok a bevezetés alatt gördülnek; a beviteli mező alul, rögzítve marad. -->
   <section class="kerdezz" id="kerdezz" role="tabpanel" aria-labelledby="fulMi" hidden>
-    <form class="kerdes-form" id="kerdesForm">
-      <label for="kerdesMezo" class="sr">Kérdésed</label>
-      <textarea id="kerdesMezo" rows="2" maxlength="1000" required placeholder="Kérdezz hétköznapi nyelven, pl. mennyi az idegenforgalmi adó?"></textarea>
-      <div class="kerdes-sor">
-        <span class="modell-valaszto" id="modellDoboz" hidden><label for="modellValaszto">Modell</label>
-          <select id="modellValaszto"></select></span>
-        <button class="btn" type="submit">Kérdezek</button>
-        <button class="btn masodlagos" type="button" id="ujBeszelgetes" hidden>Új beszélgetés</button>
-      </div>
-    </form>
-    <div class="ideas" aria-label="Példakérdések">
-      <a href="#kerdezz" data-k="Mennyibe kerül a parkolás a belvárosban?">Mennyibe kerül a parkolás?</a>
-      <a href="#kerdezz" data-k="Mire költ a város a legtöbbet idén?">Mire költ a város?</a>
-      <a href="#kerdezz" data-k="Milyen szabályok vonatkoznak a tűzijátékra?">Szabad tűzijátékozni?</a>
-    </div>
-    <p class="hint">A válasz a szentendrei.hu dokumentumaiból készül, minden állítás mellett a forrással. Mesterséges intelligencia (<span id="miSzolgaltato">Claude, Anthropic</span>) írja, és tévedhet: döntés előtt mindig nézd meg az eredeti dokumentumot. A kérdésedet nem tároljuk; a válasz elkészítéséhez a szolgáltatóhoz kerül, ezért ne írj bele személyes adatot. <a href="/adatkezeles">Adatkezelés</a></p>
     <div class="beszelgetes" id="beszelgetes" aria-live="polite"></div>
-  </section>
-  <div id="kulcsPanel" role="tabpanel" aria-labelledby="fulKulcs">
-    <form class="search" id="keresoForm" role="search" action="/" method="get">
-      <label for="q" class="sr">Keresett szó</label>
-      <input id="q" name="q" type="search" placeholder="Pl. parkolás, költségvetés, építési szabályzat" autocomplete="off" enterkeyhint="search">
-      <button class="btn" type="submit">Keresés</button>
-    </form>
-    <div class="szuro">
-      <label for="tipus">Miben keressünk:</label>
-      <select id="tipus" name="tipus" form="keresoForm">
-        <option value="">Mindenben</option>
-        <option value="rendelet">Rendeletek (2026)</option>
-        <option value="hatalyos">Hatályos rendeletek</option>
-        <option value="hatarozat">Határozatok</option>
-        <option value="tervezet">Rendelettervezetek</option>
-      </select>
+    <div class="ideas peldak" id="kerdesPeldak" aria-label="Példakérdések">
+      <a href="#kerdezz" data-k="Mennyi az idegenforgalmi adó?">Mennyi az idegenforgalmi adó?</a>
+      <a href="#kerdezz" data-k="Mennyibe kerül a parkolás a belvárosban?">Mennyibe kerül a parkolás?</a>
+      <a href="#kerdezz" data-k="Milyen szabályok vonatkoznak a tűzijátékra?">Szabad tűzijátékozni?</a>
+      <a href="#kerdezz" data-k="Mire költ a város a legtöbbet idén?">Mire költ a város?</a>
     </div>
-    <div class="ideas" aria-label="Példák">
+  </section>
+  <section id="kulcsPanel" role="tabpanel" aria-labelledby="fulKulcs">
+    <section class="results" id="talalatok" aria-live="polite"></section>
+    <div class="ideas peldak" aria-label="Példák">
       <a href="/?q=parkol%C3%A1s" data-q="parkolás">parkolás</a>
       <a href="/?q=k%C3%B6lts%C3%A9gvet%C3%A9s" data-q="költségvetés">költségvetés</a>
       <a href="/?q=%C3%A9p%C3%ADt%C3%A9si%20szab%C3%A1lyzat" data-q="építési szabályzat">építési szabályzat</a>
@@ -163,11 +137,45 @@ OLDALAK = {
       <a href="/?q=k%C3%B6zbeszerz%C3%A9s" data-q="közbeszerzés">közbeszerzés</a>
       <a href="/?q=aquapalace" data-q="aquapalace">Aquapalace</a>
     </div>
-    <p class="hint">Ékezet nélkül is kereshetsz. A keresett szót nem tároljuk.</p>
     <p class="mi-ki" id="miKi" hidden>Az MI-kereső ki van kapcsolva. <button type="button" class="link-gomb" id="miBe">Bekapcsolom</button></p>
-    <section class="results" id="talalatok" aria-live="polite"></section>
+  </section>
+  <div class="bevitel" id="bevitel">
+    <div class="mod-valto" id="modValto" role="tablist" aria-label="Keresési mód" hidden>
+      <button type="button" role="tab" id="fulMi" aria-controls="kerdezz" aria-selected="true">Kérdezz <span class="pill be">MI · próba</span></button>
+      <button type="button" role="tab" id="fulKulcs" aria-controls="kulcsPanel" aria-selected="false" tabindex="-1">Kulcsszó</button>
+    </div>
+    <div id="kerdesBevitel" hidden>
+      <form class="kerdes-form" id="kerdesForm">
+        <label for="kerdesMezo" class="sr">Kérdésed</label>
+        <textarea id="kerdesMezo" rows="1" maxlength="1000" required placeholder="Írd be a kérdésed…"></textarea>
+        <button class="btn kuld" type="submit" aria-label="Kérdezek">Kérdezek</button>
+      </form>
+      <div class="bevitel-sor">
+        <span class="modell-valaszto" id="modellDoboz" hidden><label for="modellValaszto">Modell</label>
+          <select id="modellValaszto"></select></span>
+        <button class="link-gomb" type="button" id="ujBeszelgetes" hidden>Új beszélgetés</button>
+        <span class="bevitel-megj">Az MI (<span id="miSzolgaltato">Claude, Anthropic</span>) tévedhet: nézd meg a forrást. A kérdést nem tároljuk, de ne írj bele személyes adatot. <a href="/adatkezeles">Adatkezelés</a></span>
+      </div>
+    </div>
+    <div id="kulcsBevitel">
+      <form class="search" id="keresoForm" role="search" action="/" method="get">
+        <label for="q" class="sr">Keresett szó</label>
+        <input id="q" name="q" type="search" placeholder="Pl. parkolás, költségvetés, építési szabályzat" autocomplete="off" enterkeyhint="search">
+        <button class="btn" type="submit">Keresés</button>
+      </form>
+      <div class="bevitel-sor szuro">
+        <label for="tipus">Miben keressünk:</label>
+        <select id="tipus" name="tipus" form="keresoForm">
+          <option value="">Mindenben</option>
+          <option value="rendelet">Rendeletek (2026)</option>
+          <option value="hatalyos">Hatályos rendeletek</option>
+          <option value="hatarozat">Határozatok</option>
+          <option value="tervezet">Rendelettervezetek</option>
+        </select>
+        <span class="bevitel-megj">Ékezet nélkül is kereshetsz. A keresett szót nem tároljuk.</span>
+      </div>
+    </div>
   </div>
-  <section class="kiemelt" id="velemenyezheto" hidden aria-live="polite"></section>
   <noscript><p class="err">A kereséshez JavaScript kell. Az adatok enélkül is elérhetők: <a href="/adatforrasok">Adatforrások</a>.</p></noscript>
 </div>"""),
 

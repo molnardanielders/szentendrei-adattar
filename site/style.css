@@ -210,3 +210,28 @@ nav.foot a[aria-current="page"]{color:var(--danube);text-decoration:underline;te
 .forras-blokk[open] summary{margin-bottom:6px}
 .forrasok li.kiemelve{outline:2px solid var(--ochre)}
 .modell-valaszto[hidden]{display:none}
+
+/* Csevegő elrendezés: a beszélgetés a bevezetés alatt gördül, a beviteli mező alul rögzítve marad */
+.bevitel{position:sticky;bottom:0;z-index:5;background:var(--bg);margin-top:18px;padding:8px 0 14px;
+  box-shadow:0 -14px 18px -14px rgba(0,0,0,.18)}
+.bevitel .mod-valto{margin:0 0 8px}
+.kerdes-form{display:flex;align-items:flex-end;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 14px}
+.kerdes-form:focus-within{border-color:var(--danube);box-shadow:0 0 0 2px var(--danube-soft)}
+.kerdes-form textarea{flex:1;min-height:0;border:0;background:transparent;padding:6px 0;resize:none;font-size:17px;line-height:1.45;max-height:180px}
+.kerdes-form textarea:focus{outline:none}
+.kerdes-form .kuld{flex:none;border-radius:12px}
+.bevitel-sor{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:6px;font-size:13px;color:var(--muted)}
+.bevitel-sor select{font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:3px 6px}
+.bevitel-megj{flex:1 1 280px}
+.bevitel .search{margin:0}
+.bevitel .szuro{margin:6px 0 0}
+.peldak{margin:14px 0 4px}
+.kerdezz .beszelgetes{margin-top:8px}
+.kor{scroll-margin-bottom:190px}
+#kulcsPanel .results{margin-top:8px}
+main:has(.csevego){display:flex;flex-direction:column}
+.csevego{flex:1;display:flex;flex-direction:column}
+.csevego .bevitel{margin-top:auto}
+.kor{scroll-margin-top:16px}
+@media (max-width:600px){.bevitel-sor{font-size:12px}.bevitel .mod-valto [role=tab]{padding:6px 10px}}
+.ideas[hidden]{display:none}

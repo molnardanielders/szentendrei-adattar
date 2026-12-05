@@ -33,6 +33,7 @@ a futások gépi naplója pedig a `futasok/` mappában – mindkettő a külön 
 - Nagyobb dokumentumrészletek (dokumentumonként 9000 karakter), 8000 tokenes válaszkeret; a válaszok magáznak.
 - Adatkezelési tájékoztató: modellek és szolgáltatók, GitHub és Codeberg.
 - Javítás: a költségkeret adatbázisa a `data/kerdes/` mappába került, mert az API (systemd: ProtectSystem=strict) csak a kijelölt mappákat írhatja.
+- Kezdőlap csevegő elrendezésben: a beszélgetés és a találatok a bevezetés alatt gördülnek, a beviteli mező (fülekkel) alul rögzítve marad; a mező a szöveggel nő, Enter küld.
 - Kezdőlap: egy keresőfelület két móddal (fülek: „Kérdezz” MI és „Kulcsszó”); elfogadás után az MI az alapértelmezett, `?q=` link a kulcsszavas fület nyitja, MI nélküli módban csak a kulcsszavas látszik. Az MI-válasz forráslistái összecsukva jelennek meg; a [n] hivatkozás kinyitja és odagörget.
 - „Kísérleti oldal” tájékoztató ablak az első látogatáskor: Elfogadom / MI nélkül használom (csak kulcsszavas kereső, az MI-panel nem jelenik meg) / kilépés a szentendre.hu-ra. A döntést a böngésző jegyzi meg, verzióval; a lábléc „Kísérleti beállítás” linkje újra megnyitja. Az adatkezelési tájékoztató és az impresszum a döntés előtt is olvasható.
 - `docs/mi-modellvalasztas.md`: a modellválasztás módszere, eredményei és indoklása.
