@@ -13,6 +13,7 @@ a futások gépi naplója pedig a `futasok/` mappában – mindkettő a külön 
 - Válaszelemzés (Claude API, kulcs nélkül kulcsszavas szabályok), határidő-számítás munkaszüneti napokkal.
 - Jelzések: visszatartás (pontozás) és rossz minőségű átadás (kereshetőség, felbontás, OCR); „fontos” megjelölés.
 - Továbbítás szakértőknek, személyesadat-ellenőrzés megerősítésével.
+- Üres link a határozatoknál: pontosabb szöveg („a város határozatok oldalán nincs feltöltve fájl”), az utolsó ellenőrzés napjával és a város oldalának linkjével (`api/v1/ellenorzes.json`; a napi ellenőrzés nem számít adatváltozásnak).
 - Korlátok: heti 3 új igénylés, egy éven belül nincs ismétlés, minden kimenő levél emberi jóváhagyással.
 - systemd időzítő félóránként (`szentendrei-adatigenyles.timer`); új függőség: pillow.
 - Nyilvános oldal: `publikal` → `site/api/v1/adatigenylesek.json`; kimenő levelek azonnal, bejövők átnézés után (`nyilvanos`); gépi kitakarás biztonsági hálóként.

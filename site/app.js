@@ -174,9 +174,17 @@
     return (t.van_szoveg ? `<a href="${u}" data-szoveg="${esc(t.id)}">${rovid ? "TXT" : "Szöveg letöltése (TXT)"}</a>${rovid ? " · " : ""}` : "") +
       `<a href="${u}" download="${esc(t.id)}.json">${rovid ? "JSON" : "Adat letöltése (JSON)"}</a>`;
   };
-  const nincsLink = (t) => t.tipus === "hatarozat"
-    ? "A város oldalán ennél a határozatnál üres a link"
-    : "Az eredeti dokumentum linkje még nincs a város oldalán";
+  // Mikor néztük meg utoljára a város oldalát (api/v1/ellenorzes.json, a napi futás írja).
+  let ellenorzes = null;
+  fetch("/api/v1/ellenorzes.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null))
+    .then((e) => { ellenorzes = e; }).catch(() => {});
+  const nincsLink = (t) => {
+    if (t.tipus !== "hatarozat") return "Az eredeti dokumentum linkje még nincs a város oldalán";
+    const nap = ellenorzes?.hatarozatok;
+    return `A város határozatok oldalán ennél a határozatnál nincs feltöltve fájl (a link üres)` +
+      (nap ? ` (ellenőrizve: ${esc(huDate(nap))})` : "") +
+      ` · <a href="${esc(safeUrl(t.forras))}" rel="noopener">a város oldala</a>`;
+  };
 
   // --- kereső (kezdőlap) ---
   const form = $("#keresoForm");

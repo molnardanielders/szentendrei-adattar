@@ -23,15 +23,16 @@ python -m pipeline.napi || SIKER=$?
 
 cd "$ADATOK"
 # Csak valódi adatváltozás esetén keletkezik adat-commit (a meta.json is csak ilyenkor változik).
-git add -A rendeletek szoveg api 2>/dev/null || true
+# Az api/v1/ellenorzes.json (mikor néztük meg a forrásoldalakat) naponta változik, ezért nem számít adatváltozásnak.
+git add -A rendeletek szoveg api ':!api/v1/ellenorzes.json' 2>/dev/null || true
 if ! git diff --cached --quiet; then
-  git add -A futasok
+  git add -A futasok api/v1/ellenorzes.json 2>/dev/null || true
   UJ=$(python3 -c "import json; d=json.load(open('futasok/$(date -u +%F).json')); r=d['lepesek'].get('rendeletek',{}); print(len(r.get('uj',[])))" 2>/dev/null || echo "?")
   git commit -q -m "adat: napi frissítés $(date +%F) (+${UJ} új rendelet)"
   echo "Adatváltozás mentve."
 else
   # A futás gépi naplója akkor is megmarad, ha az adat nem változott.
-  git add -A futasok && { git diff --cached --quiet || git commit -q -m "futás: $(date +%F), nincs adatváltozás"; }
+  git add -A futasok api/v1/ellenorzes.json 2>/dev/null; { git diff --cached --quiet || git commit -q -m "futás: $(date +%F), nincs adatváltozás"; }
 fi
 # Feltöltés a GitHubra (a telepítési kulcs csak ehhez a tárolóhoz ad írási jogot).
 git push -q origin HEAD:main || echo "A feltöltés nem sikerült (szentendrei-adatok); a következő futás újrapróbálja."
