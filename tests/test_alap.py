@@ -441,3 +441,39 @@ def test_overpass_tovabblep_masik_szerverre(monkeypatch):
     monkeypatch.setattr(kt, "VARAKOZAS", [0, 0])
     monkeypatch.setattr(kt.time, "sleep", lambda s: None)
     assert kt.osm_letolt() is OSM_MINTA  # 1. kör: a telített és a hibás szerver; 2. kör: sikerül
+
+
+# --- Hulladéknaptár ---
+
+def test_hulladeknaptar_kontextus():
+    import datetime
+
+    from api import hulladek as h
+    ma = datetime.date(2026, 12, 6)
+    assert h.kontextus("Mennyi a parkolási díj a Tavasz utcában?", ["Tavasz utca"], ma) == ""  # nem hulladékkérdés
+    k = h.kontextus("A Tavasz utcában melyik napon viszik el a szemetet?", ["Tavasz utca"], ma)
+    assert "K1/K3 körzet, gyűjtési nap: kedd" in k and "december 8., december 22." in k and "reggel 4 óráig" in k
+    assert "kommunális (vegyes) hulladék gyűjtési napja: kedd" in k
+    assert "hétfő vagy szerda" in h.kontextus("Mikor viszik a szemetet az Attila utcában?", ["Attila utca"], ma)
+    k = h.kontextus("Zöldhulladék a Barackos úton?", ["Barackos út"], ma)  # két szakasz, két körzet; az egyik elírással
+    assert "H1/H3 körzet" in k and "H2/H4 körzet" in k and "Szüret utca - Cseresznyés között" in k
+    assert "K1/K3" in h.kontextus("Mikor viszik a szelektívet a Móricz Zsigmond utcában?", ["Móricz Zsigmond utca"], ma)
+    k = h.kontextus("Mikor lesz lomtalanítás?", [], ma)
+    assert "előre egyeztetett időpontban" in k and "+36 1 776 7777" in k
+
+
+def test_hulladeknaptar_adatfajl_ellenorzese():
+    import calendar
+    import json
+
+    from api.hulladek import FORRAS_MAPPA
+    napok = {"Hétfő": 0, "Kedd": 1, "Szerda": 2}
+    for f in FORRAS_MAPPA.glob("hulladeknaptar-szentendre-*.json"):
+        adat = json.loads(f.read_text(encoding="utf-8"))
+        for kz in adat["korzetek"]:
+            assert len(kz["szelektiv"]) == 12 and len(kz["zold"]) == 12 and kz["utcak"]
+            for honap, lista in enumerate(kz["szelektiv"] + kz["zold"]):
+                if honap in (12, 13):  # január–február: fenyőfagyűjtés, egyes körzetekben más napon
+                    continue
+                for nap in lista:  # minden dátum a körzet napjára esik
+                    assert calendar.weekday(adat["ev"], honap % 12 + 1, nap) == napok[kz["nap"]], (kz["korzet"], honap, nap)

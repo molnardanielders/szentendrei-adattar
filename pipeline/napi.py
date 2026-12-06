@@ -8,7 +8,7 @@ import datetime
 import sys
 import traceback
 
-from . import epites, hatalyos, hatarozatok, kozteruletek, rendeletek, szovegek, tervezetek
+from . import epites, hatalyos, hatarozatok, hulladek_figyelo, kozteruletek, rendeletek, szovegek, tervezetek
 from .common import ADATOK, VERSION, log, setup_logging, write_json
 
 
@@ -40,6 +40,11 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("Közterületek: %s", e)
             futas["lepesek"]["kozteruletek"] = {"hiba": str(e)}
+        try:  # csak jelez, ha a szolgáltató új hulladéknaptárt tett közzé
+            futas["lepesek"]["hulladeknaptar"] = hulladek_figyelo.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Hulladéknaptár-figyelő: %s", e)
+            futas["lepesek"]["hulladeknaptar"] = {"hiba": str(e)}
         futas["siker"] = True
     except Exception as e:  # noqa: BLE001
         log.error("A napi futás megszakadt: %s", e)
