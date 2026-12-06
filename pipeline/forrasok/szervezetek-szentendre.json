@@ -1,0 +1,111 @@
+{
+ "leiras": "Szentendre Város Önkormányzatának gazdasági társaságai és költségvetési szervei (intézményei), feladataikkal és honlapjukkal.",
+ "ellenorizve": "2026-12-06",
+ "megjegyzes": "A lista a város honlapjának Városi intézmények oldalairól és a testületi anyagokból (üzleti tervek) készült. A tulajdoni adatok a megjelölt forrás szerintiek; változásuk esetén a cégjegyzék az irányadó.",
+ "gazdasagi_tarsasagok": [
+  {
+   "nev": "Városi Szolgáltató Nonprofit Zrt.",
+   "rovid": "VSZ Zrt.",
+   "tulajdon": "Szentendre Város Önkormányzata 100%",
+   "feladatok": "Városüzemeltetés és közszolgáltatás: közterületek, utak, járdák, parkok és játszóterek fenntartása, köztisztaság, téli útüzemeltetés, vízkárelhárítás és árvízvédelem, önkormányzati ingatlanok, távhőszolgáltatás, köz- és gyermekétkeztetés, gyepmesteri feladatok, a hulladékudvar üzemeltetése. (A hulladékszállítást 2026-tól a MOHU Budapest Zrt. végzi.)",
+   "honlap": "https://www.vszzrt.hu",
+   "forras": [
+    "https://szentendre.hu/varoshaza/varosi-intezmenyek/gazdasagi-tarsasagok/varosi-szolgaltato"
+   ]
+  },
+  {
+   "nev": "Szentendrei Kulturális Központ Nonprofit Kft.",
+   "rovid": "KULT",
+   "tulajdon": "Szentendre Város Önkormányzata 100%",
+   "szekhely": "2000 Szentendre, Dunakorzó 18.",
+   "feladatok": "Közművelődés, előadóművészet, városi rendezvények és fesztiválok; üzemelteti a Dunaparti Művelődési Házat (Barlang), a Dunapontot (Teátrum ház), a P'Art Mozit és a könyvtár színháztermét; kiadja a Szentendre és Vidéke közszolgálati magazint.",
+   "honlap": "https://szentendreprogram.hu/",
+   "forras": [
+    "https://szentendre.hu/varoshaza/varosi-intezmenyek/gazdasagi-tarsasagok",
+    "https://szentendre.hu/wp-content/uploads/2026/02/30-hoz-melleklet-KULT-NKft-uzleti-Terve-2026_vegleges.pdf"
+   ]
+  },
+  {
+   "nev": "Szentendre és Térsége TDM Nonprofit Kft.",
+   "rovid": "TDM",
+   "tulajdon": "Szentendre Város Önkormányzata 25,91%, Szentendrei Kulturális Központ Nonprofit Kft. 74,09% (így közvetve teljesen önkormányzati)",
+   "szekhely": "2000 Szentendre, Dumtsa Jenő utca 22.",
+   "feladatok": "Turisztikai feladatok: Tourinform iroda, Városi Vendégház, a termelői piac szervezése (gombaszakellenőrzés, nyilvános mosdó), iparművészeti vásár, Szentendre Városkártya ügyfélszolgálata.",
+   "honlap": "https://iranyszentendre.hu/",
+   "forras": [
+    "https://szentendre.hu/varoshaza/varosi-intezmenyek/gazdasagi-tarsasagok",
+    "https://iranyszentendre.hu/app/uploads/2025/11/TDM-uzleti-terv-2025.pdf"
+   ]
+  },
+  {
+   "nev": "AQUAPALACE Kereskedelmi és Szolgáltató Kft.",
+   "rovid": "Aquapalace",
+   "tulajdon": "Szentendre Város Önkormányzata 100%",
+   "szekhely": "2000 Szentendre, Kálvária út 16/c.",
+   "feladatok": "Sportlétesítmény-üzemeltetés: V8 Uszoda és wellness, V8 teremgarázs, Postás strand, üzlethelyiségek bérbeadása.",
+   "honlap": "https://v-8.hu/",
+   "forras": [
+    "https://szentendre.hu/varoshaza/varosi-intezmenyek/gazdasagi-tarsasagok",
+    "https://szentendre.hu/wp-content/uploads/2026/02/28-hoz-melleklet-Aquapalace_Kft_2026_evi_uzleti_terv.pdf"
+   ]
+  }
+ ],
+ "koltsegvetesi_szervek": [
+  {
+   "nev": "Szentendrei Rendészeti Igazgatóság",
+   "feladatok": "A közterületek rendjének és tisztaságának védelme, a parkolási rendszer működtetése, közreműködés a közrend és közbiztonság védelmében.",
+   "honlap": "https://szentendre.hu/varoshaza/varosi-intezmenyek/koltsegvetesi-szervek/szentendrei-rendeszeti-igazgatosag",
+   "forras": [
+    "https://szentendre.hu/varoshaza/varosi-intezmenyek/koltsegvetesi-szervek"
+   ]
+  },
+  {
+   "nev": "Szentendre Városi Óvodák",
+   "feladatok": "Önkormányzati óvodai nevelés.",
+   "honlap": "https://szentendreiovodak.hu/",
+   "forras": [
+    "https://szentendre.hu/varoshaza/varosi-intezmenyek/koltsegvetesi-szervek"
+   ]
+  },
+  {
+   "nev": "Püspökmajor Lakótelepi Bölcsőde",
+   "feladatok": "Bölcsődei ellátás.",
+   "honlap": "https://www.szentendrebolcsode.hu/",
+   "forras": [
+    "https://szentendre.hu/varoshaza/varosi-intezmenyek/koltsegvetesi-szervek"
+   ]
+  },
+  {
+   "nev": "Ferenczy Múzeumi Centrum",
+   "feladatok": "Városi múzeumok és kiállítóhelyek.",
+   "honlap": "https://femuz.hu/",
+   "forras": [
+    "https://szentendre.hu/varoshaza/varosi-intezmenyek/koltsegvetesi-szervek"
+   ]
+  },
+  {
+   "nev": "Hamvas Béla Pest Megyei Könyvtár",
+   "feladatok": "Városi és megyei könyvtári ellátás.",
+   "honlap": "https://hbpmk.hu/",
+   "forras": [
+    "https://szentendre.hu/varoshaza/varosi-intezmenyek/koltsegvetesi-szervek"
+   ]
+  },
+  {
+   "nev": "Szentendre Város Egészségügyi Intézményei",
+   "feladatok": "Járóbeteg-szakellátás, rendelőintézet.",
+   "honlap": "https://www.szeirendelo.hu/",
+   "forras": [
+    "https://szentendre.hu/varoshaza/varosi-intezmenyek/koltsegvetesi-szervek"
+   ]
+  },
+  {
+   "nev": "Dunakanyari Család- és Gyermekjóléti Intézmény",
+   "feladatok": "Család- és gyermekjóléti szolgáltatás.",
+   "honlap": "https://szentendre.hu/elet-a-varosban/szocialis-szolgaltatasok/dunakanyari-csalad-es-gyermekjoleti-intezmeny",
+   "forras": [
+    "https://szentendre.hu/varoshaza/varosi-intezmenyek/koltsegvetesi-szervek"
+   ]
+  }
+ ]
+}

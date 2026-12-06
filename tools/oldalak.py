@@ -201,6 +201,7 @@ OLDALAK = {
     </tbody>
   </table></div>
   <p>A begyűjtött dokumentumok típusonként az <a href="/adattar/">Adattár</a> oldalon böngészhetők és tölthetők le.</p>
+  {SZERVEZETEK}
 </div>"""),
 
     "nyilt-adat.html": ("Nyílt adat és API", "A szentendrei.hu adatai gépileg olvasható formában: statikus JSON, keresési API, teljes git-előzmény.",
@@ -287,6 +288,34 @@ OLDALAK = {
   <p>Az oldal nyilvánosan elérhető önkormányzati dokumentumokat gyűjt, rendez és tesz kereshetővé. A gépi feldolgozás tévedhet; jogi, pénzügyi vagy hivatalos ügyben mindig a hivatkozott eredeti dokumentum az irányadó. Ha hibát talál, írjon nekünk.</p>
 </div>"""),
 }
+
+def szervezetek_szakasz() -> str:
+    """Az önkormányzati cégek és intézmények táblázata a pipeline/forrasok/szervezetek-szentendre.json alapján."""
+    import html
+    import json
+    adat = json.loads((pathlib.Path(__file__).resolve().parents[1] / "pipeline" / "forrasok" / "szervezetek-szentendre.json").read_text(encoding="utf-8"))
+    e = html.escape
+
+    def sor(t: dict, tulajdon: bool) -> str:
+        forras = " ".join(f'<a href="{e(u)}">[{i}]</a>' for i, u in enumerate(t["forras"], 1))
+        return (f'<tr><td><a href="{e(t["honlap"])}"><strong>{e(t["nev"])}</strong></a><span class="src-what">{e(t["feladatok"])}'
+                f'{" Tulajdonos: " + e(t["tulajdon"]) + "." if tulajdon else ""} Forrás: {forras}</span></td>'
+                f'<td><span class="pill terv">Tervezett</span></td><td>–</td></tr>')
+
+    def tabla(cim: str, sorok: str) -> str:
+        return (f'<div class="tbl" tabindex="0" role="region" aria-label="{cim} (táblázat)"><table>'
+                f'<thead><tr><th>{cim}</th><th>Állapot</th><th>Az adattárban</th></tr></thead><tbody>{sorok}</tbody></table></div>')
+
+    return (f'<h2 id="szervezetek">Önkormányzati cégek és intézmények</h2>'
+            f'<p>Ezek a szervezetek közfeladatot látnak el, ezért közérdekű adataikat maguk is közzéteszik (díjak, nyitvatartás, '
+            f'szolgáltatási feltételek, beszámolók). Ezeket az adatokat a következő lépésekben kötjük be. A lista ellenőrizve: '
+            f'{e(adat["ellenorizve"])}; a tulajdoni adatok a megjelölt forrás szerintiek, változás esetén a cégjegyzék az irányadó.</p>'
+            + tabla("Gazdasági társaságok", "".join(sor(t, True) for t in adat["gazdasagi_tarsasagok"]))
+            + tabla("Költségvetési szervek", "".join(sor(t, False) for t in adat["koltsegvetesi_szervek"])))
+
+
+_c, _l, _t = OLDALAK["adatforrasok.html"]
+OLDALAK["adatforrasok.html"] = (_c, _l, _t.replace("{SZERVEZETEK}", szervezetek_szakasz()))
 
 OLDALAK["404.html"] = ("Nincs ilyen oldal", "A keresett oldal nem található a szentendrei.hu-n.", """<div class="wrap page">
   <h1>Nincs ilyen oldal</h1>
