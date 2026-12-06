@@ -22,7 +22,11 @@ import requests
 
 from .common import ADATOK, DB_PATH, SITE_API, UA, log, read_json, setup_logging, write_json
 
-OVERPASS_URL = os.environ.get("OVERPASS_URL", "https://overpass-api.de/api/interpreter")
+# Több nyilvános Overpass-szerver: ha az egyik telített vagy hibás, a következővel próbálkozunk.
+OVERPASS_URLOK = [u.strip() for u in os.environ.get(
+    "OVERPASS_URL", "https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter,"
+                    "https://overpass.kumi.systems/api/interpreter").split(",") if u.strip()]
+VARAKOZAS = [0, 60, 180]  # mp: fokozatosan növekvő várakozás körönként (a szerverek ezt kérik telítettségnél)
 FRISSITES_NAP = 7
 OSM_CACHE = ADATOK / "kozteruletek" / "osm.json"
 KIMENET = SITE_API / "kozteruletek.json"
@@ -120,13 +124,26 @@ def egyesit(osm: dict[str, dict], jegyzek: list[str]) -> list[dict]:
 
 
 def osm_letolt() -> dict:
-    log.info("Közterületek letöltése az OpenStreetMapből (Overpass)…")
-    r = requests.post(OVERPASS_URL, data={"data": LEKERDEZES}, headers={"User-Agent": UA}, timeout=240)
-    r.raise_for_status()
-    adat = r.json()
-    if not adat.get("elements"):
-        raise RuntimeError("Az Overpass üres választ adott – a lekérdezés vagy a terület neve hibás lehet.")
-    return adat
+    """Egyetlen lekérdezés; telítettség vagy hibás szerver esetén másik szerver, majd várakozás és újra."""
+    hibak = []
+    for kor, varj in enumerate(VARAKOZAS, 1):
+        if varj:
+            log.info("Overpass: %s mp várakozás az újrapróbálás előtt…", varj)
+            time.sleep(varj)
+        for url in OVERPASS_URLOK:
+            log.info("Közterületek letöltése az OpenStreetMapből (%s, %s. kör)…", url, kor)
+            try:
+                r = requests.post(url, data={"data": LEKERDEZES}, headers={"User-Agent": UA}, timeout=240)
+                if r.status_code != 200 or "json" not in r.headers.get("Content-Type", ""):
+                    raise RuntimeError(f"HTTP {r.status_code}: {' '.join(r.text[:160].split())}")
+                adat = r.json()
+                if not adat.get("elements"):
+                    raise RuntimeError("üres válasz – a lekérdezés vagy a terület neve hibás lehet")
+                return adat
+            except Exception as e:  # noqa: BLE001
+                hibak.append(f"{url}: {e}")
+                log.warning("Overpass: %s", hibak[-1])
+    raise RuntimeError("Egyik Overpass-szerver sem válaszolt használhatóan. " + " | ".join(hibak[-3:]))
 
 
 def varosi_jegyzek() -> list[str]:

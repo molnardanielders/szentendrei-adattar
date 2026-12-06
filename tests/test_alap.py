@@ -421,3 +421,23 @@ def test_mi_kereso_kozterulet_forrassal(mi_kereso, kozteruleti_adat):
     assert 'tipus="közterület-adat"' in uzenet and "Tavasz utca: létező közterület" in uzenet
     assert d["forrasok"][0]["n"] == 1  # a dokumentum továbbra is az 1-es; a közterület-adat a lista végén
     assert any(t["id"] == "kozteruletek" for t in d["forrasok"] + d["tovabbi"])
+
+
+def test_overpass_tovabblep_masik_szerverre(monkeypatch):
+    from pipeline import kozteruletek as kt
+
+    class V:
+        def __init__(self, kod, tipus, szoveg, adat=None):
+            self.status_code, self.headers, self.text, self._adat = kod, {"Content-Type": tipus}, szoveg, adat
+
+        def json(self):
+            return self._adat
+
+    valaszok = iter([V(502, "text/plain", "# 502 Gateway Timeout ... at capacity"),
+                     V(200, "text/html", "<html>runtime error</html>"),
+                     V(200, "application/json", "", OSM_MINTA)])
+    monkeypatch.setattr(kt.requests, "post", lambda *a, **k: next(valaszok))
+    monkeypatch.setattr(kt, "OVERPASS_URLOK", ["https://a", "https://b"])
+    monkeypatch.setattr(kt, "VARAKOZAS", [0, 0])
+    monkeypatch.setattr(kt.time, "sleep", lambda s: None)
+    assert kt.osm_letolt() is OSM_MINTA  # 1. kör: a telített és a hibás szerver; 2. kör: sikerül
