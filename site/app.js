@@ -160,6 +160,7 @@
     hatarozat: { mappa: "hatarozatok", nev: "Határozat" },
     tervezet: { mappa: "tervezetek", nev: "Rendelettervezet" },
     hatalyos: { mappa: "hatalyos", nev: "Hatályos rendelet" },
+    kozterulet: { mappa: "kozteruletek", nev: "Közterület-adat" },
   };
   // Véleményezési határidő: „2026-12-02T16:00” (budapesti idő) – lejárt-e, és hogyan írjuk ki.
   const hataridoSzoveg = (h) => {
@@ -335,7 +336,7 @@
     const forrasSor = (t, kor) => `<li id="f${kor}-${t.n}"><span class="n">${t.n}</span>
       <span class="cim">${esc(t.cim)}${t.helyek?.length ? ` <span class="hely">· ${esc(helyekSzoveg(t.helyek))}</span>` : ""}</span>
       <span class="meta">${esc((TIPUS[t.tipus] || TIPUS.rendelet).nev)}${t.szam ? " · " + esc(t.szam) : ""}${t.datum ? " · " + esc(huDate(t.datum)) : ""} ·
-        ${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">Eredeti dokumentum</a>` : `<span class="err">${nincsLink(t)}</span>`}</span></li>`;
+        ${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">${t.tipus === "kozterulet" ? "Adat (© OpenStreetMap-közreműködők)" : "Eredeti dokumentum"}</a>` : `<span class="err">${nincsLink(t)}</span>`}</span></li>`;
     const kerdez = async (k) => {
       k = k.trim();
       if (!k || gomb.disabled) return;

@@ -335,3 +335,89 @@ def test_pdf_oldalhatar_megmarad():
         assert szovegek.kinyer(b"%PDF-1.7 ...") == "első\f\fharmadik"  # az üres oldal is számít
     finally:
         mp.undo()
+
+
+# --- Közterület-adat (OpenStreetMap + városi jegyzék + parkolási melléklet) ---
+
+JEGYZEK_SZOVEG = "1. melléklet\nA\nKözterület neve\n1\nTAVASZ\nutca\n2\nBOLGÁR\nutca\n3\nBOLGÁR\nköz\n4\nBOGDÁNYI\nút\n5\nÁPRILY LAJOS\ntér\n"
+PARKOLAS_SZOVEG = """1. melléklet a 29/2018. (XII.17.) önkormányzati rendelethez[88]
+Szentendre Város közigazgatási területén kialakított díjköteles várakozási területek
+1. A védett övezetekbe tartozó díjköteles várakozási területek
+1.1. Az I. védett övezet:
+1.1.3.[91] a Bogdányi utca Rév utca és Dézsma utca közötti szakaszára csatlakozó mellékutcák, kivéve a Szerb utca
+1.2. A II. védett övezet
+1.2.9.[93] Szerb utca
+3.[96] A II. parkoló zónába tartozó díjköteles várakozási területek:
+3.10. a Kossuth Lajos utca a Bolgár utcától a Római sánc közig,
+3.11. a Bolgár utca teljes hosszában,
+2. melléklet a 29/2018. (XII.17.) önkormányzati rendelethez
+"""
+
+
+def _ut(i, nev, nodes, **tags):
+    return {"type": "way", "id": i, "tags": {"name": nev, "highway": "residential", **tags}, "nodes": nodes,
+            "geometry": [{"lat": 47.66, "lon": 19.07}, {"lat": 47.68, "lon": 19.07}]}
+
+
+OSM_MINTA = {"elements": [_ut(1, "Tavasz utca", [1, 2]), _ut(2, "Bolgár utca", [3, 4]), _ut(3, "Bolgár köz", [4, 5]),
+                          _ut(4, "Bogdányi út", [10, 11, 12]), _ut(5, "Ady Endre utca", [12, 20], oneway="yes"),
+                          _ut(6, "Szerb utca", [11, 21]), _ut(7, "Kossuth Lajos utca", [3, 30])]}
+
+
+def test_kozteruletek_feldolgozasa():
+    from pipeline import kozteruletek as kt
+    assert kt.jegyzek_feldolgoz(JEGYZEK_SZOVEG) == ["Áprily Lajos tér", "Bogdányi út", "Bolgár köz", "Bolgár utca", "Tavasz utca"]
+    osm = kt.osm_feldolgoz(OSM_MINTA)
+    assert osm["bolgar utca"]["csatlakozik"] == ["Bolgár köz", "Kossuth Lajos utca"]  # közös csomópont
+    assert osm["ady endre utca"]["egyiranyu_osm"] == "igen" and osm["tavasz utca"]["egyiranyu_osm"] == "nem"
+    tetelek = {t["nev"]: t for t in kt.egyesit(osm, kt.jegyzek_feldolgoz(JEGYZEK_SZOVEG))}
+    assert tetelek["Áprily Lajos tér"]["osm"] is False and tetelek["Áprily Lajos tér"]["varosi_jegyzek"] is True
+    assert tetelek["Szerb utca"]["varosi_jegyzek"] is False
+
+
+@pytest.fixture
+def kozteruleti_adat(tmp_path, monkeypatch):
+    import sqlite3
+
+    from api import kozterulet
+    from pipeline import kozteruletek as kt
+    db = tmp_path / "kt.sqlite"
+    with sqlite3.connect(db) as con:
+        con.execute("CREATE TABLE dokumentum (id TEXT, szoveg TEXT)")
+        con.execute("INSERT INTO dokumentum VALUES (?, ?)", (kozterulet.PARKOLASI_DOK, PARKOLAS_SZOVEG))
+    api_dir = tmp_path / "v1"
+    api_dir.mkdir()
+    tetelek = kt.egyesit(kt.osm_feldolgoz(OSM_MINTA), kt.jegyzek_feldolgoz(JEGYZEK_SZOVEG))
+    (api_dir / "kozteruletek.json").write_text(json.dumps({"kozteruletek": tetelek}, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(kozterulet, "DB_PATH", db)
+    monkeypatch.setattr(kozterulet, "SITE_API", api_dir)
+    monkeypatch.setitem(kozterulet._tar, "mtime", None)
+    return kozterulet
+
+
+def test_kozterulet_kontextus(kozteruleti_adat):
+    kz = kozteruleti_adat
+    k = kz.kontextus("Mennyi a parkolási díj a Tavasz utcában?")
+    assert "Tavasz utca: létező közterület" in k and "1. mellékletében (díjköteles várakozási területek) nem szerepel" in k
+    k = kz.kontextus("A Bolgár utca melyik parkolási zónához tartozik?")
+    assert "3.11. pont (II. parkolózóna; érintett)" in k and "3.10. pont (II. parkolózóna; határolóként" in k
+    assert "Bolgár köz:" not in k  # azonos nevű, más jellegű közterületet nem keverünk össze
+    k = kz.kontextus("Lehet parkolni a Szerb utcában?")
+    assert "1.1.3. pont (I. védett övezet; kivételként említve" in k and "1.2.9. pont (II. védett övezet; érintett)" in k
+    assert "ilyen nevű közterület" not in k  # a „parkolni” és a mondatkezdő „Lehet” nem utcanév
+    k = kz.kontextus("Az Ady Endre utcában kell fizetni?")
+    assert "csatlakozik ehhez az úthoz" in k and "Egyirányú az OpenStreetMap szerint: igen" in k
+    k = kz.kontextus("A Bogdányi utcában hol lehet parkolni?")  # a térképen „Bogdányi út”
+    assert "Bogdányi út: létező közterület" in k and "a pont a hozzá csatlakozó mellékutcákról szól" in k
+    k = kz.kontextus("A Lekvár utca mióta egyirányú?")
+    assert "„Lekvár utca”: ilyen nevű közterület" in k
+    assert kz.kontextus("Mennyibe kerül a parkolás a belvárosban?") == ""
+
+
+def test_mi_kereso_kozterulet_forrassal(mi_kereso, kozteruleti_adat):
+    elkuldott, _ = mi_kereso
+    d = TestClient(api_app.app).post("/api/v1/kerdes", json={"kerdes": "Mennyi a távhő díja a Tavasz utcában?"}).json()
+    uzenet = elkuldott["messages"][-1]["content"]
+    assert 'tipus="közterület-adat"' in uzenet and "Tavasz utca: létező közterület" in uzenet
+    assert d["forrasok"][0]["n"] == 1  # a dokumentum továbbra is az 1-es; a közterület-adat a lista végén
+    assert any(t["id"] == "kozteruletek" for t in d["forrasok"] + d["tovabbi"])

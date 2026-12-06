@@ -1,0 +1,177 @@
+# SPDX-License-Identifier: EUPL-1.2
+"""Szentendre közterületei: utcanevek, csatlakozó utcák és egyirányúság az OpenStreetMapből,
+kiegészítve a város saját közterület-jegyzékével (a behajtási rendelet 1. melléklete).
+
+Kimenet: <adattár>/api/v1/kozteruletek.json – ODbL 1.0 licenccel (© OpenStreetMap-közreműködők),
+külön a CC BY 4.0 alatti dokumentumadatoktól. Az MI-kereső ebből tudja, hogy egy utca létezik-e,
+és mely utcákhoz csatlakozik (pl. a parkolási rendelet „csatlakozó mellékutcák” szabályához).
+
+Az OpenStreetMapet kímélve: hetente legfeljebb egyszer kérdezzük le (Overpass API), egyetlen kéréssel.
+Futtatás kézzel:  python -m pipeline.kozteruletek [--friss]
+"""
+import datetime
+import json
+import os
+import re
+import sqlite3
+import sys
+import time
+import unicodedata
+
+import requests
+
+from .common import ADATOK, DB_PATH, SITE_API, UA, log, read_json, setup_logging, write_json
+
+OVERPASS_URL = os.environ.get("OVERPASS_URL", "https://overpass-api.de/api/interpreter")
+FRISSITES_NAP = 7
+OSM_CACHE = ADATOK / "kozteruletek" / "osm.json"
+KIMENET = SITE_API / "kozteruletek.json"
+JEGYZEK_DOK = "hatalyos-2019-02"  # Szentendre védett és korlátozott forgalmú övezeteibe történő behajtás rendjéről
+
+LEKERDEZES = """[out:json][timeout:180];
+area["boundary"="administrative"]["admin_level"="8"]["name"="Szentendre"]->.a;
+(
+  way(area.a)["highway"]["name"];
+  way(area.a)["place"="square"]["name"];
+);
+out body geom;"""
+
+# Közterület-jellegek (a név utolsó szava), a toldalékos alakok felismeréséhez is.
+JELLEGEK = ("utca", "út", "útja", "tér", "tere", "köz", "sor", "sétány", "körút", "part", "korzó", "lépcső", "dűlő",
+            "park", "liget", "átjáró", "ösvény", "udvar", "sánc", "hegy", "lejtő", "árok", "rakpart", "telep", "kert")
+
+
+def kulcs(nev: str) -> str:
+    """Összevetéshez: kisbetű, ékezet nélkül, egyszerű szóközökkel, pont és kötőjel nélkül."""
+    s = unicodedata.normalize("NFD", nev.lower())
+    s = "".join(c for c in s if unicodedata.category(c) != "Mn")
+    s = re.sub(r"[.\-–]", " ", s)
+    return " ".join(s.split())
+
+
+def _cim_eset(szo: str) -> str:
+    """„ÁPRILY LAJOS” → „Áprily Lajos”; „ALSÓ-DUNA” → „Alsó-Duna”."""
+    return "-".join(r[:1].upper() + r[1:].lower() for r in szo.split("-"))
+
+
+def jegyzek_feldolgoz(szoveg: str) -> list[str]:
+    """A behajtási rendelet táblázatos jegyzéke: „472\\nTAVASZ\\nutca” → „Tavasz utca”."""
+    nevek = []
+    for m in re.finditer(r"\n\d{1,4}\n([A-ZÁÉÍÓÖŐÚÜŰ][A-ZÁÉÍÓÖŐÚÜŰ .\-]+?)\n([a-záéíóöőúüű]+)(?=\n)", szoveg):
+        nev, jelleg = m.group(1).strip(), m.group(2)
+        if jelleg in JELLEGEK:
+            nevek.append(" ".join(_cim_eset(s) for s in nev.split()) + " " + jelleg)
+    return sorted(set(nevek), key=kulcs)
+
+
+def osm_feldolgoz(adat: dict) -> dict[str, dict]:
+    """Overpass-válasz → {kulcs: közterület}. Az azonos nevű vonalakat összevonjuk."""
+    utcak: dict[str, dict] = {}
+    pont_nevek: dict[int, set[str]] = {}
+    for el in adat.get("elements", []):
+        if el.get("type") != "way" or not el.get("tags", {}).get("name"):
+            continue
+        tags = el["tags"]
+        nev = " ".join(tags["name"].split())
+        k = kulcs(nev)
+        u = utcak.setdefault(k, {"nev": nev, "osm_utak": [], "_lat": [], "_lon": [], "_egyir": [], "_tipus": set()})
+        u["osm_utak"].append(el["id"])
+        u["_tipus"].add(tags.get("highway") or tags.get("place") or "")
+        if tags.get("highway") and tags.get("highway") not in ("footway", "steps", "path", "pedestrian", "cycleway"):
+            u["_egyir"].append(tags.get("oneway") in ("yes", "1", "-1"))
+        for g in el.get("geometry", []):
+            u["_lat"].append(g["lat"])
+            u["_lon"].append(g["lon"])
+        for n in el.get("nodes", []):
+            pont_nevek.setdefault(n, set()).add(k)
+    szomszedok: dict[str, set[str]] = {k: set() for k in utcak}
+    for n_nevek in pont_nevek.values():  # közös csomópont = a két utca csatlakozik
+        if len(n_nevek) > 1:
+            for k in n_nevek:
+                szomszedok[k] |= n_nevek - {k}
+    for k, u in utcak.items():
+        u["csatlakozik"] = sorted((utcak[s]["nev"] for s in szomszedok[k]), key=kulcs)
+        u["kozeppont"] = ([round(sum(u["_lat"]) / len(u["_lat"]), 6), round(sum(u["_lon"]) / len(u["_lon"]), 6)]
+                          if u["_lat"] else None)
+        e = u["_egyir"]
+        u["egyiranyu_osm"] = ("igen" if e and all(e) else "részben" if any(e) else "nem") if e else None
+        u["osm_tipus"] = sorted(t for t in u["_tipus"] if t)
+        u["osm_utak"].sort()
+        for x in ("_lat", "_lon", "_egyir", "_tipus"):
+            del u[x]
+    return utcak
+
+
+def egyesit(osm: dict[str, dict], jegyzek: list[str]) -> list[dict]:
+    hivatalos = {kulcs(n): n for n in jegyzek}
+    tetelek = []
+    for k in sorted(set(osm) | set(hivatalos)):
+        o = osm.get(k)
+        tetelek.append({
+            "nev": (o or {}).get("nev") or hivatalos[k],
+            "osm": bool(o),
+            "varosi_jegyzek": k in hivatalos,
+            "csatlakozik": (o or {}).get("csatlakozik", []),
+            "egyiranyu_osm": (o or {}).get("egyiranyu_osm"),
+            "kozeppont": (o or {}).get("kozeppont"),
+            "osm_utak": (o or {}).get("osm_utak", []),
+        })
+    return tetelek
+
+
+def osm_letolt() -> dict:
+    log.info("Közterületek letöltése az OpenStreetMapből (Overpass)…")
+    r = requests.post(OVERPASS_URL, data={"data": LEKERDEZES}, headers={"User-Agent": UA}, timeout=240)
+    r.raise_for_status()
+    adat = r.json()
+    if not adat.get("elements"):
+        raise RuntimeError("Az Overpass üres választ adott – a lekérdezés vagy a terület neve hibás lehet.")
+    return adat
+
+
+def varosi_jegyzek() -> list[str]:
+    if not DB_PATH.exists():
+        return []
+    with sqlite3.connect(DB_PATH) as con:
+        sor = con.execute("SELECT szoveg FROM dokumentum WHERE id = ?", (JEGYZEK_DOK,)).fetchone()
+    return jegyzek_feldolgoz(sor[0]) if sor and sor[0] else []
+
+
+def run(friss: bool = False) -> dict:
+    regi = read_json(OSM_CACHE)
+    kora = (time.time() - OSM_CACHE.stat().st_mtime) / 86400 if OSM_CACHE.exists() else None
+    letoltve = None
+    if friss or regi is None or kora is None or kora >= FRISSITES_NAP:
+        try:
+            regi = osm_letolt()
+            OSM_CACHE.parent.mkdir(parents=True, exist_ok=True)
+            OSM_CACHE.write_text(json.dumps(regi, ensure_ascii=False), encoding="utf-8")
+            letoltve = datetime.date.today().isoformat()
+        except Exception as e:  # noqa: BLE001 – a térképadat hibája ne állítsa meg a napi futást
+            log.warning("OpenStreetMap: a letöltés nem sikerült (%s); a korábbi adattal dolgozunk.", e)
+            if regi is None:
+                return {"hiba": str(e)}
+    osm = osm_feldolgoz(regi)
+    jegyzek = varosi_jegyzek()
+    tetelek = egyesit(osm, jegyzek)
+    elozo = read_json(KIMENET, {})
+    ki = {
+        "leiras": "Szentendre közterületei: név, csatlakozó utcák, egyirányúság (OpenStreetMap), "
+                  "és hogy szerepel-e a város behajtási rendeletének közterület-jegyzékében.",
+        "licenc": "ODbL-1.0",
+        "forras": "© OpenStreetMap-közreműködők (https://www.openstreetmap.org/copyright); "
+                  "Szentendre 2/2019. (I.22.) önkormányzati rendelet 1. melléklete",
+        "osm_letoltve": letoltve or elozo.get("osm_letoltve"),
+        "darab": len(tetelek),
+        "kozteruletek": tetelek,
+    }
+    valtozott = write_json(KIMENET, ki)
+    eredmeny = {"osszes": len(tetelek), "osm": len(osm), "varosi_jegyzek": len(jegyzek),
+                "csak_jegyzekben": sum(1 for t in tetelek if not t["osm"]), "letoltve": bool(letoltve), "valtozott": valtozott}
+    log.info("Közterületek: %s", eredmeny)
+    return eredmeny
+
+
+if __name__ == "__main__":
+    setup_logging()
+    print(run(friss="--friss" in sys.argv))

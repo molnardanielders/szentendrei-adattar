@@ -8,7 +8,7 @@ import datetime
 import sys
 import traceback
 
-from . import epites, hatalyos, hatarozatok, rendeletek, szovegek, tervezetek
+from . import epites, hatalyos, hatarozatok, kozteruletek, rendeletek, szovegek, tervezetek
 from .common import ADATOK, VERSION, log, setup_logging, write_json
 
 
@@ -35,6 +35,11 @@ def main() -> int:
             futas["lepesek"]["hatalyos"] = {"hiba": str(e)}
         futas["lepesek"]["szovegek"] = szovegek.run()
         futas["lepesek"]["epites"] = epites.run()
+        try:  # a térképadat hetente frissül; hibája ne állítsa meg a futást
+            futas["lepesek"]["kozteruletek"] = kozteruletek.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Közterületek: %s", e)
+            futas["lepesek"]["kozteruletek"] = {"hiba": str(e)}
         futas["siker"] = True
     except Exception as e:  # noqa: BLE001
         log.error("A napi futás megszakadt: %s", e)
