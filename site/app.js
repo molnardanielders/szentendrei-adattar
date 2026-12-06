@@ -5,6 +5,19 @@
   "use strict";
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  // Kocka mód: JSON színezése kódszerkesztő módra (kulcs, szöveg, szám, írásjel); minden darab escape-elve.
+  const jsonSzin = (obj) => {
+    const json = JSON.stringify(obj, null, 2);
+    let ki = "", utolso = 0;
+    for (const m of json.matchAll(/("(?:\\.|[^"\\])*")(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[{}\[\],]/g)) {
+      ki += esc(json.slice(utolso, m.index));
+      const osztaly = m[1] ? (m[2] ? "kod-kulcs" : "kod-szoveg") : /^[{}\[\],]$/.test(m[0]) ? "kod-irasjel" : "kod-szam";
+      ki += m[1] && m[2] ? `<span class="kod-kulcs">${esc(m[1])}</span><span class="kod-irasjel">${esc(m[2])}</span>`
+                         : `<span class="${osztaly}">${esc(m[0])}</span>`;
+      utolso = m.index + m[0].length;
+    }
+    return ki + esc(json.slice(utolso));
+  };
   const safeUrl = (u) => { try { const x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : "#"; } catch (e) { return "#"; } };
   const huDate = (iso) => {
     if (!iso) return "";
@@ -66,24 +79,47 @@
     }
   });
 
-  // --- megjelenés: automatikus (a készülék szerint), világos vagy sötét ---
-  function setTheme(t) {
-    if (t !== "light" && t !== "dark") t = "auto";
-    if (t === "auto") document.documentElement.removeAttribute("data-theme");
-    else document.documentElement.setAttribute("data-theme", t);
-    document.querySelectorAll("#themeSw button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.t === t ? "true" : "false"));
-    return t;
+  // --- megjelenés: téma (automatikus, világos, sötét, nagy kontraszt), betűméret, kocka mód ---
+  // Mindhárom a <html> elem attribútuma (data-theme, data-betu, data-kocka); a böngésző jegyzi meg.
+  const MEGJELENES = {
+    tema: { kulcs: "szentendrei-tema", ertekek: ["auto", "light", "dark", "kontraszt"], attr: "data-theme", alap: "auto" },
+    betu: { kulcs: "szentendrei-betu", ertekek: ["normal", "nagy", "nagyobb"], attr: "data-betu", alap: "normal" },
+  };
+  const beallit = (nev, ertek, ment) => {
+    const b = MEGJELENES[nev];
+    if (!b.ertekek.includes(ertek)) ertek = b.alap;
+    if (ertek === b.alap) document.documentElement.removeAttribute(b.attr);
+    else document.documentElement.setAttribute(b.attr, ertek);
+    document.querySelectorAll(`[data-beallitas="${nev}"] button`).forEach((g) => g.setAttribute("aria-pressed", g.dataset.ertek === ertek ? "true" : "false"));
+    if (ment) try { localStorage.setItem(b.kulcs, ertek); } catch (e) { /* nem baj */ }
+  };
+  const kocka = (be, ment) => {
+    if (be) document.documentElement.setAttribute("data-kocka", ""); else document.documentElement.removeAttribute("data-kocka");
+    const k = $("#kockaMod"); if (k) k.checked = be;
+    if (ment) try { localStorage.setItem("szentendrei-kocka", be ? "1" : "0"); } catch (e) { /* nem baj */ }
+    document.dispatchEvent(new CustomEvent("kocka-mod", { detail: be }));
+  };
+  for (const nev of Object.keys(MEGJELENES)) {
+    let e = MEGJELENES[nev].alap;
+    try { e = localStorage.getItem(MEGJELENES[nev].kulcs) || e; } catch (err) { /* privát mód */ }
+    beallit(nev, e, false);
   }
-  let theme = "auto";
-  try { theme = localStorage.getItem("szentendrei-tema") || "auto"; } catch (e) { /* privát mód */ }
-  setTheme(theme);
-  const sw = $("#themeSw");
-  if (sw) sw.addEventListener("click", (ev) => {
-    const b = ev.target.closest("button[data-t]");
-    if (!b) return;
-    const t = setTheme(b.dataset.t);
-    try { localStorage.setItem("szentendrei-tema", t); } catch (e) { /* nem baj */ }
-  });
+  let kockaBe = false;
+  try { kockaBe = localStorage.getItem("szentendrei-kocka") === "1"; } catch (err) { /* privát mód */ }
+  kocka(kockaBe, false);
+  const mGomb = $("#megjelenesGomb"), mPanel = $("#megjelenesPanel");
+  if (mGomb && mPanel) {
+    const nyit = (be) => { mPanel.hidden = !be; mGomb.setAttribute("aria-expanded", be); };
+    mGomb.addEventListener("click", () => nyit(mPanel.hidden));
+    document.addEventListener("click", (ev) => { if (!mPanel.hidden && !ev.target.closest(".megjelenes")) nyit(false); });
+    document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !mPanel.hidden) { nyit(false); mGomb.focus(); } });
+    mPanel.addEventListener("click", (ev) => {
+      const g = ev.target.closest("[data-beallitas] button");
+      if (g) beallit(g.closest("[data-beallitas]").dataset.beallitas, g.dataset.ertek, true);
+    });
+    $("#kockaMod").addEventListener("change", (ev) => kocka(ev.target.checked, true));
+  }
+  const kockaModban = () => document.documentElement.hasAttribute("data-kocka");
 
   // --- aktuális oldal jelölése a lábléc menüjében ---
   const here = location.pathname.replace(/\.html$/, "").replace(/\/$/, "").replace(/^\/adattar\/.*/, "/adattar") || "/";
@@ -152,19 +188,24 @@
       if (!q) { out.innerHTML = ""; return; }
       out.innerHTML = `<p class="sum">Keresés…</p>`;
       try {
-        const r = await fetch(`/api/v1/kereses?q=${encodeURIComponent(q)}&limit=30${tipus ? "&tipus=" + tipus : ""}`);
+        const apiUrl = `/api/v1/kereses?q=${encodeURIComponent(q)}&limit=30${tipus ? "&tipus=" + tipus : ""}`;
+        const t0 = performance.now();
+        const r = await fetch(apiUrl);
         if (!r.ok) throw new Error(r.status);
         const d = await r.json();
-        out.innerHTML = render(q, d.talalatok || []);
+        // Kocka mód: a nyers API-hívás és a válasz eleje (csak kocka módban látszik, CSS-sel)
+        const kockaInfo = `<details class="kocka-info"><summary>&gt;_ API-hívás · ${Math.round(performance.now() - t0)} ms · ${(d.talalatok || []).length} találat</summary>`
+          + `<pre><span class="kod-kulcs">GET</span> <a href="${esc(apiUrl)}">${esc(apiUrl)}</a>\n\n<span class="kod-irasjel">$</span> curl -s <span class="kod-szoveg">'https://szentendrei.hu${esc(apiUrl)}'</span>\n\n${jsonSzin((d.talalatok || []).slice(0, 2))}${(d.talalatok || []).length > 2 ? "\n…" : ""}</pre></details>`;
+        out.innerHTML = kockaInfo + render(q, d.talalatok || []);
         out.querySelector(".sum")?.focus();
       } catch (e) {
-        out.innerHTML = `<p class="err">A keresés most nem érhető el. Próbáld újra kicsit később.</p>`;
+        out.innerHTML = `<p class="err">A keresés most nem érhető el. Próbálja újra kicsit később.</p>`;
       }
     };
     const render = (q, list) => {
       if (!list.length) {
         return `<p class="sum" tabindex="-1">Nincs találat erre: <strong>${esc(q)}</strong>.</p>
-          <div class="empty-box">Próbálj rövidebb vagy más szót (pl. „parkolás”, „költségvetés”). Egyelőre a 2026-os rendeletekben és határozatokban keresünk; az ülések később jönnek.</div>`;
+          <div class="empty-box">Próbáljon rövidebb vagy más szót (pl. „parkolás”, „költségvetés”). A rendeletekben (a hatályosakban is), a határozatokban és a rendelettervezetekben keresünk; az ülések később jönnek.</div>`;
       }
       const items = list.map((t) => {
         const snip = esc(t.reszlet || "").replace(/\[/g, "<mark>").replace(/\]/g, "</mark>");
@@ -282,21 +323,27 @@
       gorget();
       const v = doboz.querySelector(".v");
       gomb.disabled = true; mezo.value = ""; mezo.style.height = "auto";
+      const keres = { kerdes: k, elozmeny, modell: $("#modellValaszto").value || "" };
+      const t0 = performance.now();
       try {
         const r = await fetch("/api/v1/kerdes", { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ kerdes: k, elozmeny, modell: $("#modellValaszto").value || "" }) });
+          body: JSON.stringify(keres) });
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(d.detail || "A válasz most nem készült el. Próbáld újra kicsit később.");
+        if (!r.ok) throw new Error(d.detail || "A válasz most nem készült el. Próbálja újra kicsit később.");
         const ervenyes = new Set((d.forrasok || []).map((t) => t.n));
         v.innerHTML = formaz(d.valasz, kor, ervenyes)
           + (d.forrasok?.length ? `<details class="forras-blokk"><summary>Források (${d.forrasok.length})</summary><ol class="forrasok">${d.forrasok.map((t) => forrasSor(t, kor)).join("")}</ol></details>` : "")
           + (d.tovabbi?.length ? `<details class="forras-blokk"><summary>További dokumentumok, amelyeket átnéztem (${d.tovabbi.length})</summary><ol class="forrasok">${d.tovabbi.map((t) => forrasSor(t, kor)).join("")}</ol></details>` : "")
-          + (d.modell_nev ? `<p class="modell-jel">Válaszolt: ${esc(d.modell_nev)}</p>` : "");
+          + (d.modell_nev ? `<p class="modell-jel">Válaszolt: ${esc(d.modell_nev)}</p>` : "")
+          + `<details class="kocka-info"><summary>&gt;_ POST /api/v1/kerdes · ${Math.round(performance.now() - t0)} ms · ${esc(d.modell || "")}`
+          + `${d.token ? ` · ${d.token.bemenet} + ${d.token.kimenet} token` : ""}</summary>`
+          + `<pre><span class="kod-irasjel">// kérés</span>\n${jsonSzin({ ...keres, elozmeny: `[${keres.elozmeny.length} korábbi kérdés-válasz]` })}\n\n`
+          + `<span class="kod-irasjel">// válasz (a szöveg nélkül)</span>\n${jsonSzin({ modell: d.modell, verzio: d.verzio, token: d.token, forrasok: (d.forrasok || []).map((t) => `[${t.n}] ${t.id}`), tovabbi: (d.tovabbi || []).map((t) => t.id) })}</pre></details>`;
         elozmeny = [...elozmeny, { kerdes: k, valasz: d.valasz }].slice(-4);
         gorget();
         uj.hidden = false;
       } catch (e) {
-        v.innerHTML = `<p class="err">${esc(e.message)}</p><p>Addig is keress kulcsszóval: <a href="/?q=${encodeURIComponent(k)}">${esc(k)}</a></p>`;
+        v.innerHTML = `<p class="err">${esc(e.message)}</p><p>Addig is kereshet kulcsszóval: <a href="/?q=${encodeURIComponent(k)}">${esc(k)}</a></p>`;
       } finally {
         gomb.disabled = false;
         mezo.focus();
@@ -408,7 +455,7 @@
       : `<tr><td>${esc(t.szam || "–")}</td><td>${t.datum ? esc(t.datum.replace(/-/g, ". ") + ".") : "–"}</td><td>${cimCella(t)}${t.idoallapot ? `<span class="src-what">Egységes szerkezet, időállapot: ${esc(huDate(t.idoallapot))}</span>` : ""}</td><td>${letoltoLinkek(t, true)}</td></tr>`;
     const rajzol = () => {
       test.innerHTML = szurt.slice(0, lathato).map(sor).join("") ||
-        `<tr><td colspan="4">Nincs ilyen tétel. Próbálj más szót, vagy keress a teljes szövegben a <a href="/?q=${encodeURIComponent(mezo.value)}">Keresőben</a>.</td></tr>`;
+        `<tr><td colspan="4">Nincs ilyen tétel. Próbáljon más szót, vagy keressen a teljes szövegben a <a href="/?q=${encodeURIComponent(mezo.value)}">Keresőben</a>.</td></tr>`;
       const szoveggel = mind.filter((t) => t.van_szoveg).length;
       darab.textContent = mezo.value.trim()
         ? `${szurt.length} találat a(z) ${mind.length} tételből`

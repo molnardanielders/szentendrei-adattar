@@ -18,10 +18,29 @@ FEJLEC = f"""<a class="skip" href="#tartalom">Ugrás a tartalomra</a>
       {LOGO}
       <span><span class="word">szentendrei.hu</span><span class="slogan">Ami nyilvános, az kereshető.</span></span>
     </a>
-    <div class="theme" role="group" aria-label="Megjelenés" id="themeSw">
-      <button type="button" data-t="auto" aria-label="Automatikus: a készülék beállítása szerint" title="Automatikus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg></button>
-      <button type="button" data-t="light" aria-label="Világos mód" title="Világos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
-      <button type="button" data-t="dark" aria-label="Sötét mód" title="Sötét"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    <div class="megjelenes">
+      <button type="button" class="megjelenes-gomb" id="megjelenesGomb" aria-expanded="false" aria-controls="megjelenesPanel">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19 9.5 5h1L16 19M6.2 14h7.6"/><path d="M17 19v-6.5M14.5 15.5H20"/></svg>
+        <span>Megjelenés</span>
+      </button>
+      <div class="megjelenes-panel" id="megjelenesPanel" role="group" aria-label="Megjelenési beállítások" hidden>
+        <fieldset><legend>Téma</legend>
+          <div class="valaszto" data-beallitas="tema">
+            <button type="button" data-ertek="auto">Automatikus</button>
+            <button type="button" data-ertek="light">Világos</button>
+            <button type="button" data-ertek="dark">Sötét</button>
+            <button type="button" data-ertek="kontraszt">Nagy kontraszt</button>
+          </div>
+        </fieldset>
+        <fieldset><legend>Betűméret</legend>
+          <div class="valaszto" data-beallitas="betu">
+            <button type="button" data-ertek="normal" aria-label="Normál betűméret">A</button>
+            <button type="button" data-ertek="nagy" aria-label="Nagy betűméret"><span class="a-nagy">A</span></button>
+            <button type="button" data-ertek="nagyobb" aria-label="Még nagyobb betűméret, tágasabb elrendezés"><span class="a-nagyobb">A</span></button>
+          </div>
+        </fieldset>
+        <label class="kocka-kapcsolo"><input type="checkbox" id="kockaMod"> <span><b>Kocka mód</b><br><small>Technikai részletek: API-hívás, nyers JSON, modell, tokenek</small></span></label>
+      </div>
     </div>
   </div>
 </header>"""
@@ -34,9 +53,9 @@ KISERLETI = f"""<dialog class="kiserleti" id="kiserleti" data-kiserleti-verzio="
   <h2 id="kiserletiCim">Kísérleti oldal</h2>
   <div id="kiserletiSzoveg">
     <p>A szentendrei.hu egy magánszemély önkéntes, <b>kísérleti</b> projektje, nem az önkormányzat oldala. Az adatokat gép gyűjti a város nyilvános oldalairól, ezért hiányosak vagy hibásak lehetnek. A hiteles forrás mindig az eredeti dokumentum: minden tételnél belinkeljük.</p>
-    <p>Az MI-kereső válaszait mesterséges intelligencia írja, és tévedhet. Az oldalt <b>saját felelősségedre</b> használod: a válaszok és az adatok pontosságáért, teljességéért nem vállalunk felelősséget. Döntés előtt mindig nézd meg az eredeti dokumentumot.</p>
-    <p>Ahogy az interneten általában, itt is utat járnak be az adatok: az MI-keresőnek feltett kérdésed a válasz elkészítéséhez a kiválasztott szolgáltatóhoz kerül (az Európai Unióba vagy az USA-ba). Mi a kérdéseket nem tároljuk, de ne írj bele személyes adatot. Részletek: <a href="/adatkezeles">Adatkezelés</a>.</p>
-    <p><b>MI nélkül</b> is használhatod az oldalt: a kulcsszavas kereső és az Adattár működik, és a kérdéseid nem jutnak el külső szolgáltatóhoz.</p>
+    <p>Az MI-kereső válaszait mesterséges intelligencia írja, és tévedhet. Az oldalt <b>saját felelősségére</b> használja: a válaszok és az adatok pontosságáért, teljességéért nem vállalunk felelősséget. Döntés előtt mindig nézze meg az eredeti dokumentumot.</p>
+    <p>Ahogy az interneten általában, itt is utat járnak be az adatok: az MI-keresőnek feltett kérdése a válasz elkészítéséhez a kiválasztott szolgáltatóhoz kerül (az Európai Unióba vagy az USA-ba). Mi a kérdéseket nem tároljuk, de ne írjon bele személyes adatot. Részletek: <a href="/adatkezeles">Adatkezelés</a>.</p>
+    <p><b>MI nélkül</b> is használhatja az oldalt: a kulcsszavas kereső és az Adattár működik, és a kérdései nem jutnak el külső szolgáltatóhoz.</p>
   </div>
   <div class="kiserleti-gombok">
     <button type="button" class="btn" id="kiserletiIgen" autofocus>Elfogadom</button>
@@ -111,7 +130,7 @@ OLDALAK = {
                    "Szentendre nyilvános önkormányzati adatai egy helyen, kereshetően. Független, állampolgári kezdeményezés.",
                    """<div class="wrap csevego">
   <div class="hello">
-    <h1>Keress Szentendre nyilvános adataiban.</h1>
+    <h1>Keressen Szentendre nyilvános adataiban.</h1>
     <p>Az önkormányzati rendeletekben (a ma hatályosakban is, 2001-ig visszamenőleg), a képviselő-testület határozataiban és a véleményezhető rendelettervezetekben keresünk, és minden találat mellé odatesszük az eredeti dokumentumot. Ülések és adatigénylések hamarosan.</p>
   </div>
   <div class="status" id="status" aria-live="polite"><span>Adattár betöltése…</span></div>
@@ -141,20 +160,20 @@ OLDALAK = {
   </section>
   <div class="bevitel" id="bevitel">
     <div class="mod-valto" id="modValto" role="tablist" aria-label="Keresési mód" hidden>
-      <button type="button" role="tab" id="fulMi" aria-controls="kerdezz" aria-selected="true">Kérdezz <span class="pill be">MI · próba</span></button>
+      <button type="button" role="tab" id="fulMi" aria-controls="kerdezz" aria-selected="true">Kérdezzen <span class="pill be">MI · próba</span></button>
       <button type="button" role="tab" id="fulKulcs" aria-controls="kulcsPanel" aria-selected="false" tabindex="-1">Kulcsszó</button>
     </div>
     <div id="kerdesBevitel" hidden>
       <form class="kerdes-form" id="kerdesForm">
-        <label for="kerdesMezo" class="sr">Kérdésed</label>
-        <textarea id="kerdesMezo" rows="1" maxlength="1000" required placeholder="Írd be a kérdésed…"></textarea>
+        <label for="kerdesMezo" class="sr">Kérdése</label>
+        <textarea id="kerdesMezo" rows="1" maxlength="1000" required placeholder="Írja be a kérdését…"></textarea>
         <button class="btn kuld" type="submit" aria-label="Kérdezek">Kérdezek</button>
       </form>
       <div class="bevitel-sor">
         <span class="modell-valaszto" id="modellDoboz" hidden><label for="modellValaszto">Modell</label>
           <select id="modellValaszto"></select></span>
         <button class="link-gomb" type="button" id="ujBeszelgetes" hidden>Új beszélgetés</button>
-        <span class="bevitel-megj">Az MI (<span id="miSzolgaltato">Claude, Anthropic</span>) tévedhet: nézd meg a forrást. A kérdést nem tároljuk, de ne írj bele személyes adatot. <a href="/adatkezeles">Adatkezelés</a></span>
+        <span class="bevitel-megj">Az MI (<span id="miSzolgaltato">Claude, Anthropic</span>) tévedhet: nézze meg a forrást. A kérdést nem tároljuk, de ne írjon bele személyes adatot. <a href="/adatkezeles">Adatkezelés</a></span>
       </div>
     </div>
     <div id="kulcsBevitel">
@@ -172,7 +191,7 @@ OLDALAK = {
           <option value="hatarozat">Határozatok</option>
           <option value="tervezet">Rendelettervezetek</option>
         </select>
-        <span class="bevitel-megj">Ékezet nélkül is kereshetsz. A keresett szót nem tároljuk.</span>
+        <span class="bevitel-megj">Ékezet nélkül is kereshet. A keresett szót nem tároljuk.</span>
       </div>
     </div>
   </div>
@@ -202,7 +221,7 @@ OLDALAK = {
     "nyilt-adat.html": ("Nyílt adat és API", "A szentendrei.hu adatai gépileg olvasható formában: statikus JSON, keresési API, teljes git-előzmény.",
                         """<div class="wrap page">
   <h1>Nyílt adat és API</h1>
-  <p>Minden, amit az oldalon látsz, gépileg olvasható formában is elérhető, ingyen, regisztráció nélkül. Építs rá saját elemzést, alkalmazást, hírlevelet.</p>
+  <p>Minden, amit az oldalon lát, gépileg olvasható formában is elérhető, ingyen, regisztráció nélkül. Építsen rá saját elemzést, alkalmazást, hírlevelet.</p>
   <h2>Végpontok</h2>
   <div class="tbl" tabindex="0" role="region" aria-label="Végpontok (táblázat)"><table>
     <thead><tr><th>Cím</th><th>Mit ad</th></tr></thead>
@@ -222,7 +241,7 @@ OLDALAK = {
   <p>A teljes adattár, minden napi változással, egy nyilvános git-tárolóban van: <a href="https://github.com/molnardanielders/szentendrei-adatok">github.com/molnardanielders/szentendrei-adatok</a>. Az előzményből látszik, mi változott és mikor.</p>
   <h2>Felhasználási feltételek</h2>
   <p>Az adatok a <a href="https://creativecommons.org/licenses/by/4.0/deed.hu">CC BY 4.0</a> licenc szerint szabadon felhasználhatók, akár üzleti célra is, a forrás megjelölésével: „Forrás: szentendrei.hu”. A jogszabályok és más hivatalos iratok szövege nem áll szerzői jogi védelem alatt; a licenc arra vonatkozik, amit a projekt hozzátesz (rendezés, metaadatok, kinyert szövegek). Vitás esetben az eredeti, hivatalos dokumentum az irányadó.</p>
-  <p>Kérjük, ne terheld túl a szervert: ha sokat kérdezel, töltsd le inkább a git-tárolót. A forráskód az <a href="https://github.com/molnardanielders/szentendrei-adattar">EUPL-1.2</a> nyílt licenc alatt bárkinek szabadon átvehető, más településre is.</p>
+  <p>Kérjük, ne terhelje túl a szervert: ha sokat kérdez, töltse le inkább a git-tárolót. A forráskód az <a href="https://github.com/molnardanielders/szentendrei-adattar">EUPL-1.2</a> nyílt licenc alatt bárkinek szabadon átvehető, más településre is.</p>
 </div>"""),
 
     "adatkezeles.html": ("Adatkezelési tájékoztató", "Milyen adatot kezel a szentendrei.hu a látogatókról, és milyen jogaid vannak.",
@@ -230,41 +249,41 @@ OLDALAK = {
   <h1>Adatkezelési tájékoztató</h1>
   <p class="draft">Tervezet, jogi átnézés alatt. Hatályos: az oldal indulásától.</p>
   <h2>Röviden</h2>
-  <p>Nem kell regisztrálnod, nem használunk sütit, nem mérjük a látogatottságot külső szolgáltatóval, és nem töltünk be semmit más szerverről (a betűtípusokat is magunk szolgáljuk ki). A keresett szavakat és az MI-keresőnek feltett kérdéseket nem tároljuk.</p>
+  <p>Nem kell regisztrálnia, nem használunk sütit, nem mérjük a látogatottságot külső szolgáltatóval, és nem töltünk be semmit más szerverről (a betűtípusokat is magunk szolgáljuk ki). A keresett szavakat és az MI-keresőnek feltett kérdéseket nem tároljuk.</p>
   <h2>Az adatkezelő</h2>
   <p>Molnár Dániel Ders magánszemély, az oldal üzemeltetője. Kapcsolat: <a href="mailto:johogy@szentendrei.hu">johogy@szentendrei.hu</a>.</p>
-  <h2>Milyen adatot kezelünk rólad</h2>
+  <h2>Milyen adatot kezelünk Önről</h2>
   <div class="tbl" tabindex="0" role="region" aria-label="Kezelt adatok (táblázat)"><table>
     <thead><tr><th>Adat</th><th>Cél és jogalap</th><th>Meddig</th></tr></thead>
     <tbody>
       <tr><td>Szervernapló: csonkított IP-cím (IPv4 esetén az utolsó két szám nélkül), időpont, a lekért oldal (a keresett szó nélkül), a böngésző típusa</td><td>Az üzemeltetés biztonsága, hibakeresés, a túlterhelés kivédése; jogos érdek (GDPR 6. cikk (1) f)</td><td>7 nap, utána automatikusan törlődik</td></tr>
       <tr><td>A keresett szó</td><td>A találatok előállítása; csak a kérés idejére</td><td>Nem tároljuk</td></tr>
-      <tr><td>Az MI-keresőnek feltett kérdés és a beszélgetés előzménye</td><td>A válasz elkészítése: a kérdés a releváns dokumentumrészletekkel együtt az MI-szolgáltatóhoz kerül (lásd lent), amely a választ megírja; a te kérésedre</td><td>Mi nem tároljuk. A szolgáltató a saját feltételei szerint törli (az Anthropic alapesetben 30 napon belül)</td></tr>
-      <tr><td>A „Kísérleti oldal” ablakban hozott döntésed (mindent elfogadtál, vagy MI nélkül használod), a saját böngésződben</td><td>Hogy ne kérdezzük meg minden oldalon újra, és MI nélküli módban ne jelenjen meg az MI-kereső; a szerverre nem jut el</td><td>Amíg a böngészőben nem törlöd</td></tr>
-      <tr><td>A választott MI-modell, a saját böngésződben</td><td>A kérésedre jegyezzük meg, hogy legközelebb is az legyen kiválasztva; a szerverre csak a kérdéssel együtt jut el</td><td>Amíg a böngészőben nem törlöd</td></tr>
+      <tr><td>Az MI-keresőnek feltett kérdés és a beszélgetés előzménye</td><td>A válasz elkészítése: a kérdés a releváns dokumentumrészletekkel együtt az MI-szolgáltatóhoz kerül (lásd lent), amely a választ megírja; az Ön kérésére</td><td>Mi nem tároljuk. A szolgáltató a saját feltételei szerint törli (az Anthropic alapesetben 30 napon belül)</td></tr>
+      <tr><td>A „Kísérleti oldal” ablakban hozott döntése (mindent elfogadott, vagy MI nélkül használja), a saját böngészőjében</td><td>Hogy ne kérdezzük meg minden oldalon újra, és MI nélküli módban ne jelenjen meg az MI-kereső; a szerverre nem jut el</td><td>Amíg a böngészőben nem törli</td></tr>
+      <tr><td>A választott MI-modell, a saját böngészőjében</td><td>Az Ön kérésére jegyezzük meg, hogy legközelebb is az legyen kiválasztva; a szerverre csak a kérdéssel együtt jut el</td><td>Amíg a böngészőben nem törli</td></tr>
       <tr><td>Az MI-kereső napi költsége (összeg és a kérdések száma naponta)</td><td>A költségkeret betartása; személyes adatot nem tartalmaz</td><td>Az elszámoláshoz szükséges ideig</td></tr>
-      <tr><td>A választott megjelenés (világos/sötét), a saját böngésződben</td><td>A kérésedre jegyezzük meg; a szerverre nem jut el</td><td>Amíg a böngészőben nem törlöd</td></tr>
+      <tr><td>A választott megjelenés (téma, betűméret, kocka mód), a saját böngészőjében</td><td>A kérésedre jegyezzük meg; a szerverre nem jut el</td><td>Amíg a böngészőben nem törli</td></tr>
     </tbody>
   </table></div>
-  <p>Ha e-mailt írsz nekünk, a leveledet és a címedet csak a válaszhoz használjuk, és az ügy lezárása után legfeljebb egy évig őrizzük.</p>
+  <p>Ha e-mailt ír nekünk, a levelét és a címét csak a válaszhoz használjuk, és az ügy lezárása után legfeljebb egy évig őrizzük.</p>
   <h2>Adatfeldolgozók és más szolgáltatók</h2>
   <h3>Tárhely</h3>
   <p>A szerver a RackForest Zrt. budapesti adatközpontjában fut (1132 Budapest, Victor Hugo utca 11.); az adatok az Európai Unióban maradnak.</p>
   <h3>Az MI-kereső modelljei</h3>
-  <p>Az MI-kereső válaszát az a modell írja, amelyet a kérdezőmező alatt kiválasztasz; a figyelmeztetés mindig megnevezi a szolgáltatót. A választott szolgáltatóhoz csak a kérdésed, a beszélgetés előzménye és a nyilvános dokumentumok részletei jutnak el, az IP-címed és más azonosító nem.</p>
+  <p>Az MI-kereső válaszát az a modell írja, amelyet a kérdezőmező alatt kiválaszt; a figyelmeztetés mindig megnevezi a szolgáltatót. A választott szolgáltatóhoz csak a kérdése, a beszélgetés előzménye és a nyilvános dokumentumok részletei jutnak el, az IP-címe és más azonosító nem.</p>
   <ul>
     <li><b>Mistral Large</b> – Mistral AI (Franciaország), az EU-s végponton: a feldolgozás az Európai Unióban marad.</li>
     <li><b>Claude Haiku</b> és <b>Claude Sonnet</b> – Anthropic (Anthropic PBC, USA, és európai leányvállalata): az adattovábbítás az Európai Unión kívülre (az USA-ba) az Anthropic adatfeldolgozási feltételei és általános szerződési feltételek alapján történik.</li>
     <li><b>Claude Opus</b> – Anthropic: később, bejelentkezett kutatók számára. A bejelentkezéshez szükséges adatok kezeléséről a funkció indulása előtt kiegészítjük ezt a tájékoztatót.</li>
   </ul>
-  <p>Ha nem szeretnéd, ne használd az MI-keresőt: a kulcsszavas kereső nélküle is működik.</p>
+  <p>Ha nem szeretné, ne használja az MI-keresőt: a kulcsszavas kereső nélküle is működik.</p>
   <h3>A forráskód és az adattár nyilvános tárolói</h3>
-  <p>A szentendrei.hu forráskódja és nyilvános adattára két helyen is elérhető: a <a href="https://github.com/molnardanielders">GitHubon</a> (GitHub Inc., a Microsoft leányvállalata, USA) és tükörként a <a href="https://codeberg.org/molnardanielders">Codebergen</a> (Codeberg e.V., Berlin, Németország). Ezekre a tárolókra csak nyilvános dokumentumok, a belőlük készült adatok és a program kódja kerül; a látogatók adatai (keresések, kérdések, naplók) nem. Ha a tárolókat felkeresed, ott az adott szolgáltató saját adatkezelési tájékoztatója vonatkozik rád. A változtatások mellett az üzemeltető neve szerepel.</p>
+  <p>A szentendrei.hu forráskódja és nyilvános adattára két helyen is elérhető: a <a href="https://github.com/molnardanielders">GitHubon</a> (GitHub Inc., a Microsoft leányvállalata, USA) és tükörként a <a href="https://codeberg.org/molnardanielders">Codebergen</a> (Codeberg e.V., Berlin, Németország). Ezekre a tárolókra csak nyilvános dokumentumok, a belőlük készült adatok és a program kódja kerül; a látogatók adatai (keresések, kérdések, naplók) nem. Ha a tárolókat felkeresi, ott az adott szolgáltató saját adatkezelési tájékoztatója vonatkozik Önre. A változtatások mellett az üzemeltető neve szerepel.</p>
   <h2>A közzétett dokumentumokban szereplő személyek</h2>
-  <p>A forrásdokumentumokban nevek is szerepelhetnek. A közfeladatot ellátók (polgármester, képviselők, hivatali vezetők) feladatkörükkel összefüggő adatai közérdekből nyilvánosak. Más magánszemélyek nevét a később készülő ülésleiratokban nem közöljük, szerepükkel jelöljük őket. Ha úgy látod, hogy rólad olyan adat jelenik meg, aminek nem kellene, írj, és soron kívül intézkedünk.</p>
-  <h2>Jogaid</h2>
-  <p>Kérhetsz tájékoztatást arról, milyen adatodat kezeljük, kérheted a helyesbítését, törlését vagy kezelésének korlátozását, és tiltakozhatsz a kezelés ellen. Írj a fenti címre; egy hónapon belül válaszolunk.</p>
-  <p>Panaszt tehetsz a Nemzeti Adatvédelmi és Információszabadság Hatóságnál (1055 Budapest, Falk Miksa utca 9–11.; postacím: 1363 Budapest, Pf. 9.; <a href="https://naih.hu">naih.hu</a>), és bírósághoz is fordulhatsz.</p>
+  <p>A forrásdokumentumokban nevek is szerepelhetnek. A közfeladatot ellátók (polgármester, képviselők, hivatali vezetők) feladatkörükkel összefüggő adatai közérdekből nyilvánosak. Más magánszemélyek nevét a később készülő ülésleiratokban nem közöljük, szerepükkel jelöljük őket. Ha úgy látja, hogy Önről olyan adat jelenik meg, aminek nem kellene, írjon nekünk, és soron kívül intézkedünk.</p>
+  <h2>Az Ön jogai</h2>
+  <p>Kérhet tájékoztatást arról, milyen adatát kezeljük, kérheti a helyesbítését, törlését vagy kezelésének korlátozását, és tiltakozhat a kezelés ellen. Írjon a fenti címre; egy hónapon belül válaszolunk.</p>
+  <p>Panaszt tehet a Nemzeti Adatvédelmi és Információszabadság Hatóságnál (1055 Budapest, Falk Miksa utca 9–11.; postacím: 1363 Budapest, Pf. 9.; <a href="https://naih.hu">naih.hu</a>), és bírósághoz is fordulhat.</p>
 </div>"""),
 
     "impresszum.html": ("Impresszum", "A szentendrei.hu üzemeltetője és tárhelyszolgáltatója.",
@@ -279,7 +298,7 @@ OLDALAK = {
     <dt>Verzió</dt><dd data-verzio>–</dd>
   </dl>
   <h2>A tartalomról</h2>
-  <p>Az oldal nyilvánosan elérhető önkormányzati dokumentumokat gyűjt, rendez és tesz kereshetővé. A gépi feldolgozás tévedhet; jogi, pénzügyi vagy hivatalos ügyben mindig a hivatkozott eredeti dokumentum az irányadó. Ha hibát találsz, írj nekünk.</p>
+  <p>Az oldal nyilvánosan elérhető önkormányzati dokumentumokat gyűjt, rendez és tesz kereshetővé. A gépi feldolgozás tévedhet; jogi, pénzügyi vagy hivatalos ügyben mindig a hivatkozott eredeti dokumentum az irányadó. Ha hibát talál, írjon nekünk.</p>
 </div>"""),
 }
 

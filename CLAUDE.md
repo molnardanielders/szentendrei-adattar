@@ -37,6 +37,10 @@ Logó: Házsor. Betűk: Bricolage Grotesque (címek), Public Sans (szöveg). Sz�
 változattal. Egyetlen 760 px-es tartalmi hasáb; fejlécben csak a logó és a megjelenésváltó (automatikus, világos, sötét),
 a menü a láblécben.
 
+Megszólítás: **magázás** – az oldal minden szövege és az MI válaszai is (2026-12-06). Ez nyitott kérdés: ha kiderül,
+hogy a tegezés lenne a jobb, az oldal szövegei (`tools/oldalak.py`, `site/app.js`, az API hibaüzenetei) és az MI
+utasítása (`api/app.py`, `UTASITAS`) együtt állítandók át, hogy a kettő mindig egységes maradjon.
+
 ## A következő feladatok, ebben a sorrendben
 
 1. ✅ (kód kész, szerveren `deploy/adattarolo-beallitas.sh`) **Két tároló a GitHubon.** A kód marad ebben a tárolóban (`szentendrei-adattar`); az adat (`data/rendeletek`, `data/szoveg`,

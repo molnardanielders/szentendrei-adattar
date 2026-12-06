@@ -115,7 +115,7 @@ def korlat(ip: str) -> None:
     while q and most - q[0] > 60:
         q.popleft()
     if len(q) >= LIMIT_PER_PERC:
-        raise HTTPException(429, "Túl sok kérdés egy perc alatt. Várj egy kicsit.")
+        raise HTTPException(429, "Túl sok kérdés egy perc alatt. Kérjük, várjon egy kicsit.")
     nap = time.strftime("%Y-%m-%d")
     n = _napi.get(ip)
     if not n or n[0] != nap:
@@ -123,7 +123,7 @@ def korlat(ip: str) -> None:
             _napi.clear()
         n = _napi[ip] = [nap, 0]
     if n[1] >= LIMIT_PER_NAP:
-        raise HTTPException(429, "Mára elfogyott a kérdéseid száma. Holnap újra kérdezhetsz; a kulcsszavas kereső addig is működik.")
+        raise HTTPException(429, "Mára elfogyott a kérdései száma. Holnap újra kérdezhet; a kulcsszavas kereső addig is működik.")
     q.append(most)
     n[1] += 1
 
@@ -254,11 +254,11 @@ async def modell_valasz(uzenetek: list[dict], modell: str) -> tuple[str, int, in
                 r = await c.post("https://api.anthropic.com/v1/messages",
                                  headers={"x-api-key": API_KEY, "anthropic-version": "2023-06-01"}, json=torzs)
     except httpx.HTTPError:
-        raise ModellHiba("A válasz most nem készült el időben. Próbáld újra.", 504, f"{modell}: időtúllépés")
+        raise ModellHiba("A válasz most nem készült el időben. Próbálja újra.", 504, f"{modell}: időtúllépés")
     if r.status_code != 200:
         reszlet = f"{modell} HTTP {r.status_code}: {r.text[:300]}"
         log.warning("MI-kereső: %s", reszlet)
-        raise ModellHiba("A válasz most nem készült el. Próbáld újra kicsit később.",
+        raise ModellHiba("A válasz most nem készült el. Próbálja újra kicsit később.",
                          503 if r.status_code == 429 else 502, reszlet)
     adat = r.json()
     h = adat.get("usage", {})
@@ -298,7 +298,7 @@ def vegyes_irasok(szoveg: str) -> tuple[str, list[str]]:
     return re.sub(r"\w+", javit, szoveg), gyanus
 
 
-NINCS_TALALAT = ("Erről nem találtam dokumentumot az adattárban. Próbáld más szavakkal, vagy keress rá a kulcsszavas "
+NINCS_TALALAT = ("Erről nem találtam dokumentumot az adattárban. Próbálja más szavakkal, vagy keressen rá a kulcsszavas "
                  "keresővel. Ha az adat nem nyilvános, közérdekű adatigényléssel kikérhető.")
 
 
@@ -324,7 +324,7 @@ async def valaszol(k: Kerdes, modell: str = "") -> dict:
     valasz, be, ki, azonosito, csonka = await modell_valasz(uzenetek, modell)
     usd = keret.konyvel(be, ki, MODELLEK[modell]["ar"], modell)
     if not valasz:
-        raise ModellHiba("A válasz most nem készült el. Próbáld újra kicsit később.", 502,
+        raise ModellHiba("A válasz most nem készült el. Próbálja újra kicsit később.", 502,
                          f"{modell}: üres válasz ({ki} kimeneti token{', a keret elfogyott' if csonka else ''})")
     if csonka:
         log.warning("MI-kereső: %s csonka válasz (%s token)", modell, ki)
@@ -336,6 +336,7 @@ async def valaszol(k: Kerdes, modell: str = "") -> dict:
     return {"kerdes": k.kerdes, "valasz": valasz, "forrasok": [talalatok[n - 1] | {"n": n} for n in hivatkozott],
             "tovabbi": [t | {"n": i} for i, t in enumerate(talalatok, 1) if i not in hivatkozott][:4],
             "modell": azonosito, "modell_nev": MODELLEK[modell]["nev"], "verzio": VERSION,
+            "token": {"bemenet": be, "kimenet": ki},
             "_token": (be, ki), "_usd": usd, "_csonka": csonka, "_vegyes": gyanus}
 
 

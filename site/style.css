@@ -235,3 +235,65 @@ main:has(.csevego){display:flex;flex-direction:column}
 .kor{scroll-margin-top:16px}
 @media (max-width:600px){.bevitel-sor{font-size:12px}.bevitel .mod-valto [role=tab]{padding:6px 10px}}
 .ideas[hidden]{display:none}
+
+/* Megjelenés menü (a fejléc jobb oldalán) */
+.megjelenes{position:relative}
+.megjelenes-gomb{display:inline-flex;align-items:center;gap:6px;font:inherit;font-weight:600;font-size:14px;color:var(--ink);background:var(--surface);
+  border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;min-height:40px}
+.megjelenes-gomb svg{width:18px;height:18px}
+.megjelenes-gomb[aria-expanded=true]{border-color:var(--danube);color:var(--danube)}
+.megjelenes-panel{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:min(320px,calc(100vw - 32px));background:var(--surface);
+  border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 14px 40px rgba(0,0,0,.18)}
+.megjelenes-panel[hidden]{display:none}
+.megjelenes-panel fieldset{border:0;margin:0 0 12px;padding:0}
+.megjelenes-panel legend{font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px;padding:0}
+.valaszto{display:flex;flex-wrap:wrap;gap:6px}
+.valaszto button{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;min-height:36px;min-width:40px}
+.valaszto button[aria-pressed=true]{background:var(--danube-soft);border-color:var(--danube);color:var(--danube);font-weight:700}
+.valaszto .a-nagy{font-size:18px;line-height:1}.valaszto .a-nagyobb{font-size:22px;line-height:1}
+.kocka-kapcsolo{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer;border-top:1px solid var(--line);padding-top:12px}
+.kocka-kapcsolo input{width:20px;height:20px;margin-top:2px;accent-color:var(--danube)}
+.kocka-kapcsolo small{color:var(--muted)}
+@media (max-width:600px){.megjelenes-gomb span{display:none}.megjelenes-gomb{padding:8px 10px}}
+
+/* Nagy kontraszt: fekete alap, fehér szöveg, sárga linkek és keretek */
+:root[data-theme="kontraszt"]{
+  --bg:#000; --surface:#000; --ink:#FFF; --muted:#E8E8E8; --line:#FFF;
+  --danube:#FFE14D; --danube-soft:#2B2600; --ochre:#FFE14D; --ochre-soft:#2B2600; --brick:#FF8A80; --slate:#FFF; --lead:#E8E8E8;
+  color-scheme:dark;
+}
+:root[data-theme="kontraszt"] a{text-decoration:underline}
+:root[data-theme="kontraszt"] .btn{background:#FFE14D;color:#000;border:2px solid #FFE14D}
+:root[data-theme="kontraszt"] .btn.masodlagos{background:#000;color:#FFE14D}
+:root[data-theme="kontraszt"] :focus-visible{outline:3px solid #FFE14D!important;outline-offset:2px}
+:root[data-theme="kontraszt"] .kor .k{background:#000;border:2px solid #FFF;color:#FFF}
+:root[data-theme="kontraszt"] .notofficial{background:#FFE14D;color:#000}
+:root[data-theme="kontraszt"] .pill{border:1px solid currentColor}
+
+/* Betűméret a gyengénlátóknak: nagyít mindent (szöveg, gombok), tágasabb sorközzel */
+:root[data-betu="nagy"] body{zoom:1.15;line-height:1.65}
+:root[data-betu="nagyobb"] body{zoom:1.3;line-height:1.75}
+:root[data-betu="nagyobb"] .btn,:root[data-betu="nagyobb"] button{min-height:44px}
+
+/* Kocka mód: terminálos külső, és a háttérben zajló API-hívások láthatók */
+.kocka-info{display:none}
+:root[data-kocka]{
+  /* Kódszerkesztő-paletta sötét alapon: kék (címkék, linkek), olajzöld (kulcsok), narancs (szövegek), szürke (megjegyzés) */
+  --bg:#16181C; --surface:#1C1F24; --ink:#D8D5CE; --muted:#9A968D; --line:#30343B;
+  --danube:#72A5E2; --danube-soft:#1F2B3B; --ochre:#E5A055; --ochre-soft:#3A2B18; --brick:#E3806F; --slate:#D8D5CE; --lead:#9A968D;
+  --kod-kulcs:#B3BE6E; --kod-szoveg:#E5A055; --kod-szam:#C792EA; --kod-irasjel:#8A8F98;
+  color-scheme:dark;
+}
+:root[data-kocka] body,:root[data-kocka] input,:root[data-kocka] textarea,:root[data-kocka] select,:root[data-kocka] button{
+  font-family:ui-monospace,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace}
+:root[data-kocka] h1,:root[data-kocka] h2,:root[data-kocka] h3,:root[data-kocka] .word{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:0}
+:root[data-kocka] .hello h1::before{content:"$ ";color:var(--kod-kulcs)}
+:root[data-kocka] .btn{background:var(--danube);color:#0E1520}
+:root[data-kocka] .kocka-info{display:block;margin:8px 0;font-size:12.5px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:#111316}
+:root[data-kocka] .kocka-info summary{cursor:pointer;color:var(--danube)}
+:root[data-kocka] .kocka-info pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 2px;color:var(--ink);font:inherit}
+:root[data-betu="nagy"] .megjelenes-panel{zoom:.87}
+:root[data-betu="nagyobb"] .megjelenes-panel{zoom:.77}
+.kerdes-form textarea:focus-visible{outline:none!important}
+.kod-kulcs{color:var(--kod-kulcs)}.kod-szoveg{color:var(--kod-szoveg)}.kod-szam{color:var(--kod-szam)}.kod-irasjel{color:var(--kod-irasjel)}
+:root[data-kocka] .kocka-info summary{color:var(--kod-kulcs)}
