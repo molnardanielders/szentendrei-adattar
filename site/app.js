@@ -73,7 +73,10 @@
         "Letöltve a szentendrei.hu adattárából (CC BY 4.0). Gépi szövegkinyerés: vitás esetben az eredeti dokumentum az irányadó.",
         "", "".padEnd(72, "-"), "",
       ].join("\r\n");
-      letolt(`${t.id}.txt`, "\uFEFF" + fej + (t.szoveg || "").replace(/\r?\n/g, "\r\n"), "text/plain;charset=utf-8");
+      // A PDF-ek oldalhatárát (\f) olvasható jelölésre cseréljük: „— 2. oldal —”.
+      let oldal = 1;
+      const szoveg = (t.szoveg || "").replace(/\f/g, () => `\n\n— ${++oldal}. oldal —\n\n`);
+      letolt(`${t.id}.txt`, "\uFEFF" + fej + szoveg.replace(/\r?\n/g, "\r\n"), "text/plain;charset=utf-8");
     } catch (e) {
       location.href = a.href; // ha valami nem megy, legalább a JSON megnyílik
     }
@@ -306,8 +309,17 @@
       zarBek(); if (lista) html += "</ul>";
       return html;
     };
+    // A releváns részek helye: „3., 7. és 9. oldal” (PDF) vagy „5. § és 7. §” (Jogszabálytár).
+    const helyekSzoveg = (h) => {
+      if (!h?.length) return "";
+      if (h.every((x) => x.endsWith(" oldal"))) {
+        const sz = h.map((x) => x.replace(" oldal", ""));
+        return (sz.length > 1 ? sz.slice(0, -1).join(", ") + " és " + sz.at(-1) : sz[0]) + " oldal";
+      }
+      return h.length > 1 ? h.slice(0, -1).join(", ") + " és " + h.at(-1) : h[0];
+    };
     const forrasSor = (t, kor) => `<li id="f${kor}-${t.n}"><span class="n">${t.n}</span>
-      <span class="cim">${esc(t.cim)}</span>
+      <span class="cim">${esc(t.cim)}${t.helyek?.length ? ` <span class="hely">· ${esc(helyekSzoveg(t.helyek))}</span>` : ""}</span>
       <span class="meta">${esc((TIPUS[t.tipus] || TIPUS.rendelet).nev)}${t.szam ? " · " + esc(t.szam) : ""}${t.datum ? " · " + esc(huDate(t.datum)) : ""} ·
         ${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">Eredeti dokumentum</a>` : `<span class="err">${nincsLink(t)}</span>`}</span></li>`;
     const kerdez = async (k) => {

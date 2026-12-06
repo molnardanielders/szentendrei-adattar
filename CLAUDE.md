@@ -34,8 +34,8 @@ Nyelv: magyarul válaszolj, tömören és közérthetően. A kódban a meglévő
 ## Arculat
 
 Logó: Házsor. Betűk: Bricolage Grotesque (címek), Public Sans (szöveg). Színek: Művésztelep paletta, világos és sötét
-változattal. Egyetlen 760 px-es tartalmi hasáb; fejlécben csak a logó és a megjelenésváltó (automatikus, világos, sötét),
-a menü a láblécben.
+változattal. Egyetlen 760 px-es tartalmi hasáb; fejlécben csak a logó és a „Megjelenés” menü (téma: automatikus, világos,
+sötét, nagy kontraszt; betűméret; kocka mód), a menü a láblécben.
 
 Megszólítás: **magázás** – az oldal minden szövege és az MI válaszai is (2026-12-06). Ez nyitott kérdés: ha kiderül,
 hogy a tegezés lenne a jobb, az oldal szövegei (`tools/oldalak.py`, `site/app.js`, az API hibaüzenetei) és az MI

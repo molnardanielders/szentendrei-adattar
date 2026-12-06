@@ -297,3 +297,4 @@ main:has(.csevego){display:flex;flex-direction:column}
 .kerdes-form textarea:focus-visible{outline:none!important}
 .kod-kulcs{color:var(--kod-kulcs)}.kod-szoveg{color:var(--kod-szoveg)}.kod-szam{color:var(--kod-szam)}.kod-irasjel{color:var(--kod-irasjel)}
 :root[data-kocka] .kocka-info summary{color:var(--kod-kulcs)}
+.forrasok .hely{font-weight:700;color:var(--danube);white-space:nowrap}

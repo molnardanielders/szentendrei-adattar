@@ -20,10 +20,15 @@ def kinyer(tartalom: bytes) -> str | None:
         return None
     reader = PdfReader(io.BytesIO(tartalom))
     oldalak = [(p.extract_text() or "").strip() for p in reader.pages]
-    return "\n\n".join(o for o in oldalak if o)
+    if not any(oldalak):
+        return ""
+    # Az oldalakat lapdobás (\f) választja el, így később megmondható, melyik oldalon van egy részlet.
+    # Az üres oldalak is megmaradnak, hogy a számozás egyezzen a PDF-fel.
+    return "\f".join(oldalak)
 
 
-def run(force: bool = False) -> dict:
+def run(force: bool = False, oldalak: bool = False) -> dict:
+    """force: mindent újratölt; oldalak: a régi (oldalhatár nélküli) szövegeket újra kinyeri, lehetőleg a gyorsítótárból."""
     CACHE.mkdir(parents=True, exist_ok=True)
     (ADATOK / "szoveg").mkdir(parents=True, exist_ok=True)
     allapot = read_json(ALLAPOT, {})
@@ -36,16 +41,22 @@ def run(force: bool = False) -> dict:
             if "nextcloud" not in t.get("url", ""):
                 continue  # nincs link, vagy nem a városi fájlmegosztó (pl. Jogszabálytár: hatalyos.py tölti le)
             txt = ADATOK / "szoveg" / f"{t['id']}.txt"
-            if txt.exists() and not force:
+            if txt.exists() and not force and not oldalak:
                 continue  # a kihirdetett rendelet/határozat szövege nem változik; --force újratölti
-            try:
-                tartalom = http_get(t["url"].split("?")[0].rstrip("/") + "/download", timeout=120).content
-            except Exception as e:  # noqa: BLE001
-                log.warning("Nem tölthető le: %s (%s)", t["szam"], e)
-                eredmeny["hibas"].append(t["szam"])
-                continue
+            gyorsitotar = CACHE / f"{t['id']}.bin"
+            if oldalak and txt.exists() and "\f" in txt.read_text(encoding="utf-8"):
+                continue  # már oldalhatárokkal készült
+            if oldalak and gyorsitotar.exists():
+                tartalom = gyorsitotar.read_bytes()  # --oldalak: újrafeldolgozás a meglévő fájlból, letöltés nélkül
+            else:
+                try:
+                    tartalom = http_get(t["url"].split("?")[0].rstrip("/") + "/download", timeout=120).content
+                except Exception as e:  # noqa: BLE001
+                    log.warning("Nem tölthető le: %s (%s)", t["szam"], e)
+                    eredmeny["hibas"].append(t["szam"])
+                    continue
             lenyomat = hashlib.sha256(tartalom).hexdigest()
-            (CACHE / f"{t['id']}.bin").write_bytes(tartalom)
+            gyorsitotar.write_bytes(tartalom)
             szoveg = kinyer(tartalom)
             if szoveg is None:
                 log.warning("Nem PDF (vagy mappa-megosztás): %s", t["szam"])
@@ -65,4 +76,4 @@ def run(force: bool = False) -> dict:
 
 if __name__ == "__main__":
     setup_logging()
-    run(force="--force" in sys.argv)
+    run(force="--force" in sys.argv, oldalak="--oldalak" in sys.argv)

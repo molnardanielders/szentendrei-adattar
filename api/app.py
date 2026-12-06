@@ -80,7 +80,8 @@ def keres(q: str, limit: int, tipus: str | None = None) -> list[dict]:
                WHERE kereso MATCH ? AND (? IS NULL OR d.tipus = ?)
                ORDER BY bm25(kereso, 0, 5.0, 3.0, 1.0) LIMIT ?""",
             (kif, tipus, tipus, limit)).fetchall()
-    return [dict(r) | {"mellekletek": [m for m in r["mellekletek"].split("\n") if m], "van_szoveg": bool(r["van_szoveg"])}
+    return [dict(r) | {"mellekletek": [m for m in r["mellekletek"].split("\n") if m], "van_szoveg": bool(r["van_szoveg"]),
+                       "reszlet": (r["reszlet"] or "").replace("\f", " ")}
             for r in sorok]
 
 
@@ -154,35 +155,74 @@ def szotovek(q: str) -> list[str]:
     return [s[:6] for s in re.findall(r"\w+", kerdes_kifejezes(q).lower()) if len(s) > 2]
 
 
-def reszletek(szoveg: str, tovek: list[str], keret: int = DOK_KERET) -> str:
-    """A dokumentum legrelevánsabb részei: az eleje (cím, preambulum) és azok a bekezdések, ahol a kérdés szavai előfordulnak."""
+PARAGRAFUS_RE = re.compile(r"(?m)^\s*(\d+(?:/[A-Z])?)\.\s*§")
+
+
+def helyek_szovege(szoveg: str, kezdet: int) -> tuple[int, str]:
+    """A szöveg adott pontja melyik oldalon (a PDF-ek oldalhatára: \\f) és melyik §-ban van."""
+    oldal = szoveg.count("\f", 0, kezdet) + 1
+    para = ""
+    for m in PARAGRAFUS_RE.finditer(szoveg, 0, kezdet + 1):
+        para = m.group(1)
+    return oldal, para
+
+
+def reszletek(szoveg: str, tovek: list[str], keret: int = DOK_KERET) -> tuple[str, list[str]]:
+    """A dokumentum legrelevánsabb részei: az eleje (cím, preambulum) és azok a bekezdések, ahol a kérdés szavai előfordulnak.
+    Visszaadja a részletet és a releváns részek helyét: PDF-nél oldalszámok („3. oldal”), a Jogszabálytár
+    szövegeinél (amelyekben nincs oldal) szakaszok („5. §”). A részletben az oldalakat [N. oldal] jelöli."""
     szoveg = szoveg or ""
-    if len(szoveg) <= keret:
-        return szoveg
-    darabok, akt = [], ""
+    if not szoveg:
+        return "", []
+    van_oldal = "\f" in szoveg
+    darabok, akt, kezdet, poz = [], "", 0, 0
     for sor in szoveg.split("\n"):
         if len(akt) + len(sor) > 700 and akt:
-            darabok.append(akt)
-            akt = ""
+            darabok.append((kezdet, akt))
+            akt, kezdet = "", poz
         akt += sor + "\n"
+        poz += len(sor) + 1
     if akt:
-        darabok.append(akt)
-    kicsi = [d.lower() for d in darabok]
-    pont = [(sum(d.count(t) for t in tovek), i) for i, d in enumerate(kicsi)]
-    valasztott = {0}
-    hossz = len(darabok[0])
+        darabok.append((kezdet, akt))
+    pont = [(sum(d.lower().count(t) for t in tovek), i) for i, (_, d) in enumerate(darabok)]
+    if len(szoveg) <= keret:
+        valasztott = set(range(len(darabok)))
+    else:
+        valasztott, hossz = {0}, len(darabok[0][1])
+        for p, i in sorted(pont, key=lambda x: (-x[0], x[1])):
+            if p == 0 or hossz + len(darabok[i][1]) > keret:
+                continue
+            valasztott.add(i)
+            hossz += len(darabok[i][1])
+    # a releváns (a kérdés szavait tartalmazó) részek helye, sorrendben
+    helyek: list[str] = []
     for p, i in sorted(pont, key=lambda x: (-x[0], x[1])):
-        if p == 0 or hossz + len(darabok[i]) > keret:
+        if p == 0 or i not in valasztott:
             continue
-        valasztott.add(i)
-        hossz += len(darabok[i])
-    ki, elozo = [], -1
+        kezd, darab = darabok[i]
+        talalat = min((x for x in (darab.lower().find(t) for t in tovek) if x >= 0), default=0)
+        oldal, para = helyek_szovege(szoveg, kezd + talalat)  # ahol a kérdés szava először előfordul a részben
+        hely = f"{oldal}. oldal" if van_oldal else (f"{para}. §" if para else "")
+        if hely and hely not in helyek:
+            helyek.append(hely)
+    helyek = sorted(helyek[:4], key=lambda h: [int(x) for x in re.findall(r"\d+", h)[:1]] or [0])
+    ki, elozo, elozo_oldal = [], -1, 0
     for i in sorted(valasztott):
+        kezd, darab = darabok[i]
         if elozo >= 0 and i != elozo + 1:
             ki.append("[…]\n")
-        ki.append(darabok[i])
+        if van_oldal:
+            oldal = helyek_szovege(szoveg, kezd)[0]
+            darab = darab.lstrip("\f")
+            if oldal != elozo_oldal:
+                ki.append(f"[{oldal}. oldal]\n")
+                elozo_oldal = oldal
+            while "\f" in darab:  # a darabon belüli oldalhatár
+                elozo_oldal += 1
+                darab = darab.replace("\f", f"\n[{elozo_oldal}. oldal]\n", 1)
+        ki.append(darab)
         elozo = i
-    return "".join(ki)[:keret + 400]
+    return "".join(ki)[:keret + 400], helyek
 
 
 UTASITAS = """Te a szentendrei.hu MI-keresője vagy. A szentendrei.hu független, állampolgári kezdeményezés, amely Szentendre város nyilvános önkormányzati dokumentumait teszi kereshetővé. Nem vagy az önkormányzat, és nem beszélsz a nevében.
@@ -312,9 +352,12 @@ async def valaszol(k: Kerdes, modell: str = "") -> dict:
         szovegek = {r["id"]: r["szoveg"] for r in con.execute(
             f"SELECT id, szoveg FROM dokumentum WHERE id IN ({','.join('?' * len(talalatok))})", [t["id"] for t in talalatok])}
     tovek = szotovek(k.kerdes + " " + (str(k.elozmeny[-1].get("kerdes", "")) if k.elozmeny else ""))
+    kivonatok = {t["id"]: reszletek(szovegek.get(t["id"]) or "", tovek) for t in talalatok}
+    for t in talalatok:
+        t["helyek"] = kivonatok[t["id"]][1]  # a releváns részek oldala (PDF) vagy szakasza (Jogszabálytár)
     dok = "\n\n".join(
         f"<dokumentum szam=\"{n}\" tipus=\"{TIPUS_NEV.get(t['tipus'], t['tipus'])}\" azonosito=\"{t['szam']}\" datum=\"{t['datum']}\">\n"
-        f"{t['cim']}\n{reszletek(szovegek.get(t['id']) or '', tovek) or '(a dokumentum szövege nem érhető el, csak a címe)'}\n</dokumentum>"
+        f"{t['cim']}\n{kivonatok[t['id']][0] or '(a dokumentum szövege nem érhető el, csak a címe)'}\n</dokumentum>"
         for n, t in enumerate(talalatok, 1))
     uzenetek = []
     for e in k.elozmeny[-4:]:

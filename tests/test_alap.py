@@ -228,7 +228,7 @@ def test_mi_kereso_talalat_nelkul_nem_hiv_modellt(mi_kereso):
 
 def test_reszletek_a_relevans_bekezdest_tartja_meg():
     szoveg = "Cím\n" + "\n".join(f"{i}. § Általános szabály, semmi különös itt." for i in range(300)) + "\n301. § A parkolási díj 400 forint óránként.\n"
-    ki = api_app.reszletek(szoveg, api_app.szotovek("Mennyi a parkolási díj?"), keret=1500)
+    ki, _ = api_app.reszletek(szoveg, api_app.szotovek("Mennyi a parkolási díj?"), keret=1500)
     assert ki.startswith("Cím") and "400 forint" in ki and "[…]" in ki and len(ki) < 2000
 
 
@@ -297,3 +297,41 @@ def test_vegyes_irasu_szo_javitasa_cirill_idezet_marad():
     assert "Благовештенска црква" in javitott                      # tisztán cirill: érintetlen
     assert "A keresés gyors." in javitott                            # cirill е → latin e
     assert api_app.vegyes_irasok("Tiszta magyar szöveg, ékezetekkel: őrült ügy.")[1] == []
+
+
+def test_reszletek_oldalszam_es_paragrafus():
+    # PDF-szöveg: az oldalakat lapdobás (\f) választja el
+    pdf = "Cím\n1. § Bevezetés.\n" + "\f".join(
+        ["\n".join(f"Általános rendelkezés {o}-{i}, semmi különös." for i in range(40)) for o in range(1, 3)]
+        + ["A parkolási díj 400 forint óránként.\n" + "\n".join("Egyéb szöveg." for _ in range(30))])
+    ki, helyek = api_app.reszletek(pdf, api_app.szotovek("Mennyi a parkolási díj?"), keret=1500)
+    assert helyek == ["3. oldal"] and "[3. oldal]" in ki and "400 forint" in ki and "\f" not in ki
+    # Jogszabálytár-szöveg: nincs oldal, a szakaszt adjuk meg
+    njt = "Cím\n" + "\n".join(f"{n}. § " + "Általános szabály. " * 30 for n in range(1, 9)) + "\n9. § A parkolási díj 400 forint.\n"
+    ki, helyek = api_app.reszletek(njt, api_app.szotovek("parkolási díj"), keret=1500)
+    assert helyek == ["9. §"]
+    # rövid szöveg: az egész megy, a hely mégis kiderül
+    assert api_app.reszletek("A\f\fparkolási díj 300 Ft", ["parkol"])[1] == ["3. oldal"]
+
+
+def test_pdf_oldalhatar_megmarad():
+    from pipeline import szovegek
+
+    class Oldal:
+        def __init__(self, t):
+            self.t = t
+
+        def extract_text(self):
+            return self.t
+
+    class Olvaso:
+        def __init__(self, _):
+            self.pages = [Oldal("első"), Oldal(""), Oldal("harmadik")]
+
+    import pytest as _p
+    mp = _p.MonkeyPatch()
+    mp.setattr(szovegek, "PdfReader", Olvaso)
+    try:
+        assert szovegek.kinyer(b"%PDF-1.7 ...") == "első\f\fharmadik"  # az üres oldal is számít
+    finally:
+        mp.undo()
