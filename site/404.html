@@ -26,18 +26,15 @@
 </head>
 <body>
 <a class="skip" href="#tartalom">Ugrás a tartalomra</a>
+<div class="notofficial"><div class="wrap"><b>Nem az önkormányzat oldala.</b> Független, állampolgári kezdeményezés – a város nyilvános adatait teszi kereshetővé.</div></div>
 <header class="top">
-  <div class="notofficial"><div class="wrap"><b>Nem az önkormányzat oldala.</b> Független, állampolgári kezdeményezés – a város nyilvános adatait teszi kereshetővé.</div></div>
   <div class="wrap bar">
     <a class="logo" href="/" aria-label="szentendrei.hu – kezdőlap">
       <svg viewBox="0 0 89 72" aria-hidden="true"><path class="l1" d="M4 64 V41 L11 34 L18 41 V64 Z"/><rect class="lw" x="9" y="46" width="4" height="5"/><path class="l2" d="M21 64 V25 L28 18 L35 25 V64 Z"/><rect class="lw" x="26" y="30" width="4" height="5"/><path class="l3" d="M38 64 V35 L45 28 L52 35 V64 Z"/><rect class="lw" x="43" y="40" width="4" height="5"/><path class="l4" d="M55 64 V17 L62 10 L69 17 V64 Z"/><rect class="lw" x="60" y="22" width="4" height="5"/><path class="l5" d="M72 64 V31 L79 24 L86 31 V64 Z"/><rect class="lw" x="77" y="36" width="4" height="5"/><rect class="l3" x="2" y="67" width="85" height="3"/></svg>
       <span><span class="word">szentendrei.hu</span><span class="slogan">Ami nyilvános, az kereshető.</span></span>
     </a>
     <div class="megjelenes">
-      <button type="button" class="megjelenes-gomb" id="megjelenesGomb" aria-expanded="false" aria-controls="megjelenesPanel">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19 9.5 5h1L16 19M6.2 14h7.6"/><path d="M17 19v-6.5M14.5 15.5H20"/></svg>
-        <span>Megjelenés</span>
-      </button>
+      <button type="button" class="megjelenes-gomb" id="megjelenesGomb" aria-expanded="false" aria-controls="megjelenesPanel">Megjelenés</button>
       <div class="megjelenes-panel" id="megjelenesPanel" role="group" aria-label="Megjelenési beállítások" hidden>
         <fieldset><legend>Téma</legend>
           <div class="valaszto" data-beallitas="tema">
@@ -54,7 +51,10 @@
             <button type="button" data-ertek="nagyobb" aria-label="Még nagyobb betűméret, tágasabb elrendezés"><span class="a-nagyobb">A</span></button>
           </div>
         </fieldset>
-        <label class="kocka-kapcsolo"><input type="checkbox" id="kockaMod"> <span><b>Kocka mód</b><br><small>Technikai részletek: API-hívás, nyers JSON, modell, tokenek</small></span></label>
+        <fieldset class="kiegeszitok"><legend>Kiegészítők</legend>
+          <label class="kapcsolo"><input type="checkbox" id="kockaMod"> <span><b>Kocka mód</b><br><small>Technikai részletek: API-hívás, nyers JSON, modell, tokenek</small></span></label>
+          <label class="kapcsolo"><input type="checkbox" id="jogaszMod"> <span><b>Jogász mód</b><br><small>Keresés dokumentumtípus szerint (rendelet, határozat, tervezet)</small></span></label>
+        </fieldset>
       </div>
     </div>
   </div>

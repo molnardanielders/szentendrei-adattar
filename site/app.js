@@ -96,20 +96,24 @@
     document.querySelectorAll(`[data-beallitas="${nev}"] button`).forEach((g) => g.setAttribute("aria-pressed", g.dataset.ertek === ertek ? "true" : "false"));
     if (ment) try { localStorage.setItem(b.kulcs, ertek); } catch (e) { /* nem baj */ }
   };
-  const kocka = (be, ment) => {
-    if (be) document.documentElement.setAttribute("data-kocka", ""); else document.documentElement.removeAttribute("data-kocka");
-    const k = $("#kockaMod"); if (k) k.checked = be;
-    if (ment) try { localStorage.setItem("szentendrei-kocka", be ? "1" : "0"); } catch (e) { /* nem baj */ }
-    document.dispatchEvent(new CustomEvent("kocka-mod", { detail: be }));
+  // Kiegészítők (bármelyik témával és betűmérettel együtt): kocka mód és jogász mód.
+  const KIEGESZITOK = { kocka: "kockaMod", jogasz: "jogaszMod" };
+  const kiegeszito = (nev, be, ment) => {
+    if (be) document.documentElement.setAttribute(`data-${nev}`, ""); else document.documentElement.removeAttribute(`data-${nev}`);
+    const k = document.getElementById(KIEGESZITOK[nev]); if (k) k.checked = be;
+    if (nev === "jogasz" && !be) { const t = $("#tipus"); if (t) t.value = ""; } // rejtett szűrő ne maradjon bekapcsolva
+    if (ment) try { localStorage.setItem(`szentendrei-${nev}`, be ? "1" : "0"); } catch (e) { /* nem baj */ }
   };
   for (const nev of Object.keys(MEGJELENES)) {
     let e = MEGJELENES[nev].alap;
     try { e = localStorage.getItem(MEGJELENES[nev].kulcs) || e; } catch (err) { /* privát mód */ }
     beallit(nev, e, false);
   }
-  let kockaBe = false;
-  try { kockaBe = localStorage.getItem("szentendrei-kocka") === "1"; } catch (err) { /* privát mód */ }
-  kocka(kockaBe, false);
+  for (const nev of Object.keys(KIEGESZITOK)) {
+    let be = false;
+    try { be = localStorage.getItem(`szentendrei-${nev}`) === "1"; } catch (err) { /* privát mód */ }
+    kiegeszito(nev, be, false);
+  }
   const mGomb = $("#megjelenesGomb"), mPanel = $("#megjelenesPanel");
   if (mGomb && mPanel) {
     const nyit = (be) => { mPanel.hidden = !be; mGomb.setAttribute("aria-expanded", be); };
@@ -120,7 +124,9 @@
       const g = ev.target.closest("[data-beallitas] button");
       if (g) beallit(g.closest("[data-beallitas]").dataset.beallitas, g.dataset.ertek, true);
     });
-    $("#kockaMod").addEventListener("change", (ev) => kocka(ev.target.checked, true));
+    for (const [nev, id] of Object.entries(KIEGESZITOK)) {
+      document.getElementById(id)?.addEventListener("change", (ev) => kiegeszito(nev, ev.target.checked, true));
+    }
   }
   const kockaModban = () => document.documentElement.hasAttribute("data-kocka");
 
@@ -330,7 +336,6 @@
       doboz.className = "kor";
       doboz.innerHTML = `<div class="k">${esc(k)}</div><div class="v"><p class="var">A dokumentumokat olvasom</p></div>`;
       lista.appendChild(doboz);
-      $("#kerdesPeldak").hidden = true;
       const gorget = () => doboz.scrollIntoView({ block: "start", behavior: "smooth" }); // a kérdés és a válasz eleje látsszon
       gorget();
       const v = doboz.querySelector(".v");
@@ -377,7 +382,7 @@
     urlap.addEventListener("submit", (ev) => { ev.preventDefault(); kerdez(mezo.value); });
     mezo.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); kerdez(mezo.value); } });
     kerdezz.querySelectorAll("[data-k]").forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); kerdez(a.dataset.k); }));
-    uj.addEventListener("click", () => { elozmeny = []; lista.innerHTML = ""; uj.hidden = true; $("#kerdesPeldak").hidden = false; mezo.focus(); });
+    uj.addEventListener("click", () => { elozmeny = []; lista.innerHTML = ""; uj.hidden = true; mezo.focus(); });
     // A beviteli mező a szöveggel együtt nő (legfeljebb kb. 6 sorig), mint egy csevegőablakban.
     const noveszt = () => { mezo.style.height = "auto"; mezo.style.height = Math.min(mezo.scrollHeight, 180) + "px"; };
     mezo.addEventListener("input", noveszt);
@@ -413,12 +418,10 @@
       const mutat = () => {
         const ki = kiserletiMod === "mi-nelkul";
         valto.hidden = ki;
-        $("#miKi").hidden = !ki;
         if (ki) { fulre(false, false); $("#kerdesBevitel").hidden = true; }
         else fulre(!new URLSearchParams(location.search).get("q"), false);
       };
       document.addEventListener("kiserleti-mod", mutat);
-      $("#miBe").addEventListener("click", kiserletiNyit);
       mutat();
     }).catch(() => {});
   }

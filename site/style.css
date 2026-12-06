@@ -41,7 +41,7 @@ h1,h2,h3{line-height:1.15;margin:0;font-family:"Bricolage Grotesque","Public San
 .wrap{max-width:calc(760px + 40px);margin:0 auto;padding:0 20px}
 
 /* fejléc: csak a logó és a megjelenésváltó */
-header.top{background:var(--surface);border-bottom:1px solid var(--line)}
+header.top{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30}
 .notofficial{background:var(--slate);color:var(--surface);font-size:13.5px}
 .notofficial .wrap{padding-top:6px;padding-bottom:6px}
 .notofficial b{font-weight:600}
@@ -240,7 +240,6 @@ main:has(.csevego){display:flex;flex-direction:column}
 .megjelenes{position:relative}
 .megjelenes-gomb{display:inline-flex;align-items:center;gap:6px;font:inherit;font-weight:600;font-size:14px;color:var(--ink);background:var(--surface);
   border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;min-height:40px}
-.megjelenes-gomb svg{width:18px;height:18px}
 .megjelenes-gomb[aria-expanded=true]{border-color:var(--danube);color:var(--danube)}
 .megjelenes-panel{position:absolute;right:0;top:calc(100% + 8px);z-index:20;width:min(320px,calc(100vw - 32px));background:var(--surface);
   border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 14px 40px rgba(0,0,0,.18)}
@@ -251,10 +250,12 @@ main:has(.csevego){display:flex;flex-direction:column}
 .valaszto button{font:inherit;font-size:14px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;min-height:36px;min-width:40px}
 .valaszto button[aria-pressed=true]{background:var(--danube-soft);border-color:var(--danube);color:var(--danube);font-weight:700}
 .valaszto .a-nagy{font-size:18px;line-height:1}.valaszto .a-nagyobb{font-size:22px;line-height:1}
-.kocka-kapcsolo{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer;border-top:1px solid var(--line);padding-top:12px}
-.kocka-kapcsolo input{width:20px;height:20px;margin-top:2px;accent-color:var(--danube)}
-.kocka-kapcsolo small{color:var(--muted)}
-@media (max-width:600px){.megjelenes-gomb span{display:none}.megjelenes-gomb{padding:8px 10px}}
+.kiegeszitok{margin-bottom:0!important}
+.kiegeszitok .kapcsolo:first-of-type{margin-top:2px}
+.kapcsolo{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer;margin-top:8px}
+.kapcsolo input{width:20px;height:20px;margin-top:2px;accent-color:var(--danube)}
+.kapcsolo small{color:var(--muted)}
+
 
 /* Nagy kontraszt: fekete alap, fehér szöveg, sárga linkek és keretek */
 :root[data-theme="kontraszt"]{
@@ -277,20 +278,17 @@ main:has(.csevego){display:flex;flex-direction:column}
 
 /* Kocka mód: terminálos külső, és a háttérben zajló API-hívások láthatók */
 .kocka-info{display:none}
-:root[data-kocka]{
-  /* Kódszerkesztő-paletta sötét alapon: kék (címkék, linkek), olajzöld (kulcsok), narancs (szövegek), szürke (megjegyzés) */
-  --bg:#16181C; --surface:#1C1F24; --ink:#D8D5CE; --muted:#9A968D; --line:#30343B;
-  --danube:#72A5E2; --danube-soft:#1F2B3B; --ochre:#E5A055; --ochre-soft:#3A2B18; --brick:#E3806F; --slate:#D8D5CE; --lead:#9A968D;
-  --kod-kulcs:#B3BE6E; --kod-szoveg:#E5A055; --kod-szam:#C792EA; --kod-irasjel:#8A8F98;
-  color-scheme:dark;
-}
+/* Kódszínek: világos alapon (mint a csatolt szerkesztőkép), sötét alapon és nagy kontrasztban */
+:root{--kod-kulcs:#7C7F1E;--kod-szoveg:#B5651D;--kod-szam:#7E3FB0;--kod-irasjel:#7A7A74;--kod-cimke:#2F5DA8;--kod-hatter:#FAFAF6}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]):not([data-theme="kontraszt"]){--kod-kulcs:#B3BE6E;--kod-szoveg:#E5A055;--kod-szam:#C792EA;--kod-irasjel:#8A8F98;--kod-cimke:#72A5E2;--kod-hatter:#111316}}
+:root[data-theme="dark"]{--kod-kulcs:#B3BE6E;--kod-szoveg:#E5A055;--kod-szam:#C792EA;--kod-irasjel:#8A8F98;--kod-cimke:#72A5E2;--kod-hatter:#111316}
+:root[data-theme="kontraszt"]{--kod-kulcs:#FFE14D;--kod-szoveg:#FFFFFF;--kod-szam:#9FE8FF;--kod-irasjel:#E8E8E8;--kod-cimke:#FFE14D;--kod-hatter:#000}
 :root[data-kocka] body,:root[data-kocka] input,:root[data-kocka] textarea,:root[data-kocka] select,:root[data-kocka] button{
   font-family:ui-monospace,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace}
 :root[data-kocka] h1,:root[data-kocka] h2,:root[data-kocka] h3,:root[data-kocka] .word{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:0}
 :root[data-kocka] .hello h1::before{content:"$ ";color:var(--kod-kulcs)}
-:root[data-kocka] .btn{background:var(--danube);color:#0E1520}
-:root[data-kocka] .kocka-info{display:block;margin:8px 0;font-size:12.5px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:#111316}
-:root[data-kocka] .kocka-info summary{cursor:pointer;color:var(--danube)}
+:root[data-kocka] .kocka-info{display:block;margin:8px 0;font-size:12.5px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--kod-hatter)}
+:root[data-kocka] .kocka-info summary{cursor:pointer}
 :root[data-kocka] .kocka-info pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 2px;color:var(--ink);font:inherit}
 :root[data-betu="nagy"] .megjelenes-panel{zoom:.87}
 :root[data-betu="nagyobb"] .megjelenes-panel{zoom:.77}
@@ -298,3 +296,6 @@ main:has(.csevego){display:flex;flex-direction:column}
 .kod-kulcs{color:var(--kod-kulcs)}.kod-szoveg{color:var(--kod-szoveg)}.kod-szam{color:var(--kod-szam)}.kod-irasjel{color:var(--kod-irasjel)}
 :root[data-kocka] .kocka-info summary{color:var(--kod-kulcs)}
 .forrasok .hely{font-weight:700;color:var(--danube);white-space:nowrap}
+.jogasz-csak{display:none!important}
+:root[data-jogasz] .jogasz-csak{display:flex!important}
+.kor{scroll-margin-top:84px}

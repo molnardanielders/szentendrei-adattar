@@ -11,18 +11,15 @@ SITE = pathlib.Path(__file__).resolve().parents[1] / "site"
 LOGO = """<svg viewBox="0 0 89 72" aria-hidden="true"><path class="l1" d="M4 64 V41 L11 34 L18 41 V64 Z"/><rect class="lw" x="9" y="46" width="4" height="5"/><path class="l2" d="M21 64 V25 L28 18 L35 25 V64 Z"/><rect class="lw" x="26" y="30" width="4" height="5"/><path class="l3" d="M38 64 V35 L45 28 L52 35 V64 Z"/><rect class="lw" x="43" y="40" width="4" height="5"/><path class="l4" d="M55 64 V17 L62 10 L69 17 V64 Z"/><rect class="lw" x="60" y="22" width="4" height="5"/><path class="l5" d="M72 64 V31 L79 24 L86 31 V64 Z"/><rect class="lw" x="77" y="36" width="4" height="5"/><rect class="l3" x="2" y="67" width="85" height="3"/></svg>"""
 
 FEJLEC = f"""<a class="skip" href="#tartalom">Ugrás a tartalomra</a>
+<div class="notofficial"><div class="wrap"><b>Nem az önkormányzat oldala.</b> Független, állampolgári kezdeményezés – a város nyilvános adatait teszi kereshetővé.</div></div>
 <header class="top">
-  <div class="notofficial"><div class="wrap"><b>Nem az önkormányzat oldala.</b> Független, állampolgári kezdeményezés – a város nyilvános adatait teszi kereshetővé.</div></div>
   <div class="wrap bar">
     <a class="logo" href="/" aria-label="szentendrei.hu – kezdőlap">
       {LOGO}
       <span><span class="word">szentendrei.hu</span><span class="slogan">Ami nyilvános, az kereshető.</span></span>
     </a>
     <div class="megjelenes">
-      <button type="button" class="megjelenes-gomb" id="megjelenesGomb" aria-expanded="false" aria-controls="megjelenesPanel">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19 9.5 5h1L16 19M6.2 14h7.6"/><path d="M17 19v-6.5M14.5 15.5H20"/></svg>
-        <span>Megjelenés</span>
-      </button>
+      <button type="button" class="megjelenes-gomb" id="megjelenesGomb" aria-expanded="false" aria-controls="megjelenesPanel">Megjelenés</button>
       <div class="megjelenes-panel" id="megjelenesPanel" role="group" aria-label="Megjelenési beállítások" hidden>
         <fieldset><legend>Téma</legend>
           <div class="valaszto" data-beallitas="tema">
@@ -39,7 +36,10 @@ FEJLEC = f"""<a class="skip" href="#tartalom">Ugrás a tartalomra</a>
             <button type="button" data-ertek="nagyobb" aria-label="Még nagyobb betűméret, tágasabb elrendezés"><span class="a-nagyobb">A</span></button>
           </div>
         </fieldset>
-        <label class="kocka-kapcsolo"><input type="checkbox" id="kockaMod"> <span><b>Kocka mód</b><br><small>Technikai részletek: API-hívás, nyers JSON, modell, tokenek</small></span></label>
+        <fieldset class="kiegeszitok"><legend>Kiegészítők</legend>
+          <label class="kapcsolo"><input type="checkbox" id="kockaMod"> <span><b>Kocka mód</b><br><small>Technikai részletek: API-hívás, nyers JSON, modell, tokenek</small></span></label>
+          <label class="kapcsolo"><input type="checkbox" id="jogaszMod"> <span><b>Jogász mód</b><br><small>Keresés dokumentumtípus szerint (rendelet, határozat, tervezet)</small></span></label>
+        </fieldset>
       </div>
     </div>
   </div>
@@ -138,25 +138,9 @@ OLDALAK = {
   <!-- A beszélgetés és a találatok a bevezetés alatt gördülnek; a beviteli mező alul, rögzítve marad. -->
   <section class="kerdezz" id="kerdezz" role="tabpanel" aria-labelledby="fulMi" hidden>
     <div class="beszelgetes" id="beszelgetes" aria-live="polite"></div>
-    <div class="ideas peldak" id="kerdesPeldak" aria-label="Példakérdések">
-      <a href="#kerdezz" data-k="Mennyi az idegenforgalmi adó?">Mennyi az idegenforgalmi adó?</a>
-      <a href="#kerdezz" data-k="Mennyibe kerül a parkolás a belvárosban?">Mennyibe kerül a parkolás?</a>
-      <a href="#kerdezz" data-k="Milyen szabályok vonatkoznak a tűzijátékra?">Szabad tűzijátékozni?</a>
-      <a href="#kerdezz" data-k="Mire költ a város a legtöbbet idén?">Mire költ a város?</a>
-    </div>
   </section>
   <section id="kulcsPanel" role="tabpanel" aria-labelledby="fulKulcs">
     <section class="results" id="talalatok" aria-live="polite"></section>
-    <div class="ideas peldak" aria-label="Példák">
-      <a href="/?q=parkol%C3%A1s" data-q="parkolás">parkolás</a>
-      <a href="/?q=k%C3%B6lts%C3%A9gvet%C3%A9s" data-q="költségvetés">költségvetés</a>
-      <a href="/?q=%C3%A9p%C3%ADt%C3%A9si%20szab%C3%A1lyzat" data-q="építési szabályzat">építési szabályzat</a>
-      <a href="/?q=tiszteletd%C3%ADj" data-q="tiszteletdíj">tiszteletdíj</a>
-      <a href="/?q=t%C3%A1vh%C5%91" data-q="távhő">távhő</a>
-      <a href="/?q=k%C3%B6zbeszerz%C3%A9s" data-q="közbeszerzés">közbeszerzés</a>
-      <a href="/?q=aquapalace" data-q="aquapalace">Aquapalace</a>
-    </div>
-    <p class="mi-ki" id="miKi" hidden>Az MI-kereső ki van kapcsolva. <button type="button" class="link-gomb" id="miBe">Bekapcsolom</button></p>
   </section>
   <div class="bevitel" id="bevitel">
     <div class="mod-valto" id="modValto" role="tablist" aria-label="Keresési mód" hidden>
@@ -182,7 +166,7 @@ OLDALAK = {
         <input id="q" name="q" type="search" placeholder="Pl. parkolás, költségvetés, építési szabályzat" autocomplete="off" enterkeyhint="search">
         <button class="btn" type="submit">Keresés</button>
       </form>
-      <div class="bevitel-sor szuro">
+      <div class="bevitel-sor szuro jogasz-csak">
         <label for="tipus">Miben keressünk:</label>
         <select id="tipus" name="tipus" form="keresoForm">
           <option value="">Mindenben</option>
@@ -191,7 +175,6 @@ OLDALAK = {
           <option value="hatarozat">Határozatok</option>
           <option value="tervezet">Rendelettervezetek</option>
         </select>
-        <span class="bevitel-megj">Ékezet nélkül is kereshet. A keresett szót nem tároljuk.</span>
       </div>
     </div>
   </div>
@@ -262,7 +245,7 @@ OLDALAK = {
       <tr><td>A „Kísérleti oldal” ablakban hozott döntése (mindent elfogadott, vagy MI nélkül használja), a saját böngészőjében</td><td>Hogy ne kérdezzük meg minden oldalon újra, és MI nélküli módban ne jelenjen meg az MI-kereső; a szerverre nem jut el</td><td>Amíg a böngészőben nem törli</td></tr>
       <tr><td>A választott MI-modell, a saját böngészőjében</td><td>Az Ön kérésére jegyezzük meg, hogy legközelebb is az legyen kiválasztva; a szerverre csak a kérdéssel együtt jut el</td><td>Amíg a böngészőben nem törli</td></tr>
       <tr><td>Az MI-kereső napi költsége (összeg és a kérdések száma naponta)</td><td>A költségkeret betartása; személyes adatot nem tartalmaz</td><td>Az elszámoláshoz szükséges ideig</td></tr>
-      <tr><td>A választott megjelenés (téma, betűméret, kocka mód), a saját böngészőjében</td><td>A kérésedre jegyezzük meg; a szerverre nem jut el</td><td>Amíg a böngészőben nem törli</td></tr>
+      <tr><td>A választott megjelenés (téma, betűméret, kocka és jogász mód), a saját böngészőjében</td><td>A kérésedre jegyezzük meg; a szerverre nem jut el</td><td>Amíg a böngészőben nem törli</td></tr>
     </tbody>
   </table></div>
   <p>Ha e-mailt ír nekünk, a levelét és a címét csak a válaszhoz használjuk, és az ügy lezárása után legfeljebb egy évig őrizzük.</p>
