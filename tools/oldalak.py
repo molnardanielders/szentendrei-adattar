@@ -249,15 +249,16 @@ OLDALAK = {
       <tr><td>A „Kísérleti oldal” ablakban hozott döntése (mindent elfogadott, vagy MI nélkül használja), a saját böngészőjében</td><td>Hogy ne kérdezzük meg minden oldalon újra, és MI nélküli módban ne jelenjen meg az MI-kereső; a szerverre nem jut el</td><td>Amíg a böngészőben nem törli</td></tr>
       <tr><td>A választott MI-modell, a saját böngészőjében</td><td>Az Ön kérésére jegyezzük meg, hogy legközelebb is az legyen kiválasztva; a szerverre csak a kérdéssel együtt jut el</td><td>Amíg a böngészőben nem törli</td></tr>
       <tr><td>Az MI-kereső napi költsége (összeg és a kérdések száma naponta)</td><td>A költségkeret betartása; személyes adatot nem tartalmaz</td><td>Az elszámoláshoz szükséges ideig</td></tr>
-      <tr><td>A választott megjelenés (téma, betűméret, kocka és jogász mód), a saját böngészőjében</td><td>A kérésedre jegyezzük meg; a szerverre nem jut el</td><td>Amíg a böngészőben nem törli</td></tr>
+      <tr><td>A választott megjelenés (téma, betűméret, kocka és jogász mód), a saját böngészőjében</td><td>A kérésére jegyezzük meg; a szerverre nem jut el</td><td>Amíg a böngészőben nem törli</td></tr>
     </tbody>
   </table></div>
   <p>Ha e-mailt ír nekünk, a levelét és a címét csak a válaszhoz használjuk, és az ügy lezárása után legfeljebb egy évig őrizzük.</p>
+  <p>Ugyanez vonatkozik a hibajegyre: az MI-válasz alatti „Hibát jelzek” gomb csak egy előre kitöltött levelet nyit meg az Ön saját levelezőprogramjában (a kérdéssel, a válasszal, a modell nevével és a források azonosítójával); az oldal ebből semmit nem küld el és nem tárol, a levelet Ön nézi át és Ön küldi el, ha akarja. A beérkezett hibajegyet a hiba kijavításához használjuk.</p>
   <h2>Adatfeldolgozók és más szolgáltatók</h2>
   <h3>Tárhely</h3>
   <p>A szerver a RackForest Zrt. budapesti adatközpontjában fut (1132 Budapest, Victor Hugo utca 11.); az adatok az Európai Unióban maradnak.</p>
   <h3>Az MI-kereső modelljei</h3>
-  <p>Az MI-kereső válaszát az a modell írja, amelyet a kérdezőmező alatt kiválaszt; a figyelmeztetés mindig megnevezi a szolgáltatót. A választott szolgáltatóhoz csak a kérdése, a beszélgetés előzménye és a nyilvános dokumentumok részletei jutnak el, az IP-címe és más azonosító nem.</p>
+  <p>Az MI-kereső válaszát alapesetben a Claude írja; a kérdezőmező alatt másik modell is választható; a figyelmeztetés mindig megnevezi a szolgáltatót. A választott szolgáltatóhoz csak a kérdése, a beszélgetés előzménye és a nyilvános dokumentumok részletei jutnak el, az IP-címe és más azonosító nem.</p>
   <ul>
     <li><b>Mistral Large</b> – Mistral AI (Franciaország), az EU-s végponton: a feldolgozás az Európai Unióban marad.</li>
     <li><b>Claude Haiku</b> és <b>Claude Sonnet</b> – Anthropic (Anthropic PBC, USA, és európai leányvállalata): az adattovábbítás az Európai Unión kívülre (az USA-ba) az Anthropic adatfeldolgozási feltételei és általános szerződési feltételek alapján történik.</li>

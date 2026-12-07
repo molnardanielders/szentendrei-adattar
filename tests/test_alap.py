@@ -260,6 +260,7 @@ def test_mi_kereso_mistral_eu_vegpont(adattar, tmp_path, monkeypatch):
     kliens = TestClient(api_app.app)
     allapot = kliens.get("/api/v1/kerdes/allapot").json()
     assert allapot["alapertelmezett"] == "mistral" and allapot["modellek"][0]["eu"] is True
+    assert allapot["modellek"][0]["cimke"] == "Mistral Large (EU, lassabb)" and allapot["modellek"][0]["lassu"] is True
     d = kliens.post("/api/v1/kerdes", json={"kerdes": "távhő számlázás"}).json()
     assert hivas["url"].startswith("https://api.eu.mistral.ai/") and hivas["json"]["messages"][0]["role"] == "system"
     assert d["modell"] == "mistral-large-4-0" and d["forrasok"][0]["n"] == 1 and "_usd" not in d
@@ -280,6 +281,7 @@ def test_mi_kereso_modellvalasztas(mi_kereso):
     kliens = TestClient(api_app.app)
     a = kliens.get("/api/v1/kerdes/allapot").json()
     assert [m["kulcs"] for m in a["modellek"]] == ["haiku", "sonnet"] and a["alapertelmezett"] == "haiku"
+    assert a["modellek"][0]["cimke"] == "Claude Haiku 5.5" and a["modellek"][0]["lassu"] is False
     d = kliens.post("/api/v1/kerdes", json={"kerdes": "távhő számlázás", "modell": "sonnet"}).json()
     assert elkuldott["model"] == "claude-sonnet-5-5" and "temperature" not in elkuldott
     assert elkuldott["output_config"] == {"effort": "medium"} and d["modell_nev"] == "Claude Sonnet 5.5"

@@ -179,6 +179,16 @@ nav.foot a[aria-current="page"]{color:var(--danube);text-decoration:underline;te
 .modell-valaszto{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
 .modell-valaszto select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
 .kor .modell-jel{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+.kor .var-megj{font-size:13px;color:var(--muted);margin:4px 0 0}
+.hibajegy{margin:6px 0 0;font-size:13.5px}
+.hibajegy>.link-gomb{font-weight:500;color:var(--muted)}
+.hiba-panel{margin:8px 0 0;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:12px 14px}
+.hiba-panel p{margin:0 0 10px}.hiba-panel p:last-child{margin:0}
+.hiba-mit{border:0;margin:0 0 10px;padding:0}.hiba-mit legend{font-weight:600;padding:0;margin:0 0 4px}
+.hiba-mit label{display:block;padding:2px 0}
+.hiba-gombok{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hiba-gombok .btn{padding:7px 14px;text-decoration:none;font-size:14px}
+.hiba-jel{font-size:13px;color:var(--muted)}
 
 /* „Kísérleti oldal” tájékoztató ablak */
 .kiserleti{box-sizing:border-box;width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;margin:auto auto 16px;

@@ -38,6 +38,7 @@ MODELLEK = {
     "mistral": {"szolgaltato": "mistral", "azonosito": os.environ.get("MISTRAL_MODEL", "mistral-large-4-0"),
                 "nev": "Mistral Large 4", "ceg": "Mistral AI, Franciaország, EU-s feldolgozás", "eu": True,
                 "ar": (0.77, 2.31),  # 0,70 / 2,10 × 1,1 (EU-végpont)
+                "cimke": "Mistral Large (EU, lassabb)", "lassu": True,
                 "reasoning_effort": os.environ.get("MISTRAL_REASONING_EFFORT", "")},
 }
 # A kezdőlapon választható modellek, az első az alapértelmezett. Az Opus kutatóknak lesz, bejelentkezéssel.
@@ -407,7 +408,9 @@ def kerdes_allapot():
     if not modellek:
         return {"elerheto": False, "ok": "nincs bekapcsolva" if not valaszthato() else "elfogyott a keret", "modellek": []}
     return {"elerheto": True, "alapertelmezett": modellek[0],
-            "modellek": [{"kulcs": m, "nev": MODELLEK[m]["nev"], "ceg": MODELLEK[m]["ceg"], "eu": MODELLEK[m]["eu"]}
+            "modellek": [{"kulcs": m, "nev": MODELLEK[m]["nev"], "ceg": MODELLEK[m]["ceg"], "eu": MODELLEK[m]["eu"],
+                          "cimke": MODELLEK[m].get("cimke", MODELLEK[m]["nev"]),  # a választóban ez látszik
+                          "lassu": MODELLEK[m].get("lassu", False)}  # lassabb válasz: türelemre kérjük
                          for m in modellek]}
 
 

@@ -103,6 +103,7 @@
     const k = document.getElementById(KIEGESZITOK[nev]); if (k) k.checked = be;
     if (nev === "jogasz" && !be) { const t = $("#tipus"); if (t) t.value = ""; } // rejtett szűrő ne maradjon bekapcsolva
     if (ment) try { localStorage.setItem(`szentendrei-${nev}`, be ? "1" : "0"); } catch (e) { /* nem baj */ }
+    document.dispatchEvent(new CustomEvent("kiegeszito", { detail: { nev, be } })); // pl. a modellválasztó figyeli
   };
   for (const nev of Object.keys(MEGJELENES)) {
     let e = MEGJELENES[nev].alap;
@@ -302,6 +303,10 @@
     const urlap = $("#kerdesForm"), mezo = $("#kerdesMezo"), lista = $("#beszelgetes"), uj = $("#ujBeszelgetes");
     const gomb = urlap.querySelector('button[type="submit"]');
     let elozmeny = [], sorszam = 0;
+    // A „Hibát jelzek” levélhez: a beszélgetés körei, csak ebben a lapban, a memóriában (az új beszélgetés törli).
+    let korok = [];
+    let modellek = [], alapModell = "";
+    const HIBA_CIM = "johogy@szentendrei.hu", HIBA_TARGY = "Hibajegy – MI-kereső";
     // Biztonságos mini-formázó: előbb mindent escape-elünk, csak utána jön a **félkövér**, a felsorolás és a [n] hivatkozás.
     const formaz = (szoveg, kor, ervenyes) => {
       const sorok = String(szoveg || "").replace(/\r/g, "").split("\n");
@@ -338,19 +343,23 @@
       <span class="cim">${esc(t.cim)}${t.helyek?.length ? ` <span class="hely">· ${esc(helyekSzoveg(t.helyek))}</span>` : ""}</span>
       <span class="meta">${esc((TIPUS[t.tipus] || TIPUS.rendelet).nev)}${t.szam ? " · " + esc(t.szam) : ""}${t.datum ? " · " + esc(huDate(t.datum)) : ""} ·
         ${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">${t.tipus === "kozterulet" ? "Adat (© OpenStreetMap-közreműködők)" : t.tipus === "hulladek" ? "A szolgáltató oldala" : "Eredeti dokumentum"}</a>` : `<span class="err">${nincsLink(t)}</span>`}</span></li>`;
-    const kerdez = async (k) => {
+    const kerdez = async (k, kertModell) => {
       k = k.trim();
       if (!k || gomb.disabled) return;
       const kor = ++sorszam;
+      const modell = kertModell || $("#modellValaszto").value || "";
+      const mInfo = modellek.find((m) => m.kulcs === modell);
       const doboz = document.createElement("div");
       doboz.className = "kor";
-      doboz.innerHTML = `<div class="k">${esc(k)}</div><div class="v"><p class="var">A dokumentumokat olvasom</p></div>`;
+      doboz.innerHTML = `<div class="k">${esc(k)}</div><div class="v"><p class="var">A dokumentumokat olvasom</p>`
+        + (mInfo?.lassu ? `<p class="var-megj">${esc(mInfo.nev)}: ez a modell lassabban válaszol, akár egy percig is eltarthat.</p>` : "")
+        + `</div>`;
       lista.appendChild(doboz);
       const gorget = () => doboz.scrollIntoView({ block: "start", behavior: "smooth" }); // a kérdés és a válasz eleje látsszon
       gorget();
       const v = doboz.querySelector(".v");
       gomb.disabled = true; mezo.value = ""; mezo.style.height = "auto";
-      const keres = { kerdes: k, elozmeny, modell: $("#modellValaszto").value || "" };
+      const keres = { kerdes: k, elozmeny, modell };
       const t0 = performance.now();
       try {
         const r = await fetch("/api/v1/kerdes", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -362,22 +371,98 @@
           + (d.forrasok?.length ? `<details class="forras-blokk"><summary>Források (${d.forrasok.length})</summary><ol class="forrasok">${d.forrasok.map((t) => forrasSor(t, kor)).join("")}</ol></details>` : "")
           + (d.tovabbi?.length ? `<details class="forras-blokk"><summary>További dokumentumok, amelyeket átnéztem (${d.tovabbi.length})</summary><ol class="forrasok">${d.tovabbi.map((t) => forrasSor(t, kor)).join("")}</ol></details>` : "")
           + (d.modell_nev ? `<p class="modell-jel">Válaszolt: ${esc(d.modell_nev)}</p>` : "")
+          + `<div class="hibajegy"><button class="link-gomb" type="button" data-hiba="${kor}" aria-expanded="false">Hibát jelzek</button></div>`
           + `<details class="kocka-info"><summary>&gt;_ POST /api/v1/kerdes · ${Math.round(performance.now() - t0)} ms · ${esc(d.modell || "")}`
           + `${d.token ? ` · ${d.token.bemenet} + ${d.token.kimenet} token` : ""}</summary>`
           + `<pre><span class="kod-irasjel">// kérés</span>\n${jsonSzin({ ...keres, elozmeny: `[${keres.elozmeny.length} korábbi kérdés-válasz]` })}\n\n`
           + `<span class="kod-irasjel">// válasz (a szöveg nélkül)</span>\n${jsonSzin({ modell: d.modell, verzio: d.verzio, token: d.token, forrasok: (d.forrasok || []).map((t) => `[${t.n}] ${t.id}`), tovabbi: (d.tovabbi || []).map((t) => t.id) })}</pre></details>`;
         elozmeny = [...elozmeny, { kerdes: k, valasz: d.valasz }].slice(-4);
+        korok.push({ kor, kerdes: k, valasz: d.valasz || "", modell_nev: d.modell_nev || "", modell: d.modell || "",
+          verzio: d.verzio || "", token: d.token || null, ms: Math.round(performance.now() - t0),
+          forrasok: (d.forrasok || []).map((t) => `[${t.n}] ${t.id}`), tovabbi: (d.tovabbi || []).map((t) => t.id),
+          ido: new Date().toLocaleString("hu-HU", { dateStyle: "short", timeStyle: "short" }) });
         gorget();
         uj.hidden = false;
       } catch (e) {
-        v.innerHTML = `<p class="err">${esc(e.message)}</p><p>Addig is kereshet kulcsszóval: <a href="/?q=${encodeURIComponent(k)}">${esc(k)}</a></p>`;
+        // Ha nem az alapmodell válaszolt (pl. a lassabb Mistral), egy gombbal ugyanez a kérdés mehet a Claude-nak.
+        const alap = modellek.find((m) => m.kulcs === alapModell);
+        v.innerHTML = `<p class="err">${esc(e.message)}</p>`
+          + (alap && modell && modell !== alapModell
+            ? `<p><button class="btn masodlagos" type="button" data-ujra="${esc(alapModell)}">Kérdezze meg a Claude-ot</button></p>` : "")
+          + `<p>Addig is kereshet kulcsszóval: <a href="/?q=${encodeURIComponent(k)}">${esc(k)}</a></p>`;
+        const ujra = v.querySelector("[data-ujra]");
+        if (ujra) ujra.addEventListener("click", () => { doboz.remove(); kerdez(k, ujra.dataset.ujra); });
       } finally {
         gomb.disabled = false;
         mezo.focus();
       }
     };
+    // --- „Hibát jelzek”: előre kitöltött levél a látogató saját levelezőjében. A szerver semmit nem kap és nem tárol. ---
+    const rovidit = (x, n) => (x.length > n ? x.slice(0, n).trimEnd() + " […]" : x);
+    const korSzoveg = (r, hossz) => {
+      let t = `Kérdés: ${r.kerdes}\n\nVálasz${r.modell_nev ? ` (${r.modell_nev})` : ""}:\n${hossz ? rovidit(r.valasz, hossz) : r.valasz}\n`;
+      if (r.forrasok.length) t += `\nForrások: ${r.forrasok.join(", ")}\n`;
+      if (kockaModban()) {
+        t += `\nTechnikai adatok: modell: ${r.modell || "–"}`
+          + (r.token ? ` · token: ${r.token.bemenet} + ${r.token.kimenet}` : "") + ` · válaszidő: ${r.ms} ms`
+          + (r.tovabbi.length ? `\nÁtnézett további dokumentumok: ${r.tovabbi.join(", ")}` : "") + "\n";
+      }
+      return t;
+    };
+    const hibaLevel = (kor, egesz, teljes) => {
+      const valasztott = egesz ? korok : korok.filter((r) => r.kor === kor);
+      // A levélhivatkozás hossza korlátos: a levélbe rövidített válasz kerül, a Másolás a teljes szöveget adja.
+      const hossz = teljes ? 0 : Math.max(300, Math.floor(1500 / valasztott.length));
+      const utolso = valasztott[valasztott.length - 1] || {};
+      return "Mi a hiba?\n\n\n\n"
+        + valasztott.map((r, i) => `--- ${valasztott.length > 1 ? `${i + 1}. kérdés-válasz ` : ""}(${r.ido}) ---\n${korSzoveg(r, hossz)}`).join("\n")
+        + `\n---\nszentendrei.hu MI-kereső${utolso.verzio ? `, v${utolso.verzio}` : ""} · ${location.origin}\n`
+        + (teljes ? "" : "(A válasz a levélben rövidítve szerepelhet; a teljes szöveget az oldal Másolás gombja adja.)\n");
+    };
+    const mailtoLink = (szoveg) => `mailto:${HIBA_CIM}?subject=${encodeURIComponent(HIBA_TARGY)}&body=${encodeURIComponent(szoveg.replace(/\n/g, "\r\n"))}`;
+    const vagolapra = async (szoveg) => {
+      try { await navigator.clipboard.writeText(szoveg); return true; } catch (e) { /* régebbi böngésző */ }
+      const t = document.createElement("textarea");
+      t.value = szoveg; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select();
+      let ok = false; try { ok = document.execCommand("copy"); } catch (e) { /* nem sikerült */ }
+      t.remove(); return ok;
+    };
+    const hibaPanel = (gombEl) => {
+      const kor = +gombEl.dataset.hiba;
+      const tarto = gombEl.closest(".hibajegy");
+      let panel = tarto.querySelector(".hiba-panel");
+      if (panel) { panel.hidden = !panel.hidden; gombEl.setAttribute("aria-expanded", !panel.hidden); return; }
+      panel = document.createElement("div");
+      panel.className = "hiba-panel";
+      const tobb = korok.length > 1;
+      panel.innerHTML = `<p>Ha a válasz hibás, hiányos vagy félrevezető, kérjük, írja meg nekünk. A gomb egy előre kitöltett levelet nyit meg
+        az Ön levelezőprogramjában, a <strong>${HIBA_CIM}</strong> címre. A levél elküldése előtt mindent láthat és törölhet belőle;
+        mi az oldalon semmit nem mentünk el.</p>`
+        + (tobb ? `<fieldset class="hiba-mit"><legend>Mit küldjön el?</legend>
+          <label><input type="radio" name="hiba-${kor}" value="egy" checked> Csak ezt a kérdést és választ</label>
+          <label><input type="radio" name="hiba-${kor}" value="mind"> Az egész beszélgetést (${korok.length} kérdés)</label></fieldset>` : "")
+        + `<p class="hiba-gombok"><a class="btn masodlagos" data-level href="#">Levél megnyitása</a>
+          <button class="btn masodlagos" type="button" data-masol>Másolás</button> <span class="hiba-jel" role="status"></span></p>`;
+      tarto.appendChild(panel);
+      gombEl.setAttribute("aria-expanded", "true");
+      const egesz = () => panel.querySelector(`input[name="hiba-${kor}"]:checked`)?.value === "mind";
+      const level = panel.querySelector("[data-level]");
+      const frissitLink = () => { level.href = mailtoLink(hibaLevel(kor, egesz(), false)); };
+      frissitLink();
+      panel.addEventListener("change", frissitLink);
+      level.addEventListener("click", frissitLink); // a kocka mód közben változhatott
+      panel.querySelector("[data-masol]").addEventListener("click", async () => {
+        const ok = await vagolapra(`Címzett: ${HIBA_CIM}\nTárgy: ${HIBA_TARGY}\n\n${hibaLevel(kor, egesz(), true)}`);
+        panel.querySelector(".hiba-jel").textContent = ok
+          ? `Kimásolva. Illessze be egy új levélbe, és küldje a ${HIBA_CIM} címre.`
+          : "A másolás nem sikerült; jelölje ki és másolja a választ kézzel.";
+      });
+    };
     // A [n] hivatkozás kinyitja az összecsukott forráslistát, és odagörget.
     lista.addEventListener("click", (ev) => {
+      const hg = ev.target.closest("[data-hiba]");
+      if (hg) { hibaPanel(hg); return; }
       const ref = ev.target.closest("a.ref");
       if (!ref) return;
       const cel = document.getElementById(ref.getAttribute("href").slice(1));
@@ -392,16 +477,19 @@
     urlap.addEventListener("submit", (ev) => { ev.preventDefault(); kerdez(mezo.value); });
     mezo.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); kerdez(mezo.value); } });
     kerdezz.querySelectorAll("[data-k]").forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); kerdez(a.dataset.k); }));
-    uj.addEventListener("click", () => { elozmeny = []; lista.innerHTML = ""; uj.hidden = true; mezo.focus(); });
+    uj.addEventListener("click", () => { elozmeny = []; korok = []; lista.innerHTML = ""; uj.hidden = true; mezo.focus(); });
     // A beviteli mező a szöveggel együtt nő (legfeljebb kb. 6 sorig), mint egy csevegőablakban.
     const noveszt = () => { mezo.style.height = "auto"; mezo.style.height = Math.min(mezo.scrollHeight, 180) + "px"; };
     mezo.addEventListener("input", noveszt);
     fetch("/api/v1/kerdes/allapot", { cache: "no-store" }).then((r) => r.json()).then((a) => {
       if (!a.elerheto || !a.modellek?.length) return;
       // Modellválasztó a szövegmező alatt; a figyelmeztetés mindig a választott szolgáltatót nevezi meg.
+      // Modellválasztó mindenkinek, ha legalább két modell elérhető; az alapmodell a Claude.
       const valaszto = $("#modellValaszto");
+      modellek = a.modellek;
+      alapModell = a.alapertelmezett || a.modellek[0].kulcs;
       valaszto.innerHTML = a.modellek.map((m) =>
-        `<option value="${esc(m.kulcs)}">${esc(m.nev)}${m.eu ? " (EU)" : ""}</option>`).join("");
+        `<option value="${esc(m.kulcs)}">${esc(m.cimke || m.nev + (m.eu ? " (EU)" : ""))}</option>`).join("");
       try { const v = localStorage.getItem("modell"); if (a.modellek.some((m) => m.kulcs === v)) valaszto.value = v; } catch (e) {}
       const frissit = () => {
         const m = a.modellek.find((x) => x.kulcs === valaszto.value) || a.modellek[0];
