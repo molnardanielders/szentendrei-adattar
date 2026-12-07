@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: EUPL-1.2
 # Napi, titkosított mentés egy másik EU-országban lévő tárhelyre (restic).
-# Mit ment: az adatigénylések nyilvántartását és levelezését (data/adatigenyles) és az adattárat (data/adattar.sqlite).
+# Mit ment: az adatigénylések nyilvántartását és levelezését, a szakértői jelentkezéseket (data/adatigenyles),
+# az MI-kereső költségnyilvántartását (data/kerdes/keret.sqlite) és az adattárat (data/adattar.sqlite).
+# Hová: Hetzner Storage Box (Falkenstein, Németország), SFTP-n; beállítás: deploy/mentes-beallitas.sh.
 # A kód és a nyilvános adat a GitHubon is megvan, azt innen nem kell menteni.
 # A titkosítás a szerveren történik: a mentési tárhely szolgáltatója a tartalmat nem látja.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-: "${MENTES_REPO:?Hiányzik a MENTES_REPO (pl. sftp:felhasznalo@tarhely.example.eu:/szentendrei) az /etc/szentendrei/env fájlból}"
+: "${MENTES_REPO:?Hiányzik a MENTES_REPO (pl. sftp:mentes:./szentendrei, lásd deploy/mentes-beallitas.sh) az /etc/szentendrei/env fájlból}"
 : "${RESTIC_PASSWORD:?Hiányzik a RESTIC_PASSWORD az /etc/szentendrei/env fájlból}"
 export RESTIC_REPOSITORY="$MENTES_REPO" RESTIC_PASSWORD
 
@@ -19,7 +21,7 @@ restic cat config >/dev/null 2>&1 || restic init
 # Az SQLite-fájlokról konzisztens másolat készül, a futó API zavarása nélkül.
 TMP=data/mentes-tmp
 rm -rf "$TMP" && mkdir -p "$TMP"
-for db in data/adatigenyles/allapot.sqlite data/adattar.sqlite; do
+for db in data/adatigenyles/allapot.sqlite data/kerdes/keret.sqlite data/adattar.sqlite; do
   [ -f "$db" ] && sqlite3 "$db" ".backup '$TMP/$(basename "$db")'"
 done
 

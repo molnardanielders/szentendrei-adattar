@@ -48,7 +48,7 @@ mikor változott egy link. Egy futás hibája nem rontja el az adattárat: üres
    ```
 4. A domainszolgáltatónál állítsd a `szentendrei.hu` és `www.szentendrei.hu` A (és AAAA) rekordját a szerver IP-címére.
 5. Írd be az API-kulcsot az `/etc/szentendrei/env` fájlba, majd `systemctl restart szentendrei-api`.
-6. **Mentés másik EU-országba:** rendelj egy kis SFTP-tárhelyet egy másik EU-országban, add meg az `/etc/szentendrei/env` fájlban a `MENTES_REPO` (pl. `sftp:felhasznalo@tarhely.example.eu:/szentendrei`) és a `RESTIC_PASSWORD` értékét, majd a `szentendrei` felhasználó SSH-kulcsát (`sudo -u szentendrei ssh-keygen -t ed25519`) add hozzá a mentési tárhelyhez, és `systemctl enable --now szentendrei-mentes.timer`. A jelszót egy jelszókezelőben is őrizd meg: nélküle a mentés nem állítható vissza.
+6. **Mentés másik EU-országba:** Hetzner Storage Box BX11 (Falkenstein, Németország), a Console-ban bekapcsolt SSH-hozzáféréssel. Rootként: `bash deploy/mentes-beallitas.sh u123456` (a tárhely felhasználónevével; egyszer a tárhely jelszavát kéri, és kiírja a mentés jelszavát – ezt jelszókezelőben is őrizd meg, nélküle a mentés nem állítható vissza), majd `systemctl start szentendrei-mentes.service` és `systemctl enable --now szentendrei-mentes.timer`.
 
 A telepítő a végén lefuttatja a `deploy/adattarolo-beallitas.sh` szkriptet: ez kulcsot készít, amelyet a
 `szentendrei-adatok` tárolóban telepítési kulcsként (deploy key, írási joggal) kell felvenni, majd bekapcsolja az

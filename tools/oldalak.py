@@ -257,6 +257,8 @@ OLDALAK = {
   <h2>Adatfeldolgozók és más szolgáltatók</h2>
   <h3>Tárhely</h3>
   <p>A szerver a RackForest Zrt. budapesti adatközpontjában fut (1132 Budapest, Victor Hugo utca 11.); az adatok az Európai Unióban maradnak.</p>
+  <h3>Mentés</h3>
+  <p>A szerverről naponta titkosított mentés készül a Hetzner Online GmbH németországi (falkensteini) adatközpontjába, hogy egy meghibásodás után vissza tudjuk állítani az adatokat. A mentés a szerveren titkosítódik, a Hetzner a tartalmát nem látja. Látogatói adatot nem tartalmaz (a szervernaplót nem mentjük), csak a hozzánk írt adatigénylési levelezést és a szakértői jelentkezéseket. A régi mentések legkésőbb egy év után törlődnek.</p>
   <h3>Az MI-kereső modelljei</h3>
   <p>Az MI-kereső válaszát alapesetben a Claude írja; a kérdezőmező alatt másik modell is választható; a figyelmeztetés mindig megnevezi a szolgáltatót. A választott szolgáltatóhoz csak a kérdése, a beszélgetés előzménye és a nyilvános dokumentumok részletei jutnak el, az IP-címe és más azonosító nem.</p>
   <ul>
