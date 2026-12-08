@@ -163,6 +163,7 @@
     hatalyos: { mappa: "hatalyos", nev: "Hatályos rendelet" },
     kozterulet: { mappa: "kozteruletek", nev: "Közterület-adat" },
     hulladek: { mappa: "", nev: "Hulladéknaptár" },
+    cegdok: { mappa: "cegdokumentumok", nev: "Városi cég dokumentuma" },
   };
   // Véleményezési határidő: „2026-12-02T16:00” (budapesti idő) – lejárt-e, és hogyan írjuk ki.
   const hataridoSzoveg = (h) => {
@@ -225,7 +226,7 @@
     const render = (q, list) => {
       if (!list.length) {
         return `<p class="sum" tabindex="-1">Nincs találat erre: <strong>${esc(q)}</strong>.</p>
-          <div class="empty-box">Próbáljon rövidebb vagy más szót (pl. „parkolás”, „költségvetés”). A rendeletekben (a hatályosakban is), a határozatokban és a rendelettervezetekben keresünk; az ülések később jönnek.</div>`;
+          <div class="empty-box">Próbáljon rövidebb vagy más szót (pl. „parkolás”, „költségvetés”). A rendeletekben (a hatályosakban is), a határozatokban, a rendelettervezetekben és a városi cégek dokumentumaiban keresünk; az ülések később jönnek.</div>`;
       }
       const items = list.map((t) => {
         const snip = esc(t.reszlet || "").replace(/\[/g, "<mark>").replace(/\]/g, "</mark>");

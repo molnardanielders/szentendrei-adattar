@@ -24,7 +24,7 @@ python -m pipeline.napi || SIKER=$?
 cd "$ADATOK"
 # Csak valódi adatváltozás esetén keletkezik adat-commit (a meta.json is csak ilyenkor változik).
 # Az api/v1/ellenorzes.json (mikor néztük meg a forrásoldalakat) naponta változik, ezért nem számít adatváltozásnak.
-git add -A rendeletek szoveg api ':!api/v1/ellenorzes.json' 2>/dev/null || true
+git add -A rendeletek cegdokumentumok szoveg api ':!api/v1/ellenorzes.json' 2>/dev/null || true
 if ! git diff --cached --quiet; then
   git add -A futasok api/v1/ellenorzes.json 2>/dev/null || true
   UJ=$(python3 -c "import json; d=json.load(open('futasok/$(date -u +%F).json')); r=d['lepesek'].get('rendeletek',{}); print(len(r.get('uj',[])))" 2>/dev/null || echo "?")

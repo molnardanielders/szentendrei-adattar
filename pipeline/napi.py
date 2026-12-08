@@ -10,6 +10,7 @@ import sys
 import traceback
 
 from . import epites, hatalyos, hatarozatok, hulladek_figyelo, kozteruletek, rendeletek, szovegek, tervezetek
+from .cegek import dokumentumok as cegdokumentumok
 from .common import ADATOK, VERSION, log, setup_logging, write_json
 
 
@@ -34,6 +35,11 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("Hatályos rendeletek: %s", e)
             futas["lepesek"]["hatalyos"] = {"hiba": str(e)}
+        try:  # a városi cégek közzétett dokumentumai; egy cég honlapjának hibája ne állítsa meg a futást
+            futas["lepesek"]["cegdokumentumok"] = cegdokumentumok.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Cégdokumentumok: %s", e)
+            futas["lepesek"]["cegdokumentumok"] = {"hiba": str(e)}
         futas["lepesek"]["szovegek"] = szovegek.run()
         futas["lepesek"]["epites"] = epites.run()
         try:  # a térképadat hetente frissül; hibája ne állítsa meg a futást

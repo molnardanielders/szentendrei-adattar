@@ -8,6 +8,7 @@ Kimenet:
   <adattár>/api/v1/rendeletek/<id>.json – egy rendelet, teljes szöveggel
   <adattár>/api/v1/hatarozatok.json   – minden határozat metaadata
   <adattár>/api/v1/hatarozatok/<id>.json – egy határozat, szöveggel (ha a város közzétette)
+  <adattár>/api/v1/cegdokumentumok.json – a városi cégek közzétett dokumentumai (pipeline/cegek)
 """
 import datetime
 import re
@@ -17,7 +18,8 @@ from .common import ADATOK, DB_PATH, SITE_API, VERSION, log, read_json, setup_lo
 
 
 # Mappa a statikus API-ban típusonként.
-MAPPA = {"rendelet": "rendeletek", "hatarozat": "hatarozatok", "tervezet": "tervezetek", "hatalyos": "hatalyos"}
+MAPPA = {"rendelet": "rendeletek", "hatarozat": "hatarozatok", "tervezet": "tervezetek", "hatalyos": "hatalyos",
+         "cegdok": "cegdokumentumok"}  # cegdok: a városi cégek közzétett dokumentumai (pipeline/cegek)
 ROMAI = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9, "X": 10, "XI": 11, "XII": 12}
 
 
@@ -87,6 +89,8 @@ def api_epit(tetelek: list[dict]) -> bool:
         "tervezetek": sum(1 for t in tetelek if t["tipus"] == "tervezet"),
         "hatalyos": sum(1 for t in tetelek if t["tipus"] == "hatalyos"),
         "hatalyos_szoveggel": sum(1 for t in tetelek if t["tipus"] == "hatalyos" and t["szoveg"]),
+        "cegdokumentumok": sum(1 for t in tetelek if t["tipus"] == "cegdok"),
+        "cegdokumentumok_szoveggel": sum(1 for t in tetelek if t["tipus"] == "cegdok" and t["szoveg"]),
         "forrasok": sorted({t["forras"] for t in tetelek}),
         "licenc": "Az adattár adatai CC BY 4.0 licenccel, a forrás megjelölésével szabadon felhasználhatók; a kód licence EUPL-1.2.",
         "licenc_adat": "CC-BY-4.0",
