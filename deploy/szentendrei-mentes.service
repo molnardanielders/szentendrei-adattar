@@ -9,3 +9,6 @@ User=szentendrei
 WorkingDirectory=/srv/szentendrei/repo
 EnvironmentFile=/etc/szentendrei/env
 ExecStart=/srv/szentendrei/repo/deploy/mentes.sh
+# Háttérmunka: alacsonyabb processzor- és lemezprioritás, hogy az API közben is gyors maradjon.
+Nice=10
+IOSchedulingClass=idle
