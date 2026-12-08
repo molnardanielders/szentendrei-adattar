@@ -82,12 +82,73 @@ def kinyer_doc(tartalom: bytes) -> str | None:
     return None
 
 
+def kinyer_xlsx(tartalom: bytes) -> str | None:
+    """Excel-tábla (.xlsx) → szöveg, munkalaponként, soronként tabulátorral; külső csomag nélkül."""
+    try:
+        z = zipfile.ZipFile(io.BytesIO(tartalom))
+        nevek = z.namelist()
+        if "xl/workbook.xml" not in nevek:
+            return None
+        kozos = []
+        if "xl/sharedStrings.xml" in nevek:
+            xml = z.read("xl/sharedStrings.xml").decode("utf-8", "replace")
+            kozos = [unescape("".join(re.findall(r"<t[^>]*>([^<]*)</t>", si)))
+                     for si in re.findall(r"<si>(.*?)</si>", xml, re.S)]
+        lapok = []
+        for nev in sorted(n for n in nevek if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)):
+            xml = z.read(nev).decode("utf-8", "replace")
+            sorok = []
+            for sor in re.findall(r"<row[^>]*>(.*?)</row>", xml, re.S):
+                cellak = []
+                for attr, belso in re.findall(r"<c([^>]*)>(.*?)</c>", sor, re.S):
+                    v = re.search(r"<v>([^<]*)</v>", belso)
+                    if 't="s"' in attr and v:
+                        i = int(v.group(1))
+                        cellak.append(kozos[i] if i < len(kozos) else "")
+                    elif 't="inlineStr"' in attr:
+                        cellak.append(unescape("".join(re.findall(r"<t[^>]*>([^<]*)</t>", belso))))
+                    elif v:
+                        cellak.append(unescape(v.group(1)))
+                if any(c.strip() for c in cellak):
+                    sorok.append("\t".join(cellak))
+            lapok.append("\n".join(sorok))
+        return "\f".join(lapok).strip()
+    except (zipfile.BadZipFile, KeyError, ValueError):
+        return None
+
+
+OCR_ESZKOZOK = ("pdftoppm", "tesseract")
+
+
+def ocr_elerheto() -> bool:
+    return all(shutil.which(e) for e in OCR_ESZKOZOK)
+
+
+def kinyer_ocr(tartalom: bytes, max_oldal: int) -> tuple[str, int]:
+    """Szkennelt PDF szövegfelismeréssel (poppler + tesseract, magyar nyelv). Visszaad: (szöveg, feldolgozott oldalak).
+
+    Legfeljebb max_oldal oldalt dolgoz fel; a gép kímélése miatt a hívó futásonként korlátozza az oldalszámot."""
+    if not ocr_elerheto() or max_oldal <= 0:
+        return "", 0
+    oldalak = []
+    with tempfile.TemporaryDirectory() as d:
+        be = Path(d) / "be.pdf"
+        be.write_bytes(tartalom)
+        subprocess.run(["pdftoppm", "-r", "200", "-gray", "-png", "-l", str(max_oldal), str(be), str(Path(d) / "o")],
+                       capture_output=True, timeout=1800)
+        for kep in sorted(Path(d).glob("o-*.png"), key=lambda p: int(p.stem.split("-")[-1])):
+            r = subprocess.run(["tesseract", str(kep), "-", "-l", "hun"], capture_output=True, timeout=600)
+            oldalak.append(r.stdout.decode("utf-8", "replace").strip())
+    return "\f".join(oldalak), len(oldalak)
+
+
 def kinyer_barmi(tartalom: bytes) -> str | None:
-    """PDF, DOCX vagy DOC → szöveg; None, ha a formátum nem alakítható (vagy nincs hozzá átalakító)."""
+    """PDF, DOCX, XLSX vagy DOC → szöveg; None, ha a formátum nem alakítható (vagy nincs hozzá átalakító)."""
     if tartalom.startswith(b"%PDF"):
         return kinyer(tartalom)
     if tartalom.startswith(b"PK"):
-        return kinyer_docx(tartalom)
+        szoveg = kinyer_docx(tartalom)
+        return szoveg if szoveg is not None else kinyer_xlsx(tartalom)
     if tartalom.startswith(b"\xd0\xcf\x11\xe0"):
         return kinyer_doc(tartalom)
     return None

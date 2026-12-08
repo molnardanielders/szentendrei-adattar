@@ -170,10 +170,12 @@ OLDALAK = {
         <label for="tipus">Miben keressünk:</label>
         <select id="tipus" name="tipus" form="keresoForm">
           <option value="">Mindenben</option>
-          <option value="rendelet">Rendeletek (2026)</option>
+          <option value="rendelet">Rendeletek (2004-től)</option>
           <option value="hatalyos">Hatályos rendeletek</option>
           <option value="hatarozat">Határozatok</option>
           <option value="tervezet">Rendelettervezetek</option>
+          <option value="ulesanyag">Ülésanyagok (előterjesztések, jegyzőkönyvek)</option>
+          <option value="cegdok">Városi cégek dokumentumai</option>
         </select>
       </div>
     </div>
@@ -193,7 +195,7 @@ OLDALAK = {
       <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/hatalyos-rendeletek"><strong>Hatályos rendeletek</strong></a><span class="src-what">A ma érvényes rendeletek listája, a korábbi évekből is (a legrégebbi 2001-es); a szövegük a Nemzeti Jogszabálytárból vagy a város fájlmegosztójáról.</span><span class="src-what" data-ellenorzes="hatalyos"></span></td><td><span class="pill be">Bekötve</span></td><td><a href="/adattar/hatalyos" data-darab="hatalyos">megnézem</a></td></tr>
       <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/hatarozatok/2026-os-hatarozatok"><strong>Képviselő-testületi határozatok, 2003-tól</strong></a><span class="src-what">A testület döntései (és a 2020–2021-es veszélyhelyzeti polgármesteri döntések): számuk, tárgyuk, dátumuk és szövegük. A város évfolyamonként közli a határozatok címét, a szövegüket pedig egy fájlmegosztó-mappában; mindkettőt bekötöttük. A tárgyévet naponta, a korábbiakat hetente nézzük meg; a régebbi évfolyamok szövege fokozatosan, éjszakánként töltődik le. Ahol a mappában sincs fájl, csak a tárgy kereshető.</span><span class="src-what" data-ellenorzes="hatarozatok"></span></td><td><span class="pill be">Bekötve</span></td><td><a href="/adattar/hatarozatok" data-darab="hatarozatok">megnézem</a></td></tr>
       <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/tarsadalmi-vitara-bocsatott-rendelettervezetek"><strong>Társadalmi vitára bocsátott rendelettervezetek</strong></a><span class="src-what">A még el nem fogadott rendeletek tervezete, a véleményezési határidővel és a vélemények címzettjével; a lekerült tervezeteket is megőrizzük.</span><span class="src-what" data-ellenorzes="tervezetek"></span></td><td><span class="pill be">Bekötve</span></td><td><a href="/adattar/tervezetek" data-darab="tervezetek">megnézem</a></td></tr>
-      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/kepviselo-testulet/testuleti-ulesek"><strong>Testületi és bizottsági ülések anyagai</strong></a><span class="src-what">Meghívók, előterjesztések, jegyzőkönyvek és interpellációk a város fájlmegosztójáról (2013-tól, kb. 2550 fájl). Egyelőre saját archívumba mentjük őket, hogy akkor is megmaradjanak, ha a forrásból eltűnnek; a szövegük kereshetővé tétele a következő lépés.</span><span class="src-what" data-ellenorzes="ulesanyagok"></span></td><td><span class="pill reszben">Részben</span></td><td>–</td></tr>
+      <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/kepviselo-testulet/testuleti-ulesek"><strong>Testületi és bizottsági ülések anyagai</strong></a><span class="src-what">Meghívók, előterjesztések, jegyzőkönyvek és interpellációk a város fájlmegosztójáról (2013-tól, kb. 2550 fájl, sok ZIP-ben). Saját archívumba mentjük őket, kibontjuk, és a szövegüket kereshetővé tesszük – a szkennelt anyagokat szövegfelismeréssel; a feldolgozás éjszakánként halad, a legfrissebb évektől. A szöveget változtatás nélkül közöljük, ahogy a város közzétette; ha egy anyagban jogellenesen közzétett személyes adat szerepel, a „Személyes adatot jelzek” gombbal jelezheti (lásd az <a href="/adatkezeles#ulesanyagok">adatkezelési tájékoztatót</a>).</span><span class="src-what" data-ellenorzes="ulesdokumentumok"></span><span class="src-what" data-ellenorzes="ulesanyagok"></span></td><td><span class="pill reszben">Részben</span></td><td>–</td></tr>
       <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/kepviselo-testulet"><strong>Képviselő-testület</strong></a><span class="src-what">Képviselők, bizottságok, tisztségviselők – a közfeladatot ellátók nyilvános adatai.</span></td><td><span class="pill terv">Tervezett</span></td><td>–</td></tr>
       <tr><td><strong>Testületi ülések videói</strong><span class="src-what">Leirat készül belőlük, a lakossági felszólalók neve nélkül.</span></td><td><span class="pill terv">Tervezett</span></td><td>–</td></tr>
       <tr><td><a href="https://njt.jog.gov.hu/"><strong>Nemzeti Jogszabálytár</strong></a><span class="src-what">A hatályos rendeletek egységes szerkezetű szövege, a módosításokat jelző lábjegyzetekkel; hetente frissítjük.</span></td><td><span class="pill be">Bekötve</span></td><td>–</td></tr>
@@ -224,7 +226,8 @@ OLDALAK = {
       <tr><td><a href="/api/v1/hatalyos.json"><code>/api/v1/hatalyos.json</code></a></td><td>A ma hatályos rendeletek (a város listája szerint), a Jogszabálytár időállapotával (<code>idoallapot</code>); egy rendelet egységes szerkezetű szövege: <code>/api/v1/hatalyos/&lt;id&gt;.json</code>.</td></tr>
       <tr><td><a href="/api/v1/tervezetek.json"><code>/api/v1/tervezetek.json</code></a></td><td>A társadalmi vitára bocsátott rendelettervezetek: tárgy, ülésnap, véleményezési határidő (<code>hatarido</code>, budapesti idő), a vélemények címzettje.</td></tr>
       <tr><td><a href="/api/v1/kozteruletek.json"><code>/api/v1/kozteruletek.json</code></a></td><td>Szentendre közterületei: név, csatlakozó közterületek, egyirányúság az OpenStreetMap szerint (<code>egyiranyu_osm</code>, nem hivatalos), és hogy szerepel-e a város közterület-jegyzékében (<code>varosi_jegyzek</code>). Licenc: ODbL 1.0, © OpenStreetMap-közreműködők.</td></tr>
-      <tr><td><a href="/api/v1/kereses?q=parkol%C3%A1s"><code>/api/v1/kereses?q=…</code></a></td><td>Teljes szöveges keresés (ékezet nélkül is), legfeljebb 50 találat (<code>limit</code>); csak egy típusban: <code>tipus=rendelet</code>, <code>tipus=hatarozat</code>, <code>tipus=hatalyos</code>, <code>tipus=tervezet</code> vagy <code>tipus=cegdok</code>.</td></tr>
+      <tr><td><a href="/api/v1/kereses?q=parkol%C3%A1s"><code>/api/v1/kereses?q=…</code></a></td><td>Teljes szöveges keresés (ékezet nélkül is), legfeljebb 50 találat (<code>limit</code>); csak egy típusban: <code>tipus=rendelet</code>, <code>tipus=hatarozat</code>, <code>tipus=hatalyos</code>, <code>tipus=tervezet</code>, <code>tipus=cegdok</code> vagy <code>tipus=ulesanyag</code>.</td></tr>
+      <tr><td><a href="/api/v1/ulesdokumentumok.json"><code>/api/v1/ulesdokumentumok.json</code></a></td><td>A testületi és bizottsági ülések anyagai (szöveg nélkül): testület vagy bizottság (<code>testulet</code>), ülésnap (<code>datum</code>, ha ismert, különben <code>ules_honap</code>), a forrás (<code>url</code>, ZIP-nél a ZIP-en belüli útvonal: <code>belso_ut</code>). Egy anyag a szövegével: <code>/api/v1/ulesdokumentumok/&lt;id&gt;.json</code>. A szöveg változtatás nélkül, ahogy a város közzétette.</td></tr>
       <tr><td><code>forras_elerhetetlen</code>, <code>forrasbol_eltunt</code>, <code>sajat_masolat</code></td><td>Ha egy dokumentum eredetije már nem érhető el a forrásnál (dátum: mióta), vagy a forrás már nem sorolja fel (dátum: mióta), a tétel mellett ezek a mezők jelzik; a <code>sajat_masolat</code> a saját archivált másolatunk napja, ebből származik a szöveg.</td></tr>
       <tr><td><a href="/api/v1/ellenorzes.json"><code>/api/v1/ellenorzes.json</code></a></td><td>Forrásonként a legutóbbi ellenőrzés napja (<code>forrasok</code>), akkor is, ha az adat nem változott.</td></tr>
       <tr><td><a href="/api/v1/docs"><code>/api/v1/docs</code></a></td><td>Az élő API interaktív leírása (OpenAPI).</td></tr>
@@ -237,10 +240,9 @@ OLDALAK = {
   <p>Kérjük, ne terhelje túl a szervert: ha sokat kérdez, töltse le inkább a git-tárolót. A forráskód az <a href="https://github.com/molnardanielders/szentendrei-adattar">EUPL-1.2</a> nyílt licenc alatt bárkinek szabadon átvehető, más településre is.</p>
 </div>"""),
 
-    "adatkezeles.html": ("Adatkezelési tájékoztató", "Milyen adatot kezel a szentendrei.hu a látogatókról, és milyen jogaid vannak.",
+    "adatkezeles.html": ("Adatkezelési tájékoztató", "Milyen adatot kezel a szentendrei.hu a látogatókról, és milyen jogai vannak.",
                          """<div class="wrap page">
   <h1>Adatkezelési tájékoztató</h1>
-  <p class="draft">Tervezet, jogi átnézés alatt. Hatályos: az oldal indulásától.</p>
   <h2>Röviden</h2>
   <p>Nem kell regisztrálnia, nem használunk sütit, nem mérjük a látogatottságot külső szolgáltatóval, és nem töltünk be semmit más szerverről (a betűtípusokat is magunk szolgáljuk ki). A keresett szavakat és az MI-keresőnek feltett kérdéseket nem tároljuk.</p>
   <h2>Az adatkezelő</h2>
@@ -277,6 +279,15 @@ OLDALAK = {
   <p>A szentendrei.hu forráskódja és nyilvános adattára két helyen is elérhető: a <a href="https://github.com/molnardanielders">GitHubon</a> (GitHub Inc., a Microsoft leányvállalata, USA) és tükörként a <a href="https://codeberg.org/molnardanielders">Codebergen</a> (Codeberg e.V., Berlin, Németország). Ezekre a tárolókra csak nyilvános dokumentumok, a belőlük készült adatok és a program kódja kerül; a látogatók adatai (keresések, kérdések, naplók) nem. Ha a tárolókat felkeresi, ott az adott szolgáltató saját adatkezelési tájékoztatója vonatkozik Önre. A változtatások mellett az üzemeltető neve szerepel.</p>
   <h2>A közzétett dokumentumokban szereplő személyek</h2>
   <p>A forrásdokumentumokban nevek is szerepelhetnek. A közfeladatot ellátók (polgármester, képviselők, hivatali vezetők) feladatkörükkel összefüggő adatai közérdekből nyilvánosak. Más magánszemélyek nevét a később készülő ülésleiratokban nem közöljük, szerepükkel jelöljük őket. Ha úgy látja, hogy Önről olyan adat jelenik meg, aminek nem kellene, írjon nekünk, és soron kívül intézkedünk.</p>
+  <h3 id="ulesanyagok">A testületi és bizottsági ülések anyagai</h3>
+  <p>Az önkormányzat a nyilvános ülések meghívóit, előterjesztéseit és jegyzőkönyveit a saját fájlmegosztóján közzéteszi; ezek a törvény szerint közérdekű vagy közérdekből nyilvános adatok, amelyek szabadon megismerhetők és terjeszthetők. Mi ezeket <strong>változtatás nélkül</strong>, a város közzétételével azonos tartalommal tesszük kereshetővé, mindig a forrás linkjével. Nem takarunk ki belőlük semmit, mert az az átláthatóságot csorbítaná; a kitakarás a közzétevő önkormányzat feladata.</p>
+  <p>Ha egy ilyen anyagban magánszemély személyes adata szerepel, azt a városi közzétételből vesszük át; ebben az esetben a kezelés célja a közügyek átláthatósága, jogalapja a jogos érdek (GDPR 6. cikk (1) bekezdés f) pont). A neveket nem emeljük ki külön mezőbe, és névlistát vagy személyre szűrést nem készítünk.</p>
+  <ul>
+    <li><b>Ha jogellenesen közzétett személyes adatot talál</b> (például egy kitakarás elmaradt), a dokumentum alatti „Személyes adatot jelzek” gombbal, vagy a <a href="mailto:johogy@szentendrei.hu">johogy@szentendrei.hu</a> címen jelezheti. A dokumentumot <strong>3 munkanapon belül</strong> levesszük a nyilvános oldalról, és ha a jelzés megalapozott, értesítjük az önkormányzatot is, hogy a saját közzétételét javíthassa. A jelző adatait csak az ő hozzájárulásával adjuk tovább; a gombbal a levél másolatát maga is elküldheti a város jegyzőjének.</li>
+    <li><b>Ha a város levesz vagy kicserél egy anyagot</b>, mi is követjük: a levett anyag a nyilvános oldalon nem jelenik meg tovább, a kicserélt (például kitakart) változat szövege lép a régi helyébe.</li>
+    <li>A levett anyagok eredeti fájlját a saját archívumunkban megőrizzük, de nyilvánosan nem tesszük elérhetővé.</li>
+  </ul>
+  <p>A jelzéseket a jelzés kezeléséhez használjuk, és az ügy lezárása után legfeljebb egy évig őrizzük.</p>
   <h2>Az Ön jogai</h2>
   <p>Kérhet tájékoztatást arról, milyen adatát kezeljük, kérheti a helyesbítését, törlését vagy kezelésének korlátozását, és tiltakozhat a kezelés ellen. Írjon a fenti címre; egy hónapon belül válaszolunk.</p>
   <p>Panaszt tehet a Nemzeti Adatvédelmi és Információszabadság Hatóságnál (1055 Budapest, Falk Miksa utca 9–11.; postacím: 1363 Budapest, Pf. 9.; <a href="https://naih.hu">naih.hu</a>), és bírósághoz is fordulhat.</p>
@@ -295,6 +306,7 @@ OLDALAK = {
   </dl>
   <h2>A tartalomról</h2>
   <p>Az oldal nyilvánosan elérhető önkormányzati dokumentumokat gyűjt, rendez és tesz kereshetővé. A gépi feldolgozás tévedhet; jogi, pénzügyi vagy hivatalos ügyben mindig a hivatkozott eredeti dokumentum az irányadó. Ha hibát talál, írjon nekünk.</p>
+  <p>Az ülésanyagokat változtatás nélkül közöljük, ahogy a város közzétette. Ha bennük olyan személyes adat szerepel, amelynek nem kellene nyilvánosnak lennie, a dokumentum alatti gombbal jelezheti nekünk és az önkormányzatnak is: így a jelzések az önkormányzati közzétételek minőségét is segítik (részletek az <a href="/adatkezeles#ulesanyagok">adatkezelési tájékoztatóban</a>).</p>
 </div>"""),
 }
 

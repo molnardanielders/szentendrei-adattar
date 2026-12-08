@@ -6,7 +6,7 @@ set -euo pipefail
 : "${REPO_URL:?Add meg a REPO_URL változót (a git tároló címe).}"
 
 apt-get update && apt-get -y upgrade
-apt-get install -y git python3-venv python3-pip ufw unattended-upgrades fail2ban restic sqlite3 antiword \
+apt-get install -y git python3-venv python3-pip ufw unattended-upgrades fail2ban restic sqlite3 antiword tesseract-ocr tesseract-ocr-hun poppler-utils \
   debian-keyring debian-archive-keyring apt-transport-https curl gpg
 
 # Automatikus biztonsági frissítések

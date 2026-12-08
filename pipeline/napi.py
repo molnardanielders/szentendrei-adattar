@@ -10,7 +10,7 @@ import sys
 import traceback
 
 from . import (epites, forrasfigyelo, hatalyos, hatarozatok, hulladek_figyelo, kozteruletek, rendeletek, szovegek,
-               tervezetek, ulesanyagok)
+               tervezetek, ulesanyagok, ulesdokumentumok)
 from .cegek import dokumentumok as cegdokumentumok
 from .common import ADATOK, VERSION, log, setup_logging, write_json
 
@@ -42,6 +42,16 @@ def main() -> int:
             log.error("Cégdokumentumok: %s", e)
             futas["lepesek"]["cegdokumentumok"] = {"hiba": str(e)}
         futas["lepesek"]["szovegek"] = szovegek.run()
+        try:  # a testületi és bizottsági ülések anyagai az archívumba (futásonként néhány GB, lemezvédelemmel)
+            futas["lepesek"]["ulesanyagok"] = ulesanyagok.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Ülésanyagok: %s", e)
+            futas["lepesek"]["ulesanyagok"] = {"hiba": str(e)}
+        try:  # ... és a szövegük (ZIP-kibontás, szövegkinyerés, OCR korlátozott oldalszámmal)
+            futas["lepesek"]["ulesdokumentumok"] = ulesdokumentumok.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Ülésdokumentumok: %s", e)
+            futas["lepesek"]["ulesdokumentumok"] = {"hiba": str(e)}
         futas["lepesek"]["epites"] = epites.run()
         try:  # a térképadat hetente frissül; hibája ne állítsa meg a futást
             futas["lepesek"]["kozteruletek"] = kozteruletek.run()
@@ -53,11 +63,6 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("Hulladéknaptár-figyelő: %s", e)
             futas["lepesek"]["hulladeknaptar"] = {"hiba": str(e)}
-        try:  # a testületi és bizottsági ülések anyagai az archívumba (futásonként néhány GB, lemezvédelemmel)
-            futas["lepesek"]["ulesanyagok"] = ulesanyagok.run()
-        except Exception as e:  # noqa: BLE001
-            log.error("Ülésanyagok: %s", e)
-            futas["lepesek"]["ulesanyagok"] = {"hiba": str(e)}
         futas["siker"] = True
     except Exception as e:  # noqa: BLE001
         log.error("A napi futás megszakadt: %s", e)

@@ -12,7 +12,7 @@ mennyire lehet egy-egy adatra támaszkodni.
 | --- | --- | --- | --- | --- | --- |
 | [Önkormányzati rendeletek 2004-től](#onkormanyzati-rendeletek) | Szentendre (szentendre.hu, Nextcloud; 2004–2025: archiv.szentendre.hu) | HTML-lista + PDF/DOC/DOCX | tárgyév naponta, korábbiak hetente | igen | a régi Word-fájlokhoz antiword kell a szerveren |
 | [Képviselő-testületi határozatok 2003-tól](#kepviselo-testuleti-hatarozatok) | Szentendre (szentendre.hu, Nextcloud-mappák) | HTML-lista + mappalista (WebDAV) + PDF | tárgyév és előző év naponta, korábbiak hetente | igen | kb. 45 határozatnak a mappában sincs fájlja |
-| [Testületi és bizottsági ülésanyagok](#testuleti-es-bizottsagi-ulesanyagok) | Szentendre (Nextcloud-megosztások) | WebDAV-lista + fájlok (főleg ZIP és PDF) | naponta, futásonként legfeljebb 3 GB | igen | a szövegük még nem kereshető |
+| [Testületi és bizottsági ülésanyagok](#testuleti-es-bizottsagi-ulesanyagok) | Szentendre (Nextcloud-megosztások) | WebDAV-lista + fájlok (főleg ZIP és PDF), kibontás, OCR | naponta, futásonként 3 GB letöltés, 150 fájl feldolgozás, 300 OCR-oldal | igen | a feldolgozás hetekig tart; az ülés és a határozat még nincs összekapcsolva |
 | [Rendelettervezetek](#rendelettervezetek) | Szentendre | HTML-oldal + PDF | naponta | igen | – |
 | [Hatályos rendeletek](#hatalyos-rendeletek) | Szentendre + Nemzeti Jogszabálytár | HTML-lista + NJT-oldal | lista naponta, szöveg hetente | igen (NJT-oldal is) | ahol a város nem az NJT-re linkel, ott a PDF a forrás |
 | [Közterületek](#kozteruletek-openstreetmap) | OpenStreetMap + a 2/2019. rendelet melléklete | Overpass API | hetente | a nyers OSM-válasz igen | az egyirányúság nem hivatalos adat |
@@ -62,7 +62,15 @@ Minden forrásra érvényes:
 - **Frissítés:** naponta a lista; letöltés futásonként legfeljebb 3 GB (`ULESANYAG_NAPI_GB`), így a teljes állomány kb. 10 éjszaka.
 - **Lemezvédelem:** `archiv.lemez_engedi`: nem tölt le, ha 10 GB-nál kevesebb maradna szabadon, vagy a lemez 85% fölé telne; ilyenkor riaszt, és bővítés után magától folytatja.
 - **Ellenőrzés:** `tests/test_ulesanyagok.py`.
-- **Ismert hiányok:** a ZIP-ekben lévő előterjesztések és a jegyzőkönyvek szövege még nem kereshető (következő lépés: kibontás és szövegkinyerés, az ülésekhez és a határozatokhoz kapcsolva); a videók nincsenek archiválva.
+- **Szöveg:** `pipeline/ulesdokumentumok.py`: minden archivált fájlból, ZIP-nél a ZIP minden fájljából (a ZIP-ben lévő ZIP-pel együtt, a régi DOS-kódolású ékezetes nevekkel) egy „ulesanyag” dokumentum lesz: testület vagy bizottság, ülésnap (az útvonalból), a fájlnévből készített cím, a forrás linkje és a ZIP-en belüli útvonal (`belso_ut`). Formátumok: PDF, DOCX, XLSX, DOC; a szkennelt PDF-et szövegfelismeréssel (poppler + tesseract, magyar nyelv) dolgozzuk fel, futásonként legfeljebb 300 oldalt. A ZIP-et az archívumból olvassuk, lemezre nem bontjuk ki. Ha a város kicseréli a fájlt, az új változat dokumentumai lépnek a régiek helyére.
+- **Közlés változtatás nélkül, négy biztosítékkal** (döntés: 2026-12-08). A város közzétételét nem takarjuk ki: ha jogszerűen tette közzé, az szabadon terjeszthető, a kitakarás az átláthatóságot csorbítaná. A NAIH szerint viszont a védett személyes adat attól, hogy közzétették, nem válik nyilvánossá, és a saját újraközlésünkért mi felelünk (GDPR, jogos érdek). Ezért:
+  1. Minden ülésanyag mellett: „A város által közzétett formában, változtatás nélkül”, a forrás linkjével.
+  2. „Személyes adatot jelzek” gomb: előre kitöltött levél nekünk, választhatóan másolatban a város jegyzőjének (az adatvédelmi tisztviselő elérhetőségét a város honlapján nem találtuk; ha meglesz, arra cseréljük). Jelzésre 3 munkanapon belül elrejtjük (`python -m pipeline.rejtes elrejt <azonosító>`, azonnal hat), megalapozott jelzésnél értesítjük a várost; a jelző adatait csak hozzájárulással adjuk tovább.
+  3. Ha a város levesz egy ülésanyagot, nyilvánosan mi sem mutatjuk tovább (a többi dokumentumtípustól eltérően: ott a saját másolat látszik), mert a levétel oka adatvédelmi javítás is lehet; nálunk megmarad, és a forrásfigyelő riaszt.
+  4. A nevekből nem készítünk külön mezőt, névlistát vagy személyre szűrést. Az MI-kereső magánszemély nevét nem írja le.
+  Ezzel az oldal hibajelző csatorna is: a jelzésekből az önkormányzat a saját közzétételeit javíthatja. Az adatkezelési tájékoztató ezt leírja; a szöveg jogi átnézése nyitott feladat.
+- **Nyilvánosság és git:** a dokumentumlista (`ulesdokumentumok/`) a nyilvános adattárban van, a szöveg (`szoveg/ules-*`, `api/v1/ulesdokumentumok/`) nem kerül a gitbe: az archívumból újra előáll, és egy elrejtett dokumentum szövege így a git-történetben sem marad meg.
+- **Ismert hiányok:** az előterjesztés és a határozat, illetve a jegyzőkönyv és az ülés összekapcsolása, az ülésnézet és az Adattár-fül a következő lépés; a videók nincsenek archiválva.
 
 ## Rendelettervezetek
 
@@ -133,5 +141,8 @@ Minden forrásra érvényes:
 - [ ] A riasztó levél éles küldéséhez postafiók és `RIASZTAS_*` beállítás kell a szerveren.
 - [x] A rendeletek és határozatok mellékletei is az archívumba kerülnek (kb. 3150 fájl, futásonként 300) (2026-12-08).
 - [ ] A szerver lemezét bővíteni kell (kb. 44 GB kell most, évente +4–5 GB; javaslat: 100 GB).
-- [ ] Az ülésanyagok és a mellékletek szövegének kereshetővé tétele.
+- [x] Az ülésanyagok szövegének kereshetővé tétele, biztosítékokkal és jelzőgombbal (2026-12-08).
+- [ ] A mellékletek szövegének kereshetővé tétele (archiválva már vannak).
+- [ ] Az ülésanyagok adatkezelési szövegének jogi átnézése; a város adatvédelmi tisztviselőjének elérhetősége.
+- [ ] A szerveren az OCR-hez: `tesseract-ocr tesseract-ocr-hun poppler-utils` (a `deploy/telepites.sh` már tartalmazza).
 - [x] A szerveren telepíteni kell az antiword-öt a régi .doc rendeletekhez (`deploy/telepites.sh` már tartalmazza).

@@ -9,6 +9,11 @@ Kimenet:
   <adattár>/api/v1/hatarozatok.json   – minden határozat metaadata
   <adattár>/api/v1/hatarozatok/<id>.json – egy határozat, szöveggel (ha a város közzétette)
   <adattár>/api/v1/cegdokumentumok.json – a városi cégek közzétett dokumentumai (pipeline/cegek)
+  <adattár>/api/v1/ulesdokumentumok.json – a testületi és bizottsági ülések anyagai (pipeline/ulesdokumentumok)
+
+Elrejtés: a data/rejtett.json-ban felsorolt dokumentumok (személyesadat-jelzés után, pipeline/rejtes.py) és azok az
+ülésanyagok, amelyeket a város levett vagy nem érhetők el, nem kerülnek a nyilvános adattárba és API-ba; az
+archívumban megmaradnak. A már kiírt, de elrejtett dokumentumok API-fájlja törlődik.
 """
 import datetime
 import json
@@ -16,12 +21,14 @@ import re
 import sqlite3
 
 from . import archiv
-from .common import ADATOK, DB_PATH, SITE_API, VERSION, log, read_json, setup_logging, write_json
+from .common import ADATOK, DATA, DB_PATH, SITE_API, VERSION, log, read_json, setup_logging, write_json
 
 
 # Mappa a statikus API-ban típusonként.
 MAPPA = {"rendelet": "rendeletek", "hatarozat": "hatarozatok", "tervezet": "tervezetek", "hatalyos": "hatalyos",
-         "cegdok": "cegdokumentumok"}  # cegdok: a városi cégek közzétett dokumentumai (pipeline/cegek)
+         "cegdok": "cegdokumentumok",  # cegdok: a városi cégek közzétett dokumentumai (pipeline/cegek)
+         "ulesanyag": "ulesdokumentumok"}  # a testületi és bizottsági ülések anyagai (pipeline/ulesdokumentumok)
+REJTETT = DATA / "rejtett.json"
 ROMAI = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9, "X": 10, "XI": 11, "XII": 12}
 
 
@@ -34,24 +41,34 @@ def datum_szovegbol(szam: str, szoveg: str) -> str:
     return f"{ev}-{ROMAI[m.group(1)]:02d}-{int(m.group(2)):02d}"
 
 
-JELZES_MEZOK = ("forras_elerhetetlen", "forrasbol_eltunt", "sajat_masolat")
+# A keresési találatban is kellő mezők a típus-közös oszlopokon túl (az SQLite „extra” oszlopa, JSON-ban).
+EXTRA_MEZOK = ("forras_elerhetetlen", "forrasbol_eltunt", "sajat_masolat", "testulet", "belso_ut", "ules_honap")
 
 
 def forras_allapot(t: dict, elerhetetlen: dict) -> dict:
     """Ha a forrás már nem érhető el, vagy a tétel eltűnt a forrás listájáról: jelzés és a saját másolatunk napja."""
-    e = elerhetetlen.get(t["id"])
+    kulcs = t.get("fajl_id") or t["id"]  # az ülésanyagnál az archivált fájl (pl. a ZIP) azonosítója számít
+    e = elerhetetlen.get(kulcs)
     if e:
         t["forras_elerhetetlen"] = e["elerhetetlen_ota"]
     if t.get("forras_elerhetetlen") or t.get("forrasbol_eltunt"):
-        valt = archiv.valtozatok(t["id"])
+        valt = archiv.valtozatok(kulcs)
         if valt:
             t["sajat_masolat"] = valt[-1]["letoltve"][:10]
     return t
 
 
-def osszegyujt() -> list[dict]:
+def rejtve(t: dict, rejtett: dict) -> bool:
+    """Nyilvánosan elrejtendő-e: jelzés miatt elrejtettük, vagy a város levette / nem érhető el az ülésanyag."""
+    if t["id"] in rejtett or (t.get("fajl_id") and t["fajl_id"] in rejtett):
+        return True
+    return t["tipus"] == "ulesanyag" and bool(t.get("forrasbol_eltunt") or t.get("forras_elerhetetlen"))
+
+
+def osszegyujt(rejtett_db: list | None = None) -> list[dict]:
     tetelek = []
     elerhetetlen = read_json(ADATOK / "figyelo" / "elerhetetlen.json", {})
+    rejtett = read_json(REJTETT, {})
     for mappa in MAPPA.values():
         for path in sorted((ADATOK / mappa).glob("*.json")):
             if path.name.startswith("_"):
@@ -61,7 +78,12 @@ def osszegyujt() -> list[dict]:
                 t = dict(t, szoveg=txt.read_text(encoding="utf-8") if txt.exists() else "")
                 if not t.get("datum") and t["szoveg"] and "/" in t["szam"]:
                     t["datum"] = datum_szovegbol(t["szam"], t["szoveg"])
-                tetelek.append(forras_allapot(t, elerhetetlen))
+                t = forras_allapot(t, elerhetetlen)
+                if rejtve(t, rejtett):
+                    if rejtett_db is not None:
+                        rejtett_db.append(t["id"])
+                    continue
+                tetelek.append(t)
     return tetelek
 
 
@@ -73,14 +95,14 @@ def sqlite_epit(tetelek: list[dict]) -> None:
         CREATE TABLE dokumentum (
           id TEXT PRIMARY KEY, tipus TEXT, szam TEXT, datum TEXT, cim TEXT,
           url TEXT, mellekletek TEXT, temak TEXT, forras TEXT, szoveg TEXT,
-          forras_jelzes TEXT  -- JSON: forras_elerhetetlen / forrasbol_eltunt / sajat_masolat, vagy üres
+          extra TEXT  -- JSON: EXTRA_MEZOK (forrásjelzés, ülésanyagnál testület és ZIP-beli útvonal), vagy üres
         );
         CREATE VIRTUAL TABLE kereso USING fts5(
           id UNINDEXED, cim, temak, szoveg, tokenize = 'unicode61 remove_diacritics 2'
         );
     """)
     for t in tetelek:
-        jelzes = {k: t[k] for k in JELZES_MEZOK if t.get(k)}
+        jelzes = {k: t[k] for k in EXTRA_MEZOK if t.get(k)}
         con.execute("INSERT INTO dokumentum VALUES (?,?,?,?,?,?,?,?,?,?,?)", (
             t["id"], t["tipus"], t["szam"], t["datum"], t["cim"], t["url"],
             "\n".join(t["mellekletek"]), " ".join(t["temak"]), t["forras"], t["szoveg"],
@@ -91,7 +113,7 @@ def sqlite_epit(tetelek: list[dict]) -> None:
     tmp.replace(DB_PATH)  # atomikus csere: a futó API sosem lát félkész adatbázist
 
 
-def api_epit(tetelek: list[dict]) -> bool:
+def api_epit(tetelek: list[dict], rejtett_db: int = 0) -> bool:
     valtozott = False
     for tipus, mappa in MAPPA.items():
         sajat = [t for t in tetelek if t["tipus"] == tipus]
@@ -99,6 +121,12 @@ def api_epit(tetelek: list[dict]) -> bool:
         valtozott |= write_json(SITE_API / f"{mappa}.json", lista)
         for t in sajat:
             valtozott |= write_json(SITE_API / mappa / f"{t['id']}.json", t)
+        # Ami már nincs a nyilvános adatban (elrejtettük, vagy átnevezték), annak az API-fájlja se maradjon meg.
+        megvan = {f"{t['id']}.json" for t in sajat}
+        for f in (SITE_API / mappa).glob("*.json") if (SITE_API / mappa).exists() else []:
+            if f.name not in megvan:
+                f.unlink()
+                valtozott = True
     rend = [t for t in tetelek if t["tipus"] == "rendelet"]
     hat = [t for t in tetelek if t["tipus"] == "hatarozat"]
     meta = {
@@ -112,6 +140,9 @@ def api_epit(tetelek: list[dict]) -> bool:
         "hatalyos_szoveggel": sum(1 for t in tetelek if t["tipus"] == "hatalyos" and t["szoveg"]),
         "cegdokumentumok": sum(1 for t in tetelek if t["tipus"] == "cegdok"),
         "cegdokumentumok_szoveggel": sum(1 for t in tetelek if t["tipus"] == "cegdok" and t["szoveg"]),
+        "ulesanyagok": sum(1 for t in tetelek if t["tipus"] == "ulesanyag"),
+        "ulesanyagok_szoveggel": sum(1 for t in tetelek if t["tipus"] == "ulesanyag" and t["szoveg"]),
+        "rejtett": rejtett_db,
         "forrasok": sorted({t["forras"] for t in tetelek}),
         "licenc": "Az adattár adatai CC BY 4.0 licenccel, a forrás megjelölésével szabadon felhasználhatók; a kód licence EUPL-1.2.",
         "licenc_adat": "CC-BY-4.0",
@@ -129,11 +160,12 @@ def api_epit(tetelek: list[dict]) -> bool:
 
 
 def run() -> dict:
-    tetelek = osszegyujt()
+    rejtett: list[str] = []
+    tetelek = osszegyujt(rejtett)
     sqlite_epit(tetelek)
-    valtozott = api_epit(tetelek)
-    log.info("Adattár: %s dokumentum, API változott: %s", len(tetelek), valtozott)
-    return {"dokumentumok": len(tetelek), "api_valtozott": valtozott}
+    valtozott = api_epit(tetelek, len(rejtett))
+    log.info("Adattár: %s dokumentum (elrejtve %s), API változott: %s", len(tetelek), len(rejtett), valtozott)
+    return {"dokumentumok": len(tetelek), "rejtett": len(rejtett), "api_valtozott": valtozott}
 
 
 if __name__ == "__main__":

@@ -216,7 +216,8 @@ def gyujtok_gondjai(futas: dict, gondok: dict[str, str], esemenyek: list[str]) -
         if isinstance(e, dict) and e.get("hiba"):
             gondok[f"ulesanyag:{gy}"] = f"Az ülésanyagok „{gy}” megosztása nem listázható: {e['hiba']}"
     if ules.get("eltunt_db"):
-        esemenyek.append(f"{ules['eltunt_db']} ülésanyag-fájl eltűnt a város fájlmegosztójáról (nálunk megmarad), "
+        esemenyek.append(f"{ules['eltunt_db']} ülésanyag-fájl eltűnt a város fájlmegosztójáról: nálunk megmarad, a "
+                         f"nyilvános oldalon elrejtettük (a levétel oka adatvédelmi javítás is lehet – nézd át), "
                          f"pl. {'; '.join(ules.get('eltunt', [])[:3])}")
     ceg = (futas or {}).get("lepesek", {}).get("cegdokumentumok", {})
     if isinstance(ceg, dict):

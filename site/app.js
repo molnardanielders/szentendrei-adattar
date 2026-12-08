@@ -70,6 +70,7 @@
         `Eredeti dokumentum: ${t.url || "(a város oldalán még nincs link)"}`,
         ...(t.tipus === "hatalyos" ? [`Egységes szerkezetű szöveg, időállapot: ${t.idoallapot || "a város fájlmegosztóján közzétett változat"}`] : []),
         `Forrás: ${t.forras}`,
+        ...(t.tipus === "ulesanyag" ? [`${t.testulet || ""} ülésanyaga, a város által közzétett formában, változtatás nélkül${t.belso_ut ? "; a ZIP-ben: " + t.belso_ut : ""}`] : []),
         ...(forrasJelzes(t, true) ? [forrasJelzes(t, true)] : []),
         "Letöltve a szentendrei.hu adattárából (CC BY 4.0). Gépi szövegkinyerés: vitás esetben az eredeti dokumentum az irányadó.",
         "", "".padEnd(72, "-"), "",
@@ -165,7 +166,34 @@
     kozterulet: { mappa: "kozteruletek", nev: "Közterület-adat" },
     hulladek: { mappa: "", nev: "Hulladéknaptár" },
     cegdok: { mappa: "cegdokumentumok", nev: "Városi cég dokumentuma" },
+    ulesanyag: { mappa: "ulesdokumentumok", nev: "Ülésanyag" },
   };
+  // Ülésanyag: változtatás nélkül, ahogy a város közzétette; „Személyes adatot jelzek” – levél nekünk, kérésre
+  // másolatban a jegyzőnek. A levelet a látogató saját levelezője küldi; az oldal nem küld és nem tárol semmit.
+  const JELZES_CIM = "johogy@szentendrei.hu", VAROS_CIM = "jegyzo@szentendrei.hu";
+  const jelzesLevel = (t, varos) => {
+    const body = [
+      "Személyes adat egy ülésanyagban – jelzés", "",
+      `Dokumentum: ${t.cim}`, `Azonosító: ${t.id}`, `Eredeti: ${t.url}`,
+      ...(t.belso_ut ? [`A ZIP-ben: ${t.belso_ut}`] : []),
+      "Oldal (ha tudja): ", "Milyen adat, és miért nem kellene nyilvánosnak lennie: ", "", "",
+      "—", "A levelet a szentendrei.hu „Személyes adatot jelzek” gombja készítette elő. A szentendrei.hu független",
+      "kezdeményezés, nem az önkormányzat oldala; a dokumentumot a város közzétételéből, változtatás nélkül közli.",
+    ].join("\r\n");
+    return `mailto:${JELZES_CIM}?${varos ? "cc=" + encodeURIComponent(VAROS_CIM) + "&" : ""}subject=${encodeURIComponent("Személyes adat jelzése – " + t.id)}&body=${encodeURIComponent(body)}`;
+  };
+  const ulesBlokk = (t) => t.tipus !== "ulesanyag" ? "" : `
+          <p class="src-what valtozatlan">A város által közzétett formában, változtatás nélkül.${t.belso_ut ? ` A ZIP-ben: <code>${esc(t.belso_ut)}</code>` : ""}</p>
+          <details class="jelzes"><summary>Személyes adatot jelzek</summary>
+            <p>Ha ebben a dokumentumban olyan személyes adat szerepel, amelynek nem kellene nyilvánosnak lennie, írjon nekünk: rövid határidőn belül levesszük a nyilvános oldalról, és ha kell, jelezzük az önkormányzatnak. A gomb a saját levelezőjében nyit egy előre kitöltött levelet; az oldal semmit nem küld el és nem tárol.</p>
+            <label><input type="checkbox" data-jelzes-varos> Másolatban az önkormányzat jegyzője is kapja meg</label>
+            <a class="btn" href="${esc(jelzesLevel(t, false))}" data-jelzes-level data-alap="${esc(jelzesLevel(t, false))}" data-varossal="${esc(jelzesLevel(t, true))}">Levél megnyitása</a>
+          </details>`;
+  document.addEventListener("change", (ev) => {
+    const cb = ev.target.closest("[data-jelzes-varos]");
+    const a = cb?.closest(".jelzes")?.querySelector("[data-jelzes-level]");
+    if (a) a.href = cb.checked ? a.dataset.varossal : a.dataset.alap;
+  });
   // Véleményezési határidő: „2026-12-02T16:00” (budapesti idő) – lejárt-e, és hogyan írjuk ki.
   const hataridoSzoveg = (h) => {
     if (!h) return "";
@@ -244,7 +272,7 @@
     const render = (q, list) => {
       if (!list.length) {
         return `<p class="sum" tabindex="-1">Nincs találat erre: <strong>${esc(q)}</strong>.</p>
-          <div class="empty-box">Próbáljon rövidebb vagy más szót (pl. „parkolás”, „költségvetés”). A rendeletekben (a hatályosakban is), a határozatokban, a rendelettervezetekben és a városi cégek dokumentumaiban keresünk; az ülések később jönnek.</div>`;
+          <div class="empty-box">Próbáljon rövidebb vagy más szót (pl. „parkolás”, „költségvetés”). A rendeletekben (a hatályosakban is), a határozatokban, a rendelettervezetekben, a testületi és bizottsági ülések anyagaiban és a városi cégek dokumentumaiban keresünk.</div>`;
       }
       const items = list.map((t) => {
         const snip = esc(t.reszlet || "").replace(/\[/g, "<mark>").replace(/\]/g, "</mark>");
@@ -257,13 +285,15 @@
             ? `${esc(tip)} · ülés: ${esc(huDate(t.datum))}`
             : t.tipus === "hatalyos"
             ? `${esc(tip)} · ${esc(t.szam)}${t.datum ? " · kihirdetve: " + esc(huDate(t.datum)) : ""}`
+            : t.tipus === "ulesanyag"
+            ? `${esc(tip)} · ${esc(t.testulet || "")} · ülés: ${esc(t.datum ? huDate(t.datum) : t.ules_honap || "–")}`
             : `${esc(tip)} · ${esc(t.szam)}${t.datum ? " · " + esc(huDate(t.datum)) : ""}`} ${temak}${forrasJelzes(t)}</div>
           ${snip ? `<p class="snip">${snip}</p>` : ""}
           <div class="links">
-            ${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">Eredeti dokumentum</a>` : `<span class="err">${nincsLink(t)}</span>`}
+            ${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">${t.belso_ut ? "Eredeti (ZIP a város fájlmegosztóján)" : "Eredeti dokumentum"}</a>` : `<span class="err">${nincsLink(t)}</span>`}
             ${mell}
             ${letoltoLinkek(t, false)}
-          </div>
+          </div>${ulesBlokk(t)}
         </article>`;
       }).join("");
       return `<p class="sum" tabindex="-1">${list.length} találat erre: <strong>${esc(q)}</strong>. A pontos szöveg mindig az eredeti dokumentumban van.</p>${items}`;

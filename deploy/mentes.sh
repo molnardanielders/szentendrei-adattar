@@ -27,7 +27,8 @@ for db in data/adatigenyles/allapot.sqlite data/kerdes/keret.sqlite data/adattar
 done
 
 mkdir -p data/figyelo  # a forrásfigyelő állapota; az első futás előtt még nincs meg
-restic backup "$TMP" data/adatigenyles data/archiv data/figyelo --exclude 'data/adatigenyles/allapot.sqlite' --tag napi
+[ -f data/rejtett.json ] || echo "{}" > data/rejtett.json  # az elrejtett dokumentumok listája (pipeline/rejtes.py)
+restic backup "$TMP" data/adatigenyles data/archiv data/figyelo data/rejtett.json --exclude 'data/adatigenyles/allapot.sqlite' --tag napi
 restic forget --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
 rm -rf "$TMP"
 

@@ -101,6 +101,12 @@ form.search input:focus{outline:none}
 .hit .snip{margin:8px 0 0;font-size:15px}
 .hit mark{background:var(--ochre-soft);color:inherit;padding:0 2px;border-radius:2px}
 .hit .links{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:14px;font-weight:600}
+.hit .valtozatlan{margin:8px 0 0}
+.jelzes{margin-top:6px;font-size:14px}
+.jelzes summary{cursor:pointer;color:var(--muted);font-weight:600}
+.jelzes p{margin:6px 0}
+.jelzes label{display:block;margin:6px 0}
+.jelzes .btn{display:inline-block;padding:7px 14px;text-decoration:none;font-size:14px}
 .tag{font-size:12px;font-weight:600;padding:1px 7px;border-radius:4px;margin-right:6px;background:var(--danube-soft);color:var(--danube)}
 .empty-box{border:1px dashed var(--line);border-radius:10px;padding:16px;color:var(--muted);background:var(--surface)}
 .err{color:var(--brick)}

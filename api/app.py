@@ -66,7 +66,7 @@ def fts_kifejezes(q: str) -> str:
     return " OR ".join(f'"{s[:6]}"*' if len(s) > 6 else f'"{s}"*' for s in szavak)
 
 
-TIPUSOK = ("rendelet", "hatarozat", "tervezet", "hatalyos", "cegdok")
+TIPUSOK = ("rendelet", "hatarozat", "tervezet", "hatalyos", "cegdok", "ulesanyag")
 
 
 def keres(q: str, limit: int, tipus: str | None = None) -> list[dict]:
@@ -74,27 +74,28 @@ def keres(q: str, limit: int, tipus: str | None = None) -> list[dict]:
     if not kif:
         return []
     with db() as con:
-        # A forrás-jelzés oszlop a 0.4.0-tól van; egy régebbi adatbázissal (a következő éjszakai építésig) nélküle megy.
-        jelzes = any(r[1] == "forras_jelzes" for r in con.execute("PRAGMA table_info(dokumentum)"))
+        # Az „extra” oszlop (forrásjelzés, ülésanyag-adatok) a 0.4.0-tól van; régebbi adatbázissal nélküle megy.
+        oszlopok = {r[1] for r in con.execute("PRAGMA table_info(dokumentum)")}
+        extra = "d.extra" if "extra" in oszlopok else "d.forras_jelzes" if "forras_jelzes" in oszlopok else "''"
         sorok = con.execute(
             f"""SELECT d.id, d.tipus, d.szam, d.datum, d.cim, d.url, d.mellekletek, d.temak,
-                      {"d.forras_jelzes" if jelzes else "'' AS forras_jelzes"},
+                      {extra} AS extra,
                       snippet(kereso, 3, '[', ']', ' … ', 24) AS reszlet,
                       length(d.szoveg) > 0 AS van_szoveg
                FROM kereso JOIN dokumentum d ON d.id = kereso.id
                WHERE kereso MATCH ? AND (? IS NULL OR d.tipus = ?)
                ORDER BY bm25(kereso, 0, 5.0, 3.0, 1.0) LIMIT ?""",
             (kif, tipus, tipus, limit)).fetchall()
-    return [{k: v for k, v in dict(r).items() if k != "forras_jelzes"}
+    return [{k: v for k, v in dict(r).items() if k != "extra"}
             | {"mellekletek": [m for m in r["mellekletek"].split("\n") if m], "van_szoveg": bool(r["van_szoveg"]),
                "reszlet": (r["reszlet"] or "").replace("\f", " ")}
-            | (json.loads(r["forras_jelzes"]) if r["forras_jelzes"] else {})
+            | (json.loads(r["extra"]) if r["extra"] else {})
             for r in sorok]
 
 
 @app.get("/api/v1/kereses")
 def kereses(q: str, limit: int = 20, tipus: str | None = None):
-    """Teljes szöveges keresés (ékezet nélkül is). tipus: rendelet, hatarozat, tervezet, hatalyos vagy cegdok (elhagyva: mind)."""
+    """Teljes szöveges keresés (ékezet nélkül is). tipus: rendelet, hatarozat, tervezet, hatalyos, cegdok vagy ulesanyag (elhagyva: mind)."""
     if tipus not in TIPUSOK:
         tipus = None
     return {"kerdes": q, "tipus": tipus, "talalatok": keres(q, max(1, min(limit, 50)), tipus)}
@@ -249,10 +250,12 @@ Hogyan válaszolj:
 - Lakossági felszólalók, magánszemélyek nevét ne írd le; a közfeladatot ellátók neve közölhető.
 - Ha a dokumentumok között van „közterület-adat”, abból tudod, hogy egy szentendrei utca létezik-e, mely utcákhoz csatlakozik, és mit mond róla a parkolási rendelet melléklete. Ha az utca nem szerepel a díjköteles várakozási területek között, ezt így mondd ki („a díjköteles területek jegyzékében nem szerepel”), és említsd a védett övezetekre vonatkozó kivételt. Ha egy pont szerint az utca csak határolóként vagy kivételként szerepel, azt ne tekintsd besorolásnak. Az egyirányúságról csak annyit mondj, hogy az OpenStreetMap szerint milyen; hivatalos adatnak és dátumnak ne tüntesd fel.
 - Ha a dokumentumok között van „hulladéknaptár”, a gyűjtési napokat és dátumokat abból vedd át pontosan, a szolgáltató nevével. Ha egy utca több szakaszra van osztva, mondd meg, melyik szakasz melyik körzetbe tartozik. A kommunális (vegyes) hulladék napját csak akkor mondd meg, ha a hulladéknaptár-adatban szerepel az utcára, és ilyenkor tedd hozzá, hogy a korábbi szolgáltató naptára szerint (a MOHU szerint nem változott); ha nem szerepel, irányítsd a kérdezőt az ügyfélszolgálathoz.
-- Ha a dokumentumok között „városi cég közzétett dokumentuma” van (pl. a Városi Szolgáltató beszámolója, üzleti terve vagy szerződéslistája), mondd meg, melyik cég tette közzé és melyik évről szól. Szerződésnél az érték nettó, keretszerződésnél a felső határ, nem a ténylegesen kifizetett összeg."""
+- Ha a dokumentumok között „városi cég közzétett dokumentuma” van (pl. a Városi Szolgáltató beszámolója, üzleti terve vagy szerződéslistája), mondd meg, melyik cég tette közzé és melyik évről szól. Szerződésnél az érték nettó, keretszerződésnél a felső határ, nem a ténylegesen kifizetett összeg.
+- Ha a dokumentumok között „ülésanyag” van, mondd meg, melyik testület vagy bizottság melyik ülésének anyaga. Az előterjesztés javaslat, nem döntés: hogy mit fogadtak el, azt a határozat vagy a jegyzőkönyv mutatja; ha ezek nincsenek előtted, mondd meg, hogy a döntést nem látod."""
 
 TIPUS_NEV = {"rendelet": "rendelet", "hatalyos": "hatályos rendelet (egységes szerkezet)", "hatarozat": "határozat", "tervezet": "rendelettervezet",
-             "cegdok": "városi cég közzétett dokumentuma"}
+             "cegdok": "városi cég közzétett dokumentuma",
+             "ulesanyag": "testületi vagy bizottsági ülésanyag (meghívó, előterjesztés, jegyzőkönyv), ahogy a város közzétette"}
 
 
 def dokumentumok(k: Kerdes) -> list[dict]:
