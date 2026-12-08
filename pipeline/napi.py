@@ -9,7 +9,8 @@ import shutil
 import sys
 import traceback
 
-from . import epites, forrasfigyelo, hatalyos, hatarozatok, hulladek_figyelo, kozteruletek, rendeletek, szovegek, tervezetek
+from . import (epites, forrasfigyelo, hatalyos, hatarozatok, hulladek_figyelo, kozteruletek, rendeletek, szovegek,
+               tervezetek, ulesanyagok)
 from .cegek import dokumentumok as cegdokumentumok
 from .common import ADATOK, VERSION, log, setup_logging, write_json
 
@@ -52,20 +53,25 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("Hulladéknaptár-figyelő: %s", e)
             futas["lepesek"]["hulladeknaptar"] = {"hiba": str(e)}
+        try:  # a testületi és bizottsági ülések anyagai az archívumba (futásonként néhány GB, lemezvédelemmel)
+            futas["lepesek"]["ulesanyagok"] = ulesanyagok.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Ülésanyagok: %s", e)
+            futas["lepesek"]["ulesanyagok"] = {"hiba": str(e)}
         futas["siker"] = True
     except Exception as e:  # noqa: BLE001
         log.error("A napi futás megszakadt: %s", e)
         futas["hiba"] = "".join(traceback.format_exception_only(type(e), e)).strip()
-    try:  # forrásfigyelő és riasztás: a futás hibáira is ez jelez, ezért a végén, a hibakezelésen kívül fut
-        futas["lepesek"]["forrasfigyelo"] = forrasfigyelo.run(futas)
-    except Exception as e:  # noqa: BLE001
-        log.error("Forrásfigyelő: %s", e)
-        futas["lepesek"]["forrasfigyelo"] = {"hiba": str(e)}
     lemez = shutil.disk_usage(ADATOK if ADATOK.exists() else ".")  # a lemez telítettsége (archívum, adattár)
     futas["lemez"] = {"szabad_gb": round(lemez.free / 1e9, 1), "foglalt_szazalek": round(100 * lemez.used / lemez.total)}
     if futas["lemez"]["foglalt_szazalek"] >= 80:
         log.warning("A lemez %s%%-ig foglalt (%s GB szabad): ideje bővíteni vagy takarítani.",
                     futas["lemez"]["foglalt_szazalek"], futas["lemez"]["szabad_gb"])
+    try:  # forrásfigyelő és riasztás: a futás hibáira is ez jelez, ezért a végén, a hibakezelésen kívül fut
+        futas["lepesek"]["forrasfigyelo"] = forrasfigyelo.run(futas)
+    except Exception as e:  # noqa: BLE001
+        log.error("Forrásfigyelő: %s", e)
+        futas["lepesek"]["forrasfigyelo"] = {"hiba": str(e)}
     futas["befejezes"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     write_json(ADATOK / "futasok" / f"{kezdes:%Y-%m-%d}.json", futas)
     return 0 if futas["siker"] else 1

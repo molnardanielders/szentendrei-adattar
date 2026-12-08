@@ -12,6 +12,7 @@ mennyire lehet egy-egy adatra támaszkodni.
 | --- | --- | --- | --- | --- | --- |
 | [Önkormányzati rendeletek 2004-től](#onkormanyzati-rendeletek) | Szentendre (szentendre.hu, Nextcloud; 2004–2025: archiv.szentendre.hu) | HTML-lista + PDF/DOC/DOCX | tárgyév naponta, korábbiak hetente | igen | a régi Word-fájlokhoz antiword kell a szerveren |
 | [Képviselő-testületi határozatok 2003-tól](#kepviselo-testuleti-hatarozatok) | Szentendre (szentendre.hu, Nextcloud-mappák) | HTML-lista + mappalista (WebDAV) + PDF | tárgyév és előző év naponta, korábbiak hetente | igen | kb. 45 határozatnak a mappában sincs fájlja |
+| [Testületi és bizottsági ülésanyagok](#testuleti-es-bizottsagi-ulesanyagok) | Szentendre (Nextcloud-megosztások) | WebDAV-lista + fájlok (főleg ZIP és PDF) | naponta, futásonként legfeljebb 3 GB | igen | a szövegük még nem kereshető |
 | [Rendelettervezetek](#rendelettervezetek) | Szentendre | HTML-oldal + PDF | naponta | igen | – |
 | [Hatályos rendeletek](#hatalyos-rendeletek) | Szentendre + Nemzeti Jogszabálytár | HTML-lista + NJT-oldal | lista naponta, szöveg hetente | igen (NJT-oldal is) | ahol a város nem az NJT-re linkel, ott a PDF a forrás |
 | [Közterületek](#kozteruletek-openstreetmap) | OpenStreetMap + a 2/2019. rendelet melléklete | Overpass API | hetente | a nyers OSM-válasz igen | az egyirányúság nem hivatalos adat |
@@ -52,6 +53,16 @@ Minden forrásra érvényes:
 - **Ellenőrzés:** `tests/test_hatarozatok.py` (évfolyamok, címek, mappatételek, összefésülés), `test_hatarozatlista_es_datum`, `test_kereses_tipus_szerint`.
 - **Hibamódok:** az évfolyam üresen jön vissza → a korábbi adat marad; ahol a mappában sincs fájl, a határozat cím szerint kereshető, és jelezzük, hogy nincs dokumentum; zárt ülésről csak a közzétett kivonat van.
 - **Ismert hiányok:** 26 évfolyam, 8490 határozat; ebből kb. 45-nek a mappában sincs fájlja (2026-ban 8). **Helyesbítés:** korábban úgy tűnt, hogy a 62/2026-tól a határozatok szövege nem érhető el; a város oldalán valóban üres a határozatonkénti link, de a fájlok a mappában megvannak. Ezt a jegyzőnek 2026-12-06-án küldött adatigénylésnél figyelembe kell venni.
+
+## Testületi és bizottsági ülésanyagok
+
+- **Forrás:** a város [Testületi ülések](https://szentendre.hu/varoshaza/onkormanyzat/kepviselo-testulet/testuleti-ulesek) és [Bizottsági ülések](https://szentendre.hu/varoshaza/onkormanyzat/kepviselo-testulet/bizottsagi-ulesek) oldalán hivatkozott nyilvános Nextcloud-megosztások: testületi meghívók és előterjesztések (2013-tól, 630 fájl, 11,8 GB), interpellációk (56 fájl), testületi jegyzőkönyvek (2016-tól, 302 fájl, 2,2 GB), bizottsági anyagok (2016-tól, 698 fájl, 10,2 GB), bizottsági jegyzőkönyvek (2017-től, 867 fájl, 3,0 GB). Állapot: 2026-12-08.
+- **Jogalap, közzététel:** Infotv. 1. melléklet II. (a testületi ülések előterjesztései, jegyzőkönyvei), Mötv. 52. § (a jegyzőkönyv nyilvános része).
+- **Módszer:** `pipeline/ulesanyagok.py`: megosztásonként egyetlen listázó kérés (WebDAV PROPFIND, Depth: infinity); a jegyzék nyilvános (`<adattár>/ulesanyagok/<gyűjtemény>.json`); az új és a megváltozott (más etagű) fájlok az archívumba kerülnek, memória nélküli mentéssel (`archiv.ment_folyamkent`), a legfrissebb évektől visszafelé. Futtatható fájlt (.exe stb.) nem töltünk le.
+- **Frissítés:** naponta a lista; letöltés futásonként legfeljebb 3 GB (`ULESANYAG_NAPI_GB`), így a teljes állomány kb. 10 éjszaka.
+- **Lemezvédelem:** `archiv.lemez_engedi`: nem tölt le, ha 10 GB-nál kevesebb maradna szabadon, vagy a lemez 85% fölé telne; ilyenkor riaszt, és bővítés után magától folytatja.
+- **Ellenőrzés:** `tests/test_ulesanyagok.py`.
+- **Ismert hiányok:** a ZIP-ekben lévő előterjesztések és a jegyzőkönyvek szövege még nem kereshető (következő lépés: kibontás és szövegkinyerés, az ülésekhez és a határozatokhoz kapcsolva); a videók nincsenek archiválva.
 
 ## Rendelettervezetek
 
@@ -120,4 +131,7 @@ Minden forrásra érvényes:
 - [x] Visszamenőleges bekötés: rendeletek 2004-től (régi honlap), határozatok 2003-tól (évfolyam-oldalak és mappák) (2026-12-08).
 - [x] Forrás eltűnésének jelzése az oldalon és az API-ban, belső riasztással (2026-12-08).
 - [ ] A riasztó levél éles küldéséhez postafiók és `RIASZTAS_*` beállítás kell a szerveren.
-- [ ] A szerveren telepíteni kell az antiword-öt a régi .doc rendeletekhez (`deploy/telepites.sh` már tartalmazza).
+- [x] A rendeletek és határozatok mellékletei is az archívumba kerülnek (kb. 3150 fájl, futásonként 300) (2026-12-08).
+- [ ] A szerver lemezét bővíteni kell (kb. 44 GB kell most, évente +4–5 GB; javaslat: 100 GB).
+- [ ] Az ülésanyagok és a mellékletek szövegének kereshetővé tétele.
+- [x] A szerveren telepíteni kell az antiword-öt a régi .doc rendeletekhez (`deploy/telepites.sh` már tartalmazza).

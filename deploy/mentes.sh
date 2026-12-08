@@ -3,7 +3,7 @@
 # Napi, titkosított mentés egy másik EU-országban lévő tárhelyre (restic).
 # Mit ment: az adatigénylések nyilvántartását és levelezését, a szakértői jelentkezéseket (data/adatigenyles),
 # az MI-kereső költségnyilvántartását (data/kerdes/keret.sqlite), az adattárat (data/adattar.sqlite) és a letöltött
-# eredeti dokumentumok saját archívumát (data/archiv: a város és a városi cégek PDF-jei, minden változatukkal) és a forrásfigyelő állapotát (data/figyelo).
+# eredeti dokumentumok saját archívumát (data/archiv: a város és a városi cégek PDF-jei, minden változatukkal, a mellékletekkel és az ülésanyagokkal együtt) és a forrásfigyelő állapotát (data/figyelo).
 # Hová: Hetzner Storage Box (Falkenstein, Németország), SFTP-n; beállítás: deploy/mentes-beallitas.sh.
 # A kód és a nyilvános adat a GitHubon is megvan, azt innen nem kell menteni.
 # A titkosítás a szerveren történik: a mentési tárhely szolgáltatója a tartalmat nem látja.

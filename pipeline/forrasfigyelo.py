@@ -25,14 +25,14 @@ from urllib.parse import urlparse
 import requests
 from bs4 import BeautifulSoup
 
-from . import archiv, hatalyos, hatarozatok, rendeletek, riasztas, tervezetek
+from . import archiv, hatalyos, hatarozatok, rendeletek, riasztas, tervezetek, ulesanyagok
 from .cegek import dokumentumok as cegdok
 from .common import ADATOK, DATA, ROOT, UA, ellenorzes_rogzit, log, read_json, setup_logging, write_json
 
 ALLAPOT = DATA / "figyelo" / "allapot.json"
 NYILVANOS = ADATOK / "figyelo" / "elerhetetlen.json"
 SZERVEZETEK = ROOT / "pipeline" / "forrasok" / "szervezetek-szentendre.json"
-MINTA = 300  # dokumentum naponta: kb. 10 000 dokumentummal havonta egyszer kerül sorra mindegyik
+MINTA = 500  # dokumentum naponta: kb. 15 000 archivált fájllal havonta egyszer kerül sorra mindegyik
 SZUNET = 1.0
 HIBA_KUSZOB = 2  # ennyi egymást követő hibás ellenőrzés után számít elérhetetlennek
 
@@ -71,6 +71,7 @@ def figyelt_oldalak() -> dict[str, str]:
     oldalak[hatarozatok.INDEX] = "határozatok"
     oldalak[tervezetek.FORRAS] = "rendelettervezetek"
     oldalak[hatalyos.FORRAS] = "hatályos rendeletek"
+    oldalak[ulesanyagok.FORRAS_OLDAL] = "testületi ülések (az ülésanyag-megosztások linkjei)"
     for azon in cegdok.osszes_leiro():
         ceg = cegdok.leiro(azon)
         oldalak[ceg["honlap"]] = f"{ceg['rovid']} honlapja"
@@ -201,6 +202,22 @@ def gyujtok_gondjai(futas: dict, gondok: dict[str, str], esemenyek: list[str]) -
         if db:
             esemenyek.append(f"{db} tétel eltűnt a(z) {lepes} forrásoldaláról (nálunk megmarad, „forrasbol_eltunt” "
                              f"jelzéssel), pl. {', '.join([*e.get('eltunt', []), *(e.get('archiv') or {}).get('eltunt', [])][:5])}")
+    lemez = (futas or {}).get("lemez", {})
+    if lemez.get("foglalt_szazalek", 0) >= 80:
+        gondok["lemez"] = (f"A szerver lemeze {lemez['foglalt_szazalek']}%-ig foglalt ({lemez.get('szabad_gb')} GB szabad): "
+                           f"ideje bővíteni.")
+    lepesek = (futas or {}).get("lepesek", {})
+    for lepes, e in (("ulesanyagok", lepesek.get("ulesanyagok")), ("mellékletek", (lepesek.get("szovegek") or {}).get("mellekletek"))):
+        if isinstance(e, dict) and e.get("lemez_megallitotta"):
+            gondok[f"lemezvedelem:{lepes}"] = (f"A lemezvédelem megállította a(z) {lepes} letöltését (fogy a hely); "
+                                               f"bővítés után magától folytatja.")
+    ules = lepesek.get("ulesanyagok") or {}
+    for gy, e in (ules.get("gyujtemenyek") or {}).items():
+        if isinstance(e, dict) and e.get("hiba"):
+            gondok[f"ulesanyag:{gy}"] = f"Az ülésanyagok „{gy}” megosztása nem listázható: {e['hiba']}"
+    if ules.get("eltunt_db"):
+        esemenyek.append(f"{ules['eltunt_db']} ülésanyag-fájl eltűnt a város fájlmegosztójáról (nálunk megmarad), "
+                         f"pl. {'; '.join(ules.get('eltunt', [])[:3])}")
     ceg = (futas or {}).get("lepesek", {}).get("cegdokumentumok", {})
     if isinstance(ceg, dict):
         for azon, e in ceg.items():

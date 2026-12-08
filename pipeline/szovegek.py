@@ -25,6 +25,7 @@ from . import archiv
 from .common import ADATOK, CACHE, http_get, log, read_json, setup_logging, write_json
 
 ALLAPOT = ADATOK / "szoveg" / "_allapot.json"  # azonosító -> a letöltött fájl SHA-256 lenyomata
+MELLEKLET_KORLAT = 300  # futásonként ennyi melléklet kerül az archívumba (kb. 3150 melléklet: néhány éjszaka)
 LETOLTES_KORLAT = 400  # futásonként ennyi új fájl: a korábbi évfolyamok (kb. 8500 határozat) így több éjszakára oszlanak
 
 
@@ -105,6 +106,42 @@ def letoltesi_url(url: str) -> str:
     return url.split("?")[0].rstrip("/") + "/download"
 
 
+def mellekletek_archivalasa(listak: list, allapot: dict, korlat: int = MELLEKLET_KORLAT) -> dict:
+    """A rendeletek és határozatok mellékletei az archívumba (szöveg nélkül; a kereshetővé tétel külön lépés).
+
+    Egy mellékletet egyszer töltünk le (az állapotfájl „_mellekletek” kulcsa: URL → lenyomat); a lemezvédelem
+    (archiv.lemez_engedi) megállítja, ha fogy a hely."""
+    kesz = allapot.setdefault("_mellekletek", {})
+    e = {"letoltve": 0, "hibas": 0, "hatravan": 0, "lemez_megallitotta": False}
+    for path in listak:
+        if path.name.startswith("_"):
+            continue
+        for t in read_json(path, []):
+            for i, url in enumerate(t.get("mellekletek") or [], 1):
+                if url in kesz or not letoltheto(url):
+                    continue
+                if e["letoltve"] >= korlat:
+                    e["hatravan"] += 1
+                    continue
+                if not archiv.lemez_engedi(50_000_000):
+                    e["lemez_megallitotta"] = True
+                    e["hatravan"] += 1
+                    continue
+                try:
+                    r = http_get(letoltesi_url(url), timeout=300)
+                    rek = archiv.ment(r.content, azonosito=f"{t['id']}-m{i:02d}", url=url,
+                                      forras="városi fájlmegosztó" if "nextcloud" in url else "archiv.szentendre.hu")
+                except Exception as ex:  # noqa: BLE001
+                    log.warning("Melléklet nem tölthető le: %s (%s)", url, ex)
+                    e["hibas"] += 1
+                    continue
+                kesz[url] = rek["sha256"]
+                e["letoltve"] += 1
+    if e["lemez_megallitotta"]:
+        log.warning("Mellékletek: a lemezvédelem megállította a letöltést (hátravan %s).", e["hatravan"])
+    return e
+
+
 def run(force: bool = False, oldalak: bool = False, korlat: int = LETOLTES_KORLAT) -> dict:
     """force: mindent újratölt; oldalak: a régi (oldalhatár nélküli) szövegeket újra kinyeri, lehetőleg az archívumból."""
     (ADATOK / "szoveg").mkdir(parents=True, exist_ok=True)
@@ -163,6 +200,7 @@ def run(force: bool = False, oldalak: bool = False, korlat: int = LETOLTES_KORLA
             txt.write_text(szoveg + "\n", encoding="utf-8")
             allapot[t["id"]] = {"sha256": lenyomat, "karakter": len(szoveg)}
             eredmeny["frissitett"].append(t["szam"])
+    eredmeny["mellekletek"] = mellekletek_archivalasa(listak, allapot)
     write_json(ALLAPOT, allapot)
     log.info("Szövegek: frissítve %s, hibás %s, szkennelt %s, hátravan (korlát miatt) %s",
              len(eredmeny["frissitett"]), eredmeny["hibas"], eredmeny["szkennelt"], eredmeny["hatravan"])

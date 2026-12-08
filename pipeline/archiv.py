@@ -85,6 +85,57 @@ def ment(tartalom: bytes, *, azonosito: str, url: str = "", letoltve: str | None
     return {**rekord, "uj_valtozat": uj}
 
 
+MIN_SZABAD_GB = 10
+MAX_FOGLALT = 85  # %
+
+
+def lemez_engedi(meret: int = 0) -> bool:
+    """Elfér-e még `meret` bájt úgy, hogy legalább MIN_SZABAD_GB szabad maradjon, és a lemez MAX_FOGLALT % alatt."""
+    import shutil
+
+    hely = ARCHIV if ARCHIV.exists() else ARCHIV.parent
+    d = shutil.disk_usage(hely)
+    return d.free - meret >= MIN_SZABAD_GB * 1e9 and 100 * (d.used + meret) / d.total <= MAX_FOGLALT
+
+
+def ment_folyamkent(darabok, *, azonosito: str, url: str = "", forras: str = "", kit: str = "") -> dict:
+    """Nagy fájl mentése memória nélkül: a darabok (bytes) egy ideiglenes fájlba mennek, közben lenyomatot számolunk.
+
+    Ugyanaz az eredmény, mint a ment()-nél: tartalom-lenyomat a név, nincs felülírás, index-sor csak új változatnál.
+    kit: a kiterjesztés (pl. ".zip"); ha üres, a fájl eleje alapján."""
+    sorok = _betolt()
+    ARCHIV.mkdir(parents=True, exist_ok=True)
+    ideiglenes = ARCHIV / f".letoltes-{os.getpid()}.tmp"
+    h, meret, eleje = hashlib.sha256(), 0, b""
+    try:
+        with ideiglenes.open("wb") as f:
+            for d in darabok:
+                if not d:
+                    continue
+                if len(eleje) < 512:
+                    eleje += d[: 512 - len(eleje)]
+                h.update(d)
+                f.write(d)
+                meret += len(d)
+        sha = h.hexdigest()
+        cel = fajl(sha)
+        if cel is None:
+            cel = ARCHIV / sha[:2] / f"{sha}{kit or kiterjesztes(eleje)}"
+            cel.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(ideiglenes, cel)
+    finally:
+        ideiglenes.unlink(missing_ok=True)
+    rekord = {"azonosito": azonosito, "sha256": sha, "fajl": str(cel.relative_to(ARCHIV)), "meret": meret, "url": url,
+              "letoltve": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), "forras": forras}
+    uj = (azonosito, sha) not in _index["parok"]
+    if uj:
+        with _index_utvonal().open("a", encoding="utf-8") as f:
+            f.write(json.dumps(rekord, ensure_ascii=False) + "\n")
+        sorok.append(rekord)
+        _index["parok"].add((azonosito, sha))
+    return {**rekord, "uj_valtozat": uj}
+
+
 def valtozatok(azonosito: str) -> list[dict]:
     """Egy dokumentum archivált változatai, a legrégebbitől a legújabbig."""
     return [s for s in _betolt() if s["azonosito"] == azonosito]
