@@ -479,3 +479,34 @@ def test_hulladeknaptar_adatfajl_ellenorzese():
                     continue
                 for nap in lista:  # minden dátum a körzet napjára esik
                     assert calendar.weekday(adat["ev"], honap % 12 + 1, nap) == napok[kz["nap"]], (kz["korzet"], honap, nap)
+
+
+def test_archivum_nem_ir_felul_es_valtozatokat_orzi(tmp_path, monkeypatch):
+    from pipeline import archiv
+    monkeypatch.setattr(archiv, "ARCHIV", tmp_path / "archiv")
+    regi = b"%PDF-1.4 regi"
+    uj = b"%PDF-1.4 uj valtozat"
+    r1 = archiv.ment(regi, azonosito="hatarozat-2026-001", url="https://pelda.hu/a")
+    r2 = archiv.ment(regi, azonosito="hatarozat-2026-001", url="https://pelda.hu/a")  # ugyanaz újra: nincs új sor
+    r3 = archiv.ment(uj, azonosito="hatarozat-2026-001", url="https://pelda.hu/a")    # kicserélt fájl
+    assert r1["uj_valtozat"] and not r2["uj_valtozat"] and r3["uj_valtozat"]
+    assert r1["fajl"].endswith(".pdf") and (tmp_path / "archiv" / r1["fajl"]).read_bytes() == regi
+    assert [v["sha256"] for v in archiv.valtozatok("hatarozat-2026-001")] == [r1["sha256"], r3["sha256"]]
+    assert archiv.legutobbi("hatarozat-2026-001") == uj
+    assert len((tmp_path / "archiv" / "index.jsonl").read_text().splitlines()) == 2
+    # ugyanaz a tartalom másik azonosítóval: egy fájl, két indexsor
+    archiv.ment(regi, azonosito="masik", url="")
+    assert len(list((tmp_path / "archiv").glob("*/*.pdf"))) == 2
+
+
+def test_archivum_athozas_a_regi_gyorsitotarbol(tmp_path, monkeypatch):
+    from pipeline import archiv
+    monkeypatch.setattr(archiv, "ARCHIV", tmp_path / "archiv")
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / "rendelet-2026-01.bin").write_bytes(b"%PDF-1.7 r1")
+    (cache / "hatarozat-2026-002.bin").write_bytes(b"<html><body>x</body></html>")
+    assert archiv.athoz_gyorsitotarbol(cache, {"rendelet-2026-01": "https://pelda.hu/r1"}) == 2
+    assert archiv.athoz_gyorsitotarbol(cache, {}) == 0  # másodszor nem fut le
+    assert archiv.valtozatok("rendelet-2026-01")[0]["url"] == "https://pelda.hu/r1"
+    assert archiv.valtozatok("hatarozat-2026-002")[0]["fajl"].endswith(".html")

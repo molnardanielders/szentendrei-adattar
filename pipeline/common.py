@@ -11,7 +11,7 @@ import requests
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 # Belső munkaadat (nem nyilvános, nem kerül gitbe): letöltési gyorsítótár, SQLite, adatigénylések állapota.
 DATA = ROOT / "data"
-CACHE = DATA / "cache"
+CACHE = DATA / "cache"  # régi gyorsítótár; a fájlok átkerülnek a data/archiv/ alá (archiv.py)
 DB_PATH = DATA / "adattar.sqlite"
 # A nyilvános adattár: a szentendrei-adatok tároló klónja. Csak a szerver ír bele.
 # A szerveren: SZENTENDREI_ADATOK=/srv/szentendrei/adatok (/etc/szentendrei/env); helyben alapból ./adatok.

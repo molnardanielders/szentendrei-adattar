@@ -1,6 +1,7 @@
 .venv/
 __pycache__/
 data/cache/
+data/archiv/
 data/adattar.sqlite
 logs/
 .env

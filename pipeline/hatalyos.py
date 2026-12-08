@@ -12,6 +12,7 @@ import sys
 
 from bs4 import BeautifulSoup
 
+from . import archiv
 from .common import ADATOK, http_get, log, read_json, setup_logging, write_json
 from .rendeletek import ROMAI, temak
 
@@ -120,7 +121,9 @@ def run(force: bool = False) -> dict:
             t["idoallapot"], t["mellekletek"] = regi.get("idoallapot", ""), regi.get("mellekletek", [])
             continue
         try:
-            eredm = njt_szoveg(http_get(t["njt_url"], timeout=90).text)
+            valasz = http_get(t["njt_url"], timeout=90)
+            archiv.ment(valasz.content, azonosito=t["id"], url=t["njt_url"], forras="Nemzeti Jogszabálytár")
+            eredm = njt_szoveg(valasz.text)
         except Exception as e:  # noqa: BLE001
             log.warning("Jogszabálytár: nem tölthető le %s (%s)", t["szam"], e)
             eredmeny["hibas"].append(t["szam"])
