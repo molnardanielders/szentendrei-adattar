@@ -4,6 +4,7 @@
 A statikus végpontokat (meta, rendeletek) közvetlenül a Caddy szolgálja ki a site/ mappából.
 Adatvédelem: a kérdések szövegét nem naplózzuk és nem tároljuk.
 """
+import json
 import logging
 import os
 import re
@@ -73,16 +74,21 @@ def keres(q: str, limit: int, tipus: str | None = None) -> list[dict]:
     if not kif:
         return []
     with db() as con:
+        # A forrás-jelzés oszlop a 0.4.0-tól van; egy régebbi adatbázissal (a következő éjszakai építésig) nélküle megy.
+        jelzes = any(r[1] == "forras_jelzes" for r in con.execute("PRAGMA table_info(dokumentum)"))
         sorok = con.execute(
-            """SELECT d.id, d.tipus, d.szam, d.datum, d.cim, d.url, d.mellekletek, d.temak,
+            f"""SELECT d.id, d.tipus, d.szam, d.datum, d.cim, d.url, d.mellekletek, d.temak,
+                      {"d.forras_jelzes" if jelzes else "'' AS forras_jelzes"},
                       snippet(kereso, 3, '[', ']', ' … ', 24) AS reszlet,
                       length(d.szoveg) > 0 AS van_szoveg
                FROM kereso JOIN dokumentum d ON d.id = kereso.id
                WHERE kereso MATCH ? AND (? IS NULL OR d.tipus = ?)
                ORDER BY bm25(kereso, 0, 5.0, 3.0, 1.0) LIMIT ?""",
             (kif, tipus, tipus, limit)).fetchall()
-    return [dict(r) | {"mellekletek": [m for m in r["mellekletek"].split("\n") if m], "van_szoveg": bool(r["van_szoveg"]),
-                       "reszlet": (r["reszlet"] or "").replace("\f", " ")}
+    return [{k: v for k, v in dict(r).items() if k != "forras_jelzes"}
+            | {"mellekletek": [m for m in r["mellekletek"].split("\n") if m], "van_szoveg": bool(r["van_szoveg"]),
+               "reszlet": (r["reszlet"] or "").replace("\f", " ")}
+            | (json.loads(r["forras_jelzes"]) if r["forras_jelzes"] else {})
             for r in sorok]
 
 

@@ -13,7 +13,7 @@ import unicodedata
 
 from bs4 import BeautifulSoup
 
-from .common import ADATOK, http_get, log, read_json, setup_logging, write_json
+from .common import ADATOK, ellenorzes_rogzit, http_get, log, read_json, setup_logging, write_json
 from .rendeletek import temak
 
 FORRAS = "https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/tarsadalmi-vitara-bocsatott-rendelettervezetek"
@@ -105,6 +105,7 @@ def run() -> dict:
     lista = sorted(regi.values(), key=lambda t: (t["datum"], t["id"]), reverse=True)
     write_json(path, lista)
     log.info("Tervezetek: %s az oldalon, összesen %s, új: %s", len(friss), len(lista), uj)
+    ellenorzes_rogzit("tervezetek", {"forras": FORRAS, "oldalon": len(friss), "osszes": len(lista)})
     return {"oldalon": len(friss), "osszes": len(lista), "uj": uj}
 
 

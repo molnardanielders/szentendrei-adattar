@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 from .. import archiv
-from ..common import ADATOK, http_get, log, read_json, setup_logging, write_json
+from ..common import ADATOK, ellenorzes_rogzit, eltunteket_megtart, http_get, log, read_json, setup_logging, write_json
 from ..szovegek import kinyer
 from . import wordpress
 
@@ -148,10 +148,14 @@ def run(cegek: list[str] | None = None, korlat: int = LETOLTES_KORLAT) -> dict:
         write_json(allapot_ut, allapot)  # cégenként mentjük: egy későbbi hiba ne vesszen el a munka
         for d in dokok:
             d["van_szoveg"] = bool(allapot.get(d["url"], {}).get("karakter"))
+        dokok, eltunt = eltunteket_megtart(read_json(KIMENET / f"{azon}.json", []), dokok, datetime.date.today().isoformat())
+        if eltunt:
+            log.warning("%s: %s dokumentum eltűnt a honlapról (nálunk megmarad).", ceg["rovid"], len(eltunt))
         write_json(KIMENET / f"{azon}.json", dokok)
-        osszesen[azon] = {"dokumentum": len(dokok), "besorolatlan": besorolatlan, **eredm}
+        osszesen[azon] = {"dokumentum": len(dokok), "besorolatlan": besorolatlan, "eltunt": len(eltunt), **eredm}
         log.info("%s: %s dokumentum, letöltve most %s, hátravan %s", ceg["rovid"], len(dokok), eredm["letoltve"],
                  eredm["hatravan"])
+        ellenorzes_rogzit(f"ceg-{azon}", {"forras": ceg["honlap"], "osszes": len(dokok), "besorolatlan": len(besorolatlan)})
     return osszesen
 
 

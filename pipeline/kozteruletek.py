@@ -20,7 +20,7 @@ import unicodedata
 
 import requests
 
-from .common import ADATOK, DB_PATH, SITE_API, UA, log, read_json, setup_logging, write_json
+from .common import ADATOK, DB_PATH, SITE_API, UA, ellenorzes_rogzit, log, read_json, setup_logging, write_json
 
 # Több nyilvános Overpass-szerver: ha az egyik telített vagy hibás, a következővel próbálkozunk.
 OVERPASS_URLOK = [u.strip() for u in os.environ.get(
@@ -186,6 +186,8 @@ def run(friss: bool = False) -> dict:
     eredmeny = {"osszes": len(tetelek), "osm": len(osm), "varosi_jegyzek": len(jegyzek),
                 "csak_jegyzekben": sum(1 for t in tetelek if not t["osm"]), "letoltve": bool(letoltve), "valtozott": valtozott}
     log.info("Közterületek: %s", eredmeny)
+    ellenorzes_rogzit("kozteruletek", {"forras": "OpenStreetMap; 2/2019. (I.22.) rendelet 1. melléklete",
+                                       "osm_letoltve": ki["osm_letoltve"], "osszes": len(tetelek)})
     return eredmeny
 
 

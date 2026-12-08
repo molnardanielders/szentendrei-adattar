@@ -70,6 +70,7 @@
         `Eredeti dokumentum: ${t.url || "(a város oldalán még nincs link)"}`,
         ...(t.tipus === "hatalyos" ? [`Egységes szerkezetű szöveg, időállapot: ${t.idoallapot || "a város fájlmegosztóján közzétett változat"}`] : []),
         `Forrás: ${t.forras}`,
+        ...(forrasJelzes(t, true) ? [forrasJelzes(t, true)] : []),
         "Letöltve a szentendrei.hu adattárából (CC BY 4.0). Gépi szövegkinyerés: vitás esetben az eredeti dokumentum az irányadó.",
         "", "".padEnd(72, "-"), "",
       ].join("\r\n");
@@ -181,7 +182,24 @@
   // Mikor néztük meg utoljára a város oldalát (api/v1/ellenorzes.json, a napi futás írja).
   let ellenorzes = null;
   fetch("/api/v1/ellenorzes.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null))
-    .then((e) => { ellenorzes = e; }).catch(() => {});
+    .then((e) => {
+      ellenorzes = e;
+      // Adatforrások oldal: forrásonként a legutóbbi ellenőrzés napja.
+      document.querySelectorAll("[data-ellenorzes]").forEach((el) => {
+        const f = e?.forrasok?.[el.dataset.ellenorzes];
+        if (f?.ellenorizve) el.textContent = `Utoljára ellenőrizve: ${huDate(f.ellenorizve)}`;
+      });
+    }).catch(() => {});
+  // Ha a forrás eltűnt: a dokumentum szövege a saját archivált másolatunkból elérhető marad (forrasfigyelo.py).
+  const forrasJelzes = (t, sima) => {
+    const masolat = t.sajat_masolat ? `; a szöveg a saját, ${huDate(t.sajat_masolat)}-i másolatunkból származik` : "";
+    const s = t.forras_elerhetetlen
+      ? `Az eredeti dokumentum ${huDate(t.forras_elerhetetlen)} óta nem érhető el a forrásnál${masolat}.`
+      : t.forrasbol_eltunt
+        ? `A forrás ${huDate(t.forrasbol_eltunt)} óta nem sorolja fel ezt a dokumentumot${masolat}.`
+        : "";
+    return sima || !s ? s : `<span class="src-what forras-jelzes">⚠ ${esc(s)}</span>`;
+  };
   const nincsLink = (t) => {
     if (t.tipus !== "hatarozat") return "Az eredeti dokumentum linkje még nincs a város oldalán";
     const nap = ellenorzes?.hatarozatok;
@@ -239,7 +257,7 @@
             ? `${esc(tip)} · ülés: ${esc(huDate(t.datum))}`
             : t.tipus === "hatalyos"
             ? `${esc(tip)} · ${esc(t.szam)}${t.datum ? " · kihirdetve: " + esc(huDate(t.datum)) : ""}`
-            : `${esc(tip)} · ${esc(t.szam)}${t.datum ? " · " + esc(huDate(t.datum)) : ""}`} ${temak}</div>
+            : `${esc(tip)} · ${esc(t.szam)}${t.datum ? " · " + esc(huDate(t.datum)) : ""}`} ${temak}${forrasJelzes(t)}</div>
           ${snip ? `<p class="snip">${snip}</p>` : ""}
           <div class="links">
             ${t.url ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">Eredeti dokumentum</a>` : `<span class="err">${nincsLink(t)}</span>`}
@@ -566,7 +584,7 @@
       : `${esc(t.cim)} <span class="pill terv">nincs link</span>`;
     const sor = (t) => tipus === "tervezet"
       ? `<tr><td>${esc(huDate(t.datum))}</td><td>${esc(hataridoSzoveg(t.hatarido))} ${nyitott(t) ? `<span class="pill be">nyitott</span>` : `<span class="pill terv">lezárult</span>`}</td><td>${cimCella(t)}</td><td>${letoltoLinkek(t, true)}</td></tr>`
-      : `<tr><td>${esc(t.szam || "–")}</td><td>${t.datum ? esc(t.datum.replace(/-/g, ". ") + ".") : "–"}</td><td>${cimCella(t)}${t.idoallapot ? `<span class="src-what">Egységes szerkezet, időállapot: ${esc(huDate(t.idoallapot))}</span>` : ""}</td><td>${letoltoLinkek(t, true)}</td></tr>`;
+      : `<tr><td>${esc(t.szam || "–")}</td><td>${t.datum ? esc(t.datum.replace(/-/g, ". ") + ".") : "–"}</td><td>${cimCella(t)}${t.idoallapot ? `<span class="src-what">Egységes szerkezet, időállapot: ${esc(huDate(t.idoallapot))}</span>` : ""}${forrasJelzes(t)}</td><td>${letoltoLinkek(t, true)}</td></tr>`;
     const rajzol = () => {
       test.innerHTML = szurt.slice(0, lathato).map(sor).join("") ||
         `<tr><td colspan="4">Nincs ilyen tétel. Próbáljon más szót, vagy keressen a teljes szövegben a <a href="/?q=${encodeURIComponent(mezo.value)}">Keresőben</a>.</td></tr>`;

@@ -128,6 +128,7 @@ code{font-size:.92em;background:var(--surface);border:1px solid var(--line);bord
 .pill.reszben{background:var(--ochre-soft);color:var(--ink)}
 .pill.terv{border:1px solid var(--line);color:var(--muted)}
 .src-what{display:block;color:var(--muted);font-size:13.5px;margin-top:2px}
+.forras-jelzes{color:var(--ink);background:var(--ochre-soft);border-left:3px solid var(--ochre);padding:2px 8px;margin-top:4px}
 
 /* lábléc: itt a menü */
 footer{border-top:1px solid var(--line);background:var(--surface);font-size:13.5px;color:var(--muted)}

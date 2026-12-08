@@ -11,9 +11,11 @@ Kimenet:
   <adattár>/api/v1/cegdokumentumok.json – a városi cégek közzétett dokumentumai (pipeline/cegek)
 """
 import datetime
+import json
 import re
 import sqlite3
 
+from . import archiv
 from .common import ADATOK, DB_PATH, SITE_API, VERSION, log, read_json, setup_logging, write_json
 
 
@@ -32,8 +34,24 @@ def datum_szovegbol(szam: str, szoveg: str) -> str:
     return f"{ev}-{ROMAI[m.group(1)]:02d}-{int(m.group(2)):02d}"
 
 
+JELZES_MEZOK = ("forras_elerhetetlen", "forrasbol_eltunt", "sajat_masolat")
+
+
+def forras_allapot(t: dict, elerhetetlen: dict) -> dict:
+    """Ha a forrás már nem érhető el, vagy a tétel eltűnt a forrás listájáról: jelzés és a saját másolatunk napja."""
+    e = elerhetetlen.get(t["id"])
+    if e:
+        t["forras_elerhetetlen"] = e["elerhetetlen_ota"]
+    if t.get("forras_elerhetetlen") or t.get("forrasbol_eltunt"):
+        valt = archiv.valtozatok(t["id"])
+        if valt:
+            t["sajat_masolat"] = valt[-1]["letoltve"][:10]
+    return t
+
+
 def osszegyujt() -> list[dict]:
     tetelek = []
+    elerhetetlen = read_json(ADATOK / "figyelo" / "elerhetetlen.json", {})
     for mappa in MAPPA.values():
         for path in sorted((ADATOK / mappa).glob("*.json")):
             if path.name.startswith("_"):
@@ -43,7 +61,7 @@ def osszegyujt() -> list[dict]:
                 t = dict(t, szoveg=txt.read_text(encoding="utf-8") if txt.exists() else "")
                 if not t.get("datum") and t["szoveg"] and "/" in t["szam"]:
                     t["datum"] = datum_szovegbol(t["szam"], t["szoveg"])
-                tetelek.append(t)
+                tetelek.append(forras_allapot(t, elerhetetlen))
     return tetelek
 
 
@@ -54,16 +72,19 @@ def sqlite_epit(tetelek: list[dict]) -> None:
     con.executescript("""
         CREATE TABLE dokumentum (
           id TEXT PRIMARY KEY, tipus TEXT, szam TEXT, datum TEXT, cim TEXT,
-          url TEXT, mellekletek TEXT, temak TEXT, forras TEXT, szoveg TEXT
+          url TEXT, mellekletek TEXT, temak TEXT, forras TEXT, szoveg TEXT,
+          forras_jelzes TEXT  -- JSON: forras_elerhetetlen / forrasbol_eltunt / sajat_masolat, vagy üres
         );
         CREATE VIRTUAL TABLE kereso USING fts5(
           id UNINDEXED, cim, temak, szoveg, tokenize = 'unicode61 remove_diacritics 2'
         );
     """)
     for t in tetelek:
-        con.execute("INSERT INTO dokumentum VALUES (?,?,?,?,?,?,?,?,?,?)", (
+        jelzes = {k: t[k] for k in JELZES_MEZOK if t.get(k)}
+        con.execute("INSERT INTO dokumentum VALUES (?,?,?,?,?,?,?,?,?,?,?)", (
             t["id"], t["tipus"], t["szam"], t["datum"], t["cim"], t["url"],
-            "\n".join(t["mellekletek"]), " ".join(t["temak"]), t["forras"], t["szoveg"]))
+            "\n".join(t["mellekletek"]), " ".join(t["temak"]), t["forras"], t["szoveg"],
+            json.dumps(jelzes, ensure_ascii=False) if jelzes else ""))
         con.execute("INSERT INTO kereso VALUES (?,?,?,?)", (t["id"], t["cim"], " ".join(t["temak"]), t["szoveg"]))
     con.commit()
     con.close()

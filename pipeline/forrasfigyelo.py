@@ -1,0 +1,249 @@
+# SPDX-License-Identifier: EUPL-1.2
+"""Forrásfigyelő: elérhetők-e még a forrásaink, és változott-e, amire figyelünk.
+
+1. Oldalak (naponta egy-egy kérés): a listaoldalak (rendeletek, határozatok, tervezetek, hatályos rendeletek, régi
+   honlap), a városi cégek honlapja, és a szervezetlista forrásoldalai. Ez utóbbiaknál a látható szöveg lenyomatát
+   is megjegyezzük: ha változik, jelzünk, mert a szervezetlistát (pipeline/forrasok/szervezetek-szentendre.json)
+   kézzel kell átnézni.
+2. Dokumentumok: az archívumban (data/archiv) meglévő dokumentumok forrás-URL-jei közül naponta MINTA darab, mindig a
+   legrégebben ellenőrzöttek (egy könnyű HEAD-kérés, 1 mp szünettel). Ha egy URL két egymást követő ellenőrzésen sem
+   érhető el, „elérhetetlen” lesz az első hiba napjától; ha újra elérhető, a jelzés lekerül.
+   Ha egy kiszolgálónál a mai ellenőrzések többsége hibás, az kiszolgálóhiba, nem a dokumentumok eltűnése: ilyenkor
+   a dokumentumokat nem jelöljük, hanem a kiszolgálóra riasztunk.
+3. Riasztás nekünk (riasztas.py): új gond, illetve helyreállás esetén egy összesítő levél.
+
+Kimenet:
+  <adattár>/figyelo/elerhetetlen.json – nyilvános: azonosító → {url, elerhetetlen_ota, ellenorizve}; az epites.py
+                                        ebből teszi a dokumentum mellé a „forrás nem érhető el” jelzést
+  data/figyelo/allapot.json           – belső: URL-enkénti utolsó ellenőrzés, hibaszám, oldal-lenyomatok
+"""
+import datetime
+import hashlib
+import time
+from urllib.parse import urlparse
+
+import requests
+from bs4 import BeautifulSoup
+
+from . import archiv, hatalyos, hatarozatok, rendeletek, riasztas, tervezetek
+from .cegek import dokumentumok as cegdok
+from .common import ADATOK, DATA, ROOT, UA, ellenorzes_rogzit, log, read_json, setup_logging, write_json
+
+ALLAPOT = DATA / "figyelo" / "allapot.json"
+NYILVANOS = ADATOK / "figyelo" / "elerhetetlen.json"
+SZERVEZETEK = ROOT / "pipeline" / "forrasok" / "szervezetek-szentendre.json"
+MINTA = 300  # dokumentum naponta: kb. 10 000 dokumentummal havonta egyszer kerül sorra mindegyik
+SZUNET = 1.0
+HIBA_KUSZOB = 2  # ennyi egymást követő hibás ellenőrzés után számít elérhetetlennek
+
+
+def _ma() -> str:
+    return datetime.date.today().isoformat()
+
+
+def elerheto(url: str, *, fej: bool = True) -> tuple[bool, str]:
+    """(elérhető-e, állapot). 404/410: biztosan eltűnt; 5xx és hálózati hiba: átmeneti is lehet."""
+    try:
+        if fej:
+            r = requests.head(url, headers={"User-Agent": UA}, timeout=30, allow_redirects=True)
+            if r.status_code in (403, 405, 501):  # van, ahol a HEAD nem engedélyezett: GET, tartalom nélkül
+                r = requests.get(url, headers={"User-Agent": UA}, timeout=30, stream=True)
+                r.close()
+        else:
+            r = requests.get(url, headers={"User-Agent": UA}, timeout=60)
+        return r.status_code < 400, str(r.status_code)
+    except requests.RequestException as e:
+        return False, type(e).__name__
+
+
+def lathato_szoveg(html: str) -> str:
+    s = BeautifulSoup(html, "html.parser")
+    for x in s(["script", "style", "noscript", "nav", "footer", "header"]):
+        x.decompose()
+    gyoker = s.find("main") or s.body or s
+    return " ".join(gyoker.get_text(" ").split())
+
+
+def figyelt_oldalak() -> dict[str, str]:
+    """{url: mit jelent} – a gyűjtők listaoldalai és a cégek honlapjai (elérhetőség)."""
+    oldalak = {u: f"rendeletek ({ev})" for ev, u in rendeletek.FORRASOK.items()}
+    oldalak[rendeletek.archiv_url(max(rendeletek.ARCHIV_EVEK))] = "rendeletek, régi honlap (archiv.szentendre.hu)"
+    oldalak[hatarozatok.INDEX] = "határozatok"
+    oldalak[tervezetek.FORRAS] = "rendelettervezetek"
+    oldalak[hatalyos.FORRAS] = "hatályos rendeletek"
+    for azon in cegdok.osszes_leiro():
+        ceg = cegdok.leiro(azon)
+        oldalak[ceg["honlap"]] = f"{ceg['rovid']} honlapja"
+    return oldalak
+
+
+def szervezet_oldalak(adat: dict) -> tuple[dict[str, str], dict[str, str]]:
+    """(forrásoldalak {url: szervezet}, honlapok {url: szervezet}) a szervezetlistából; PDF-et nem figyelünk."""
+    forras, honlap = {}, {}
+    for kulcs in ("gazdasagi_tarsasagok", "koltsegvetesi_szervek"):
+        for t in adat.get(kulcs, []):
+            honlap[t["honlap"]] = t["nev"]
+            for u in t.get("forras", []):
+                if not urlparse(u).path.lower().endswith(".pdf"):
+                    forras.setdefault(u, t["nev"])
+    return forras, honlap
+
+
+def dokumentumok() -> dict[str, str]:
+    """Az archivált dokumentumok legutóbbi forrás-URL-je: {azonosító: url}."""
+    ki = {}
+    for s in archiv._betolt():  # noqa: SLF001 – az index soronként, időrendben
+        if s.get("url", "").startswith("http"):
+            ki[s["azonosito"]] = s["url"]
+    return ki
+
+
+def oldalak_ellenorzese(allapot: dict, gondok: dict[str, str]) -> dict:
+    eredmeny = {"oldalak": 0, "hibas": [], "valtozott": []}
+    lenyomatok = allapot.setdefault("lenyomatok", {})
+    oldal_hibak = allapot.setdefault("oldal_hibak", {})
+    szerv = read_json(SZERVEZETEK, {})
+    forras, honlapok = szervezet_oldalak(szerv)
+    cel = figyelt_oldalak()
+    for u, nev in honlapok.items():
+        cel.setdefault(u, f"{nev} honlapja")
+    for u, nev in {**cel, **{u: f"szervezetlista forrása ({n})" for u, n in forras.items()}}.items():
+        eredmeny["oldalak"] += 1
+        if u in forras:
+            try:
+                r = requests.get(u, headers={"User-Agent": UA}, timeout=60)
+                ok, kod = r.status_code < 400, str(r.status_code)
+                if ok:
+                    h = hashlib.sha256(lathato_szoveg(r.text).encode()).hexdigest()
+                    elozo = lenyomatok.get(u)
+                    if elozo and elozo["sha256"] != h:
+                        eredmeny["valtozott"].append(u)
+                        lenyomatok[u] = {"sha256": h, "valtozott": _ma(), "nyugtazva": False}
+                    elif not elozo:
+                        lenyomatok[u] = {"sha256": h, "valtozott": _ma(), "nyugtazva": True}
+            except requests.RequestException as e:
+                ok, kod = False, type(e).__name__
+        else:
+            ok, kod = elerheto(u)
+        if ok:
+            oldal_hibak.pop(u, None)
+        else:
+            h = oldal_hibak.setdefault(u, {"elso": _ma(), "db": 0})
+            h["db"] += 1
+            h["kod"] = kod
+            eredmeny["hibas"].append(u)
+            if h["db"] >= HIBA_KUSZOB:
+                gondok[f"oldal:{u}"] = f"Nem érhető el {h['elso']} óta: {nev} – {u} ({kod})"
+        time.sleep(SZUNET)
+    for u, l in lenyomatok.items():
+        if not l.get("nyugtazva") and u in forras:
+            gondok[f"valtozas:{u}"] = (f"Megváltozott {l['valtozott']}-án/én: {forras[u]} forrásoldala – {u}. "
+                                       f"Nézze át a szervezetlistát, majd nyugtázza: python -m pipeline.forrasfigyelo --nyugtaz")
+    return eredmeny
+
+
+def dokumentumok_ellenorzese(allapot: dict, gondok: dict[str, str], minta: int) -> dict:
+    nyilv = read_json(NYILVANOS, {})
+    dok = allapot.setdefault("dokumentumok", {})
+    urlek = dokumentumok()
+    # Legrégebben ellenőrzöttek elöl; amit még sosem néztünk, az a legelején.
+    sor = sorted(urlek, key=lambda i: (dok.get(i, {}).get("ellenorizve", ""), i))[:minta]
+    mai: dict[str, list[tuple[str, bool, str]]] = {}
+    for azon in sor:
+        ok, kod = elerheto(urlek[azon])
+        mai.setdefault(urlparse(urlek[azon]).netloc, []).append((azon, ok, kod))
+        time.sleep(SZUNET)
+    eredmeny = {"ellenorizve": len(sor), "hibas": 0, "kiszolgalohiba": []}
+    for gazda, lista in mai.items():
+        hibak = sum(1 for _, ok, _ in lista if not ok)
+        if len(lista) >= 5 and hibak > len(lista) / 2:
+            eredmeny["kiszolgalohiba"].append(gazda)
+            gondok[f"kiszolgalo:{gazda}"] = (f"A(z) {gazda} kiszolgáló ma {len(lista)} dokumentumából {hibak} nem volt "
+                                            f"elérhető – kiszolgálóhiba vagy átszervezés? A dokumentumokat nem jelöltük meg.")
+            continue  # nem a dokumentumok tűntek el
+        for azon, ok, kod in lista:
+            d = dok.setdefault(azon, {})
+            d["ellenorizve"] = _ma()
+            if ok:
+                d.pop("hiba_db", None)
+                d.pop("elso_hiba", None)
+                nyilv.pop(azon, None)
+                continue
+            eredmeny["hibas"] += 1
+            d["hiba_db"] = d.get("hiba_db", 0) + 1
+            d.setdefault("elso_hiba", _ma())
+            d["kod"] = kod
+            if d["hiba_db"] >= HIBA_KUSZOB:
+                nyilv[azon] = {"url": urlek[azon], "elerhetetlen_ota": d["elso_hiba"], "ellenorizve": _ma(), "kod": kod}
+    if nyilv:
+        gondok["dokumentumok"] = (f"{len(nyilv)} archivált dokumentum forrása nem érhető el (a szöveg a saját "
+                                  f"másolatunkból elérhető marad); lista: <adattár>/figyelo/elerhetetlen.json")
+    write_json(NYILVANOS, nyilv)
+    eredmeny["elerhetetlen"] = len(nyilv)
+    return eredmeny
+
+
+def gyujtok_gondjai(futas: dict, gondok: dict[str, str], esemenyek: list[str]) -> None:
+    """A napi futás lépéseinek jelzései: hiba és kiürült évfolyam (gond), a forrásból eltűnt tételek (esemény)."""
+    if (futas or {}).get("hiba"):
+        gondok["futas"] = f"A napi futás megszakadt: {futas['hiba']}"
+    for lepes, e in (futas or {}).get("lepesek", {}).items():
+        if isinstance(e, dict) and e.get("hiba"):
+            gondok[f"lepes:{lepes}"] = f"A(z) „{lepes}” lépés hibával állt le: {e['hiba']}"
+    rend = (futas or {}).get("lepesek", {}).get("rendeletek", {})
+    if isinstance(rend, dict):
+        for ev in rend.get("archiv", {}).get("ures", []):
+            gondok[f"ures:rendelet-{ev}"] = f"A régi honlap {ev}-es rendelet-évfolyama üres vagy nem érhető el."
+    for lepes in ("rendeletek", "hatarozatok"):
+        e = (futas or {}).get("lepesek", {}).get(lepes, {})
+        db = e.get("eltunt_db", len(e.get("eltunt", []))) if isinstance(e, dict) else 0
+        db += len((e.get("archiv") or {}).get("eltunt", [])) if isinstance(e, dict) else 0
+        if db:
+            esemenyek.append(f"{db} tétel eltűnt a(z) {lepes} forrásoldaláról (nálunk megmarad, „forrasbol_eltunt” "
+                             f"jelzéssel), pl. {', '.join([*e.get('eltunt', []), *(e.get('archiv') or {}).get('eltunt', [])][:5])}")
+    ceg = (futas or {}).get("lepesek", {}).get("cegdokumentumok", {})
+    if isinstance(ceg, dict):
+        for azon, e in ceg.items():
+            if isinstance(e, dict) and e.get("besorolatlan"):
+                gondok[f"besorolatlan:{azon}"] = f"{azon}: új, besorolatlan közérdekű oldal(ak): {'; '.join(e['besorolatlan'])}"
+            if isinstance(e, dict) and e.get("eltunt"):
+                esemenyek.append(f"{azon}: {e['eltunt']} dokumentum eltűnt a honlapról (nálunk megmarad).")
+
+
+def run(futas: dict | None = None, minta: int = MINTA) -> dict:
+    allapot = read_json(ALLAPOT, {})
+    gondok: dict[str, str] = {}
+    eredmeny = {"oldalak": oldalak_ellenorzese(allapot, gondok),
+                "dokumentumok": dokumentumok_ellenorzese(allapot, gondok, minta)}
+    write_json(ALLAPOT, allapot)
+    esemenyek: list[str] = []
+    gyujtok_gondjai(futas, gondok, esemenyek)
+    eredmeny["riasztas"] = riasztas.feldolgoz(gondok, esemenyek)
+    ellenorzes_rogzit("forrasfigyelo", {"oldalak": eredmeny["oldalak"]["oldalak"],
+                                        "dokumentumok": eredmeny["dokumentumok"]["ellenorizve"],
+                                        "elerhetetlen": eredmeny["dokumentumok"]["elerhetetlen"]})
+    log.info("Forrásfigyelő: %s oldal (hibás %s, változott %s), %s dokumentum (elérhetetlen összesen %s), riasztás: %s új",
+             eredmeny["oldalak"]["oldalak"], len(eredmeny["oldalak"]["hibas"]), len(eredmeny["oldalak"]["valtozott"]),
+             eredmeny["dokumentumok"]["ellenorizve"], eredmeny["dokumentumok"]["elerhetetlen"],
+             len(eredmeny["riasztas"]["uj"]))
+    return eredmeny
+
+
+def nyugtaz() -> list[str]:
+    """A szervezetlista forrásoldalainak változását átnéztük: a jelzés lekerül (a következő futáskor helyreálltként)."""
+    allapot = read_json(ALLAPOT, {})
+    ki = [u for u, l in allapot.get("lenyomatok", {}).items() if not l.get("nyugtazva")]
+    for u in ki:
+        allapot["lenyomatok"][u]["nyugtazva"] = True
+    write_json(ALLAPOT, allapot)
+    return ki
+
+
+if __name__ == "__main__":
+    import sys
+
+    setup_logging()
+    if "--nyugtaz" in sys.argv:
+        print("Nyugtázva:", nyugtaz() or "nem volt nyugtázatlan változás")
+    else:
+        print(run(minta=int(sys.argv[sys.argv.index("--minta") + 1]) if "--minta" in sys.argv else MINTA))

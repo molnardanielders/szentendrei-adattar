@@ -56,3 +56,38 @@ def write_json(path: pathlib.Path, obj) -> bool:
 
 def read_json(path: pathlib.Path, default=None):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
+
+
+def ellenorzes_rogzit(forras: str, adat: dict | None = None) -> None:
+    """Rögzíti, hogy egy forrást ma megnéztünk (<adattár>/api/v1/ellenorzes.json, „forrasok” alatt).
+
+    Külön fájl, hogy a napi ellenőrzés ne számítson adatváltozásnak (a meta.json „frissitve” mezője). A felső szintű
+    „<forrás>”: dátum kulcs a korábbi változattal való összhang miatt marad (a weboldal a határozatoknál ezt olvassa)."""
+    import datetime as _dt
+    from zoneinfo import ZoneInfo
+
+    ma = _dt.datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat()
+    path = SITE_API / "ellenorzes.json"
+    e = read_json(path, {})
+    e.setdefault("forrasok", {})[forras] = {"ellenorizve": ma, **(adat or {})}
+    e[forras] = ma
+    write_json(path, e)
+
+
+
+def eltunteket_megtart(regi: list[dict], uj: list[dict], ma: str) -> tuple[list[dict], list[str]]:
+    """A forrás listájából eltűnt tételek nálunk megmaradnak, „forrasbol_eltunt”: <első nap, amikor hiányzott> jelzéssel.
+
+    A város törölhet vagy átszervezhet egy oldalt; a már begyűjtött dokumentum ettől még közérdekű, és a szövege
+    a saját archívumunkban megvan. Ha a tétel visszakerül a forrásba, a jelzés lekerül.
+    Visszaad: (az összefésült lista azonosító szerint rendezve, a most eltűnt tételek száma/azonosítója)."""
+    friss = {t["id"]: {k: v for k, v in t.items() if k != "forrasbol_eltunt"} for t in uj}
+    most_eltunt = []
+    for t in regi:
+        if t["id"] in friss:
+            continue
+        if not t.get("forrasbol_eltunt"):
+            t = dict(t, forrasbol_eltunt=ma)
+            most_eltunt.append(t.get("szam") or t["id"])
+        friss[t["id"]] = t
+    return sorted(friss.values(), key=lambda t: t["id"]), most_eltunt

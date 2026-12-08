@@ -13,7 +13,7 @@ import sys
 from bs4 import BeautifulSoup
 
 from . import archiv
-from .common import ADATOK, http_get, log, read_json, setup_logging, write_json
+from .common import ADATOK, ellenorzes_rogzit, http_get, log, read_json, setup_logging, write_json
 from .rendeletek import ROMAI, temak
 
 FORRAS = "https://szentendre.hu/varoshaza/onkormanyzat/rendeletek/hatalyos-rendeletek"
@@ -139,6 +139,7 @@ def run(force: bool = False) -> dict:
         eredmeny["letoltve"].append(t["szam"])
     write_json(allapot_path, allapot)
     write_json(ADATOK / "hatalyos" / "hatalyos.json", tetelek)
+    ellenorzes_rogzit("hatalyos", {"forras": FORRAS, "osszes": len(tetelek), "hibas": len(eredmeny["hibas"])})
     log.info("Hatályos rendeletek: %s db, letöltve: %s, hibás: %s, fájlmegosztón: %s", eredmeny["osszes"],
              len(eredmeny["letoltve"]), eredmeny["hibas"], eredmeny["njt_nelkul"])
     return eredmeny

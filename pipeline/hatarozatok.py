@@ -1,24 +1,36 @@
 # SPDX-License-Identifier: EUPL-1.2
-"""1b. lépés: a képviselő-testületi határozatok listájának letöltése a szentendre.hu-ról.
+"""1b. lépés: a képviselő-testületi határozatok a szentendre.hu-ról, 2003-tól.
 
-Kimenet: <adattár>/hatarozatok/<év>.json – számmal, tárggyal, Nextcloud-linkkel.
-A határozat dátuma a listán nem szerepel; a szövegből olvassuk ki az építéskor (epites.datum_szovegbol).
-Ahol a város oldalán a link üres („#”), a határozat cím szerint akkor is kereshető, és jelezzük, hogy nincs dokumentum.
+A város minden évfolyamhoz külön oldalt tart fenn (2003-as-hatarozatok … 2026-os-hatarozatok, plusz a 2020–2021-es
+veszélyhelyzeti döntések). Az oldalon a határozatok címe áll, és egy Nextcloud-mappa („A határozatok teljes szövege”),
+amelyben minden határozat külön PDF-ben van („062-2026-Hatarozat-….pdf”, mellékletei „062-2026-Melleklet-01-….pdf”).
+A 2026-os oldalon ezen felül határozatonként külön link is van; ahol ez üres („#”), a mappából pótoljuk.
+
+Kímélő: a tárgyév és az előző év oldalát naponta, a régebbieket hetente nézzük meg (2 kérés évfolyamonként: az oldal és
+a mappa listája). A dokumentumok letöltése a 2. lépésben (szovegek.py), futásonként korlátozott számban.
+
+Kimenet: <adattár>/hatarozatok/<év>.json (veszélyhelyzeti döntések: <év>-vh.json).
+A határozat dátuma a fájlnévből (2025-től) vagy a szövegből (epites.datum_szovegbol).
 """
 import datetime
+import html as htmlmod
 import re
 import sys
-from zoneinfo import ZoneInfo
+from urllib.parse import quote, unquote
 
+import requests
 from bs4 import BeautifulSoup
 
-from .common import ADATOK, SITE_API, http_get, log, read_json, setup_logging, write_json
+from .common import ADATOK, UA, ellenorzes_rogzit, eltunteket_megtart, http_get, log, read_json, setup_logging, write_json
 from .rendeletek import temak
 
-FORRASOK = {
-    2026: "https://szentendre.hu/varoshaza/onkormanyzat/hatarozatok/2026-os-hatarozatok",
-}
-
+ALAP = "https://szentendre.hu/varoshaza/onkormanyzat/hatarozatok/"
+INDEX = ALAP + "2026-os-hatarozatok"  # ennek a menüje sorolja fel az összes évfolyamot
+NEXTCLOUD = "https://ph.szentendre.hu/nextcloud"
+FORRASOK = {2026: INDEX}  # az egyedi linkes (régi) feldolgozás; a többi évfolyam a mappából jön
+REGI_EVFOLYAM_NAP = 7  # a lezárt évfolyamokat ennyi naponta nézzük meg újra
+SLUG_RE = re.compile(r"/varoshaza/onkormanyzat/hatarozatok/((\d{4})-[a-z]+-(?:veszelyhelyzettel-kapcsolatos-)?hatarozatok)")
+FAJL_RE = re.compile(r"^(\d{3})-(\d{4})-(Hatarozat|Melleklet)(?:-(\d+))?-(.*?)(?:-(\d{4}-\d{2}-\d{2}))?\.(pdf|docx?|xlsx?|odt)$", re.I)
 CIM_RE = re.compile(r"^(\d+)/(\d{4})\.\s*(.+)$", re.S)
 
 
@@ -59,32 +71,146 @@ def parse(html: str, forras_url: str, ev: int) -> list[dict]:
     return lista
 
 
-def run() -> dict:
-    osszesito = {"uj": [], "modositott": [], "osszes": 0, "link_nelkul": 0}
-    for ev, url in FORRASOK.items():
-        log.info("Határozatok letöltése: %s", url)
-        tetelek = parse(http_get(url).text, url, ev)
-        if not tetelek:
-            raise RuntimeError(f"Egyetlen határozatot sem találtam itt: {url} – lehet, hogy megváltozott az oldal szerkezete.")
-        path = ADATOK / "hatarozatok" / f"{ev}.json"
-        regi = {t["id"]: t for t in read_json(path, [])}
-        for t in tetelek:
-            if t["id"] not in regi:
-                osszesito["uj"].append(t["szam"])
-            elif regi[t["id"]] != t:
-                osszesito["modositott"].append(t["szam"])
-        write_json(path, tetelek)
+def evfolyamok(index_html: str) -> list[tuple[str, int, bool]]:
+    """Az évfolyam-oldalak a menüből: [(slug, év, veszélyhelyzeti-e)], évszám szerint csökkenő sorrendben."""
+    s = index_html.replace("\\u002F", "/")
+    talalt = {(m.group(1), int(m.group(2)), "veszelyhelyzet" in m.group(1)) for m in SLUG_RE.finditer(s)}
+    return sorted(talalt, key=lambda x: (-x[1], x[2]))
+
+
+def cimek(oldal_html: str, ev: int) -> dict[int, str]:
+    """A határozatok címe az évfolyam oldaláról: „<strong>12/2015.</strong> – tárgy”. {sorszám: tárgy}"""
+    s = (oldal_html.replace("\\u003C", "<").replace("\\u003E", ">").replace("\\u002F", "/")
+         .replace('\\"', '"').replace("\\n", " "))
+    ki: dict[int, str] = {}
+    for m in re.finditer(r"<strong>\s*(\d{1,3})\s*/\s*" + str(ev) + r"\.?\s*</strong>\s*[–\-:]?\s*(.*?)</p>", s, re.S):
+        targy = " ".join(htmlmod.unescape(re.sub(r"<[^>]+>", " ", m.group(2))).split())
+        ki.setdefault(int(m.group(1)), targy)
+    return ki
+
+
+def mappa_token(oldal_html: str) -> str | None:
+    m = re.search(r"nextcloud/index\.php/s/([A-Za-z0-9]+)", oldal_html.replace("\\u002F", "/"))
+    return m.group(1) if m else None
+
+
+def mappa_lista(token: str) -> list[str]:
+    """A nyilvános Nextcloud-mappa fájljai (WebDAV PROPFIND, egy kérés)."""
+    r = requests.request("PROPFIND", f"{NEXTCLOUD}/public.php/dav/files/{token}/",
+                         headers={"User-Agent": UA, "Depth": "1"}, timeout=120)
+    r.raise_for_status()
+    nevek = [unquote(h).rstrip("/").rsplit("/", 1)[-1] for h in re.findall(r"<d:href>([^<]+)</d:href>", r.text)]
+    return [n for n in nevek[1:] if n]
+
+
+def fajl_url(token: str, nev: str) -> str:
+    return f"{NEXTCLOUD}/public.php/dav/files/{token}/{quote(nev)}"
+
+
+def mappa_tetelek(ev: int, vh: bool, cim: dict[int, str], fajlok: list[str], token: str | None, forras: str) -> list[dict]:
+    """Az évfolyam határozatai a címlistából és a mappa fájljaiból."""
+    fo: dict[int, tuple[str, str]] = {}
+    mell: dict[int, list[str]] = {}
+    for nev in sorted(fajlok):
+        m = FAJL_RE.match(nev)
+        if not m or int(m.group(2)) != ev:
+            continue
+        sorszam = int(m.group(1))
+        if m.group(3).lower() == "hatarozat":
+            fo.setdefault(sorszam, (nev, m.group(6) or ""))
+        else:
+            mell.setdefault(sorszam, []).append(nev)
+    tetelek = []
+    for sorszam in sorted(set(cim) | set(fo)):
+        nev, datum = fo.get(sorszam, ("", ""))
+        targy = cim.get(sorszam) or nev_targy(nev)
+        jelzo = " (veszélyhelyzet)" if vh else ""
+        tetelek.append({
+            "id": f"hatarozat-{ev}-{'vh-' if vh else ''}{sorszam:03d}", "tipus": "hatarozat",
+            "szam": f"{sorszam}/{ev}" + (" vh" if vh else ""), "datum": datum,
+            "cim": (f"{sorszam}/{ev}. polgármesteri döntés{jelzo} – {targy}" if vh else f"{sorszam}/{ev}. Kt. határozat – {targy}"),
+            "url": fajl_url(token, nev) if token and nev else "",
+            "mellekletek": [fajl_url(token, n) for n in mell.get(sorszam, [])] if token else [],
+            "temak": temak(targy), "forras": forras, "ures_link": not nev,
+        })
+    return tetelek
+
+
+def nev_targy(nev: str) -> str:
+    """Ha a címlistában nincs tárgy: a fájlnévből („Egeszsegterv-Cselekvesi-Program” → „Egeszsegterv Cselekvesi Program”)."""
+    m = FAJL_RE.match(nev or "")
+    return m.group(5).replace("-", " ") if m else ""
+
+
+def osszefesul(egyedi: list[dict], mappabol: list[dict]) -> list[dict]:
+    """A 2026-os egyedi linkes lista kiegészítése a mappából: ahol nincs link, a mappa fájlja kerül be."""
+    m = {t["id"]: t for t in mappabol}
+    ki = []
+    for t in egyedi:
+        t = dict(t)
+        mt = m.pop(t["id"], None)
+        if mt:
+            if not t["url"] and mt["url"]:
+                t["url"], t["ures_link"] = mt["url"], False
+            t["mellekletek"] = t["mellekletek"] or mt["mellekletek"]
+            t["datum"] = t["datum"] or mt["datum"]
+        ki.append(t)
+    ki.extend(m.values())  # ami csak a mappában van
+    return sorted(ki, key=lambda t: t["id"])
+
+
+def run(minden: bool = False) -> dict:
+    """minden: a lezárt évfolyamokat is most nézi meg (különben hetente)."""
+    osszesito = {"uj": [], "modositott": [], "osszes": 0, "link_nelkul": 0, "evfolyamok": 0, "kihagyva": 0, "eltunt": []}
+    allapot_ut = ADATOK / "hatarozatok" / "_allapot.json"
+    allapot = read_json(allapot_ut, {})
+    ma = datetime.date.today()
+    index_html = http_get(INDEX).text
+    lista = evfolyamok(index_html)
+    if not lista:
+        raise RuntimeError(f"Nem találom a határozatok évfolyamait itt: {INDEX} – megváltozott az oldal szerkezete?")
+    for slug, ev, vh in lista:
+        kulcs = f"{ev}-vh" if vh else str(ev)
+        utolso = allapot.get(kulcs, {}).get("ellenorizve")
+        friss = utolso and (ma - datetime.date.fromisoformat(utolso)).days < REGI_EVFOLYAM_NAP
+        path = ADATOK / "hatarozatok" / f"{kulcs}.json"
+        if ev < ma.year - 1 and friss and path.exists() and not minden:
+            osszesito["kihagyva"] += 1
+            tetelek = read_json(path, [])
+        else:
+            url = ALAP + slug
+            oldal = index_html if url == INDEX else http_get(url).text
+            token = mappa_token(oldal)
+            fajlok = mappa_lista(token) if token else []
+            tetelek = mappa_tetelek(ev, vh, cimek(oldal, ev), fajlok, token, url)
+            if ev in FORRASOK and not vh:
+                tetelek = osszefesul(parse(oldal, url, ev), tetelek)
+            if not tetelek:
+                log.warning("Határozatok: üres évfolyam (%s) – a korábbi adat marad.", url)
+                tetelek = read_json(path, [])
+            allapot[kulcs] = {"ellenorizve": ma.isoformat(), "mappa": token or "", "fajlok": len(fajlok),
+                              "tetelek": len(tetelek)}
+            regi = {t["id"]: t for t in read_json(path, [])}
+            for t in tetelek:
+                if t["id"] not in regi:
+                    osszesito["uj"].append(t["szam"])
+                elif regi[t["id"]] != t:
+                    osszesito["modositott"].append(t["szam"])
+            tetelek, eltunt = eltunteket_megtart(list(regi.values()), tetelek, ma.isoformat())
+            osszesito["eltunt"] += eltunt
+            write_json(path, tetelek)
+        osszesito["evfolyamok"] += 1
         osszesito["osszes"] += len(tetelek)
         osszesito["link_nelkul"] += sum(1 for t in tetelek if not t["url"])
+    write_json(allapot_ut, allapot)
     # Mikor néztük meg utoljára a város oldalát: az „üres link” jelzés ehhez a naphoz igaz.
-    # Külön fájl, hogy a napi ellenőrzés ne számítson adatváltozásnak (meta.json „frissitve”).
-    write_json(SITE_API / "ellenorzes.json", {
-        "hatarozatok": datetime.datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat(),
-        "hatarozatok_forras": list(FORRASOK.values()),
-        "hatarozatok_link_nelkul": osszesito["link_nelkul"],
-    } | {k: v for k, v in read_json(SITE_API / "ellenorzes.json", {}).items() if not k.startswith("hatarozatok")})
-    log.info("Határozatok: %s db (link nélkül: %s), új: %s, módosult: %s", osszesito["osszes"],
-             osszesito["link_nelkul"], len(osszesito["uj"]), len(osszesito["modositott"]))
+    ellenorzes_rogzit("hatarozatok", {"forras": INDEX, "link_nelkul": osszesito["link_nelkul"],
+                                      "osszes": osszesito["osszes"]})
+    log.info("Határozatok: %s évfolyam, %s db (link nélkül: %s), új: %s, módosult: %s", osszesito["evfolyamok"],
+             osszesito["osszes"], osszesito["link_nelkul"], len(osszesito["uj"]), len(osszesito["modositott"]))
+    osszesito["uj"] = osszesito["uj"][:50]  # a napi naplóba ne kerüljön több ezer sorszám az első futáskor
+    osszesito["modositott"] = osszesito["modositott"][:50]
+    osszesito["eltunt_db"], osszesito["eltunt"] = len(osszesito["eltunt"]), osszesito["eltunt"][:50]
     return osszesito
 
 

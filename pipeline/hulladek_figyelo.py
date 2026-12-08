@@ -8,7 +8,7 @@ dolgoztunk fel, a napi futás naplójába kerül, és a következő munkamenetbe
 import re
 from urllib.parse import unquote, urljoin
 
-from .common import http_get, log, read_json
+from .common import ellenorzes_rogzit, http_get, log, read_json
 from api.hulladek import FORRAS_MAPPA
 
 OLDAL = "https://mohubudapest.hu/szentendre"
@@ -28,4 +28,5 @@ def run() -> dict:
     ujak = [u for u in naptarak if u not in ismert and _ev(u) >= legujabb]
     if ujak:
         log.warning("Hulladéknaptár: új vagy módosított naptár a szolgáltató oldalán, frissíteni kell az adatfájlt: %s", ujak)
+    ellenorzes_rogzit("hulladeknaptar", {"forras": OLDAL, "naptarak": len(naptarak), "uj": len(ujak)})
     return {"naptarak": len(naptarak), "uj": ujak}

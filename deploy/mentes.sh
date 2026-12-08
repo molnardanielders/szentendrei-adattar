@@ -3,7 +3,7 @@
 # Napi, titkosított mentés egy másik EU-országban lévő tárhelyre (restic).
 # Mit ment: az adatigénylések nyilvántartását és levelezését, a szakértői jelentkezéseket (data/adatigenyles),
 # az MI-kereső költségnyilvántartását (data/kerdes/keret.sqlite), az adattárat (data/adattar.sqlite) és a letöltött
-# eredeti dokumentumok saját archívumát (data/archiv: a város és a városi cégek PDF-jei, minden változatukkal).
+# eredeti dokumentumok saját archívumát (data/archiv: a város és a városi cégek PDF-jei, minden változatukkal) és a forrásfigyelő állapotát (data/figyelo).
 # Hová: Hetzner Storage Box (Falkenstein, Németország), SFTP-n; beállítás: deploy/mentes-beallitas.sh.
 # A kód és a nyilvános adat a GitHubon is megvan, azt innen nem kell menteni.
 # A titkosítás a szerveren történik: a mentési tárhely szolgáltatója a tartalmat nem látja.
@@ -26,7 +26,8 @@ for db in data/adatigenyles/allapot.sqlite data/kerdes/keret.sqlite data/adattar
   [ -f "$db" ] && sqlite3 "$db" ".backup '$TMP/$(basename "$db")'"
 done
 
-restic backup "$TMP" data/adatigenyles data/archiv --exclude 'data/adatigenyles/allapot.sqlite' --tag napi
+mkdir -p data/figyelo  # a forrásfigyelő állapota; az első futás előtt még nincs meg
+restic backup "$TMP" data/adatigenyles data/archiv data/figyelo --exclude 'data/adatigenyles/allapot.sqlite' --tag napi
 restic forget --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
 rm -rf "$TMP"
 
