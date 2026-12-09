@@ -1,0 +1,7 @@
+# szentendrei.hu – biztonsági kapcsolat (RFC 9116)
+# Ha biztonsági hibát talál az oldalon vagy az API-ban, kérjük, írjon nekünk, mielőtt nyilvánosságra hozza.
+# If you find a security issue on this site or its API, please contact us before disclosing it publicly.
+Contact: mailto:johogy@szentendrei.hu
+Expires: 2027-12-09T00:00:00.000Z
+Preferred-Languages: hu, en
+Canonical: https://szentendrei.hu/.well-known/security.txt

@@ -208,3 +208,23 @@ def test_office_fajlok_lemezrol_nevterrel(tmp_path):
             z.writestr(f"ppt/slides/slide{i}.xml", f"<p:sld {a} xmlns:p='p'><a:p><a:r><a:t>{t}</a:t></a:r></a:p></p:sld>")
     assert szovegek.kinyer_office_fajlbol(p) == "Első dia\fMásodik dia\fTizedik dia"
     assert szovegek.fajl_fajta(p) == "office"
+
+
+def test_zip_bomba_nem_bontodik_ki_de_nem_marad_ki(tmp_path):
+    """A megengedettnél nagyobb kicsomagolt fájl nem kerül a lemezre, de a hiba okával továbbmegy (nincs csendes kihagyás)."""
+    import io
+    import zipfile
+    from pipeline import ulesdokumentumok as ud
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("bomba.txt", b"0" * (3 << 20))          # tömörítve pár KB, kicsomagolva 3 MB
+        z.writestr("rendes.txt", "Előterjesztés a parkolásról")
+        z.writestr("belso.zip", b"PK\x03\x04 ez nem igazi zip")
+    buf.seek(0)
+    with zipfile.ZipFile(buf) as z:
+        eredmeny = [(nev, hely is not None, hiba) for nev, hely, hiba in ud.zip_bejar(z, tmp_path, max_bajt=1 << 20)]
+    szerint = {nev: (van, hiba) for nev, van, hiba in eredmeny}
+    assert szerint["bomba.txt"][0] is False and "ZIP-bomba" in szerint["bomba.txt"][1]
+    assert szerint["rendes.txt"] == (True, None)
+    assert szerint["belso.zip"][0] is False and "sérült" in szerint["belso.zip"][1]
+    assert list(tmp_path.iterdir()) == []  # az ideiglenes fájlok sem maradnak ott

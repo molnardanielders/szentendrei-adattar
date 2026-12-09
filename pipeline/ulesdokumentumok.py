@@ -20,6 +20,7 @@ Futtatás kézzel: python -m pipeline.ulesdokumentumok [--korlat N] [--ocr N]
 import datetime
 import hashlib
 import contextlib
+import os
 import re
 import shutil
 import sys
@@ -35,6 +36,10 @@ from .ulesanyagok import FORRAS_OLDAL, GYUJTEMENYEK
 KIMENET = ADATOK / "ulesdokumentumok"
 KORLAT = 150  # archivált fájl futásonként (egy ZIP több tucat dokumentum is lehet)
 OCR_OLDAL = 300  # szkennelt oldal futásonként
+# ZIP-bomba elleni védelem: egy kicsomagolt fájl legfeljebb ennyi bájt lehet, és a kicsomagolás nem fogyaszthatja el a
+# lemez tartalékát (archiv.lemez_engedi). Ami ezen elakad, nem marad ki csendben: dokumentum lesz a címével, és a
+# kimaradtak listáján a forrásfigyelő riaszt róla.
+MAX_KIBONTOTT = int(float(os.environ.get("ULESANYAG_MAX_KIBONTOTT_GB", "2")) * 1e9)
 RENDSZERFAJLOK = {".ds_store", "thumbs.db", "desktop.ini"}  # az operációs rendszer szemétfájljai, nem dokumentumok
 
 
@@ -196,36 +201,64 @@ def _ideiglenes():
         yield Path(d)
 
 
-def zip_bejar(z: zipfile.ZipFile, mappa: Path, elotag: str = "", melyseg: int = 0):
-    """(belső útvonal, ideiglenes fájl) a ZIP minden fájljára; a ZIP-ben lévő ZIP-et is bejárja (öt szintig).
+class KibontasiHiba(Exception):
+    """Egy ZIP-beli fájl nem bontható ki biztonságosan (túl nagy, vagy elfogyna a lemez tartaléka)."""
+
+
+def _kibont(be, ki_ut: Path, max_bajt: int) -> None:
+    """Darabonként másol, és megáll, ha a fájl nagyobb a megengedettnél vagy fogy a lemez (a ZIP-ben közölt méretben
+    nem bízunk: egy ZIP-bomba hazudhat róla)."""
+    osszes = 0
+    with open(ki_ut, "wb") as ki:
+        while darab := be.read(1 << 20):
+            osszes += len(darab)
+            if osszes > max_bajt:
+                raise KibontasiHiba(f"kicsomagolva nagyobb, mint {max_bajt / 1e9:g} GB – nem bontottuk ki (ZIP-bomba elleni védelem)")
+            if osszes % (256 << 20) < len(darab) and not archiv.lemez_engedi(256 << 20):
+                raise KibontasiHiba("a kicsomagolás elfogyasztaná a lemez tartalékát – nem bontottuk ki")
+            ki.write(darab)
+
+
+def zip_bejar(z: zipfile.ZipFile, mappa: Path, elotag: str = "", melyseg: int = 0, max_bajt: int | None = None):
+    """(belső útvonal, ideiglenes fájl vagy None, hiba vagy None) a ZIP minden fájljára; a ZIP-ben lévő ZIP-et is bejárja
+    (öt szintig).
 
     Csak a rendszerek szemétfájljait hagyja ki (RENDSZERFAJLOK), minden mást – a szövegeseken túl a képeket és az
     ismeretlen formátumot is – továbbad: a feldolgozás vagy kinyeri a szöveget, vagy név szerint rögzíti, miért nem.
+    A ki nem bontható fájl (túl nagy, sérült belső ZIP) is továbbmegy, ideiglenes fájl nélkül és a hiba okával.
 
     Minden fájlt darabonként egy ideiglenes fájlba másol (a memóriába nem kerül egészben), és a következő előtt törli."""
+    max_bajt = MAX_KIBONTOTT if max_bajt is None else max_bajt
     for info in z.infolist():
         if info.is_dir():
             continue
         nev = elotag + zip_nev(info)
         if rendszerfajl(nev):
             continue
-        if nev.lower().endswith(".zip") and melyseg < 5:
-            belso = mappa / f"z{melyseg}.zip"
-            with z.open(info) as be, open(belso, "wb") as ki:
-                shutil.copyfileobj(be, ki, 1 << 20)
+        belso_zip = nev.lower().endswith(".zip") and melyseg < 5
+        cel = mappa / (f"z{melyseg}.zip" if belso_zip else f"f{melyseg}{PurePosixPath(nev).suffix.lower()[:8]}")
+        try:
+            with z.open(info) as be:
+                _kibont(be, cel, max_bajt)
+        except KibontasiHiba as e:
+            cel.unlink(missing_ok=True)
+            yield nev, None, str(e)
+            continue
+        except (zipfile.BadZipFile, OSError, EOFError, NotImplementedError, RuntimeError) as e:
+            cel.unlink(missing_ok=True)
+            yield nev, None, f"nem bontható ki a ZIP-ből: {type(e).__name__}: {str(e)[:120]}"
+            continue
+        if belso_zip:
             try:
-                with zipfile.ZipFile(belso) as bz:
-                    yield from zip_bejar(bz, mappa, nev + "/", melyseg + 1)
+                with zipfile.ZipFile(cel) as bz:
+                    yield from zip_bejar(bz, mappa, nev + "/", melyseg + 1, max_bajt)
             except zipfile.BadZipFile:
-                log.warning("Ülésanyag: sérült belső ZIP: %s", nev)
+                yield nev, None, "sérült belső ZIP – a tartalma nem olvasható"
             finally:
-                belso.unlink(missing_ok=True)
+                cel.unlink(missing_ok=True)
         else:
-            cel = mappa / f"f{melyseg}{PurePosixPath(nev).suffix.lower()[:8]}"
-            with z.open(info) as be, open(cel, "wb") as ki:
-                shutil.copyfileobj(be, ki, 1 << 20)
             try:
-                yield nev, cel
+                yield nev, cel, None
             finally:
                 cel.unlink(missing_ok=True)
 
@@ -238,12 +271,15 @@ def feldolgoz(fajl: dict, gyujtemeny: str, ut: Path, ocr_keret: list[int],
     Minden fájlból dokumentum lesz (a címe akkor is kereshető), annak is, amelynek a szövege nem nyerhető ki."""
     dokok, var, hibak = [], {}, {}
 
-    def egy(belso: str, hely: Path):
+    def egy(belso: str, hely: Path | None, kibontasi_hiba: str | None = None):
         t = tetel(fajl, gyujtemeny, belso)
         txt = ADATOK / "szoveg" / f"{t['id']}.txt"
         elso = (folytat or {}).get(belso, 1)
         korabbi = txt.read_text(encoding="utf-8").rstrip("\n") if elso > 1 and txt.exists() else ""
-        szoveg, kovetkezo, hiba = szoveg_fajlbol(hely, ocr_keret, elso, korabbi)
+        if hely is None:
+            szoveg, kovetkezo, hiba = "", None, kibontasi_hiba
+        else:
+            szoveg, kovetkezo, hiba = szoveg_fajlbol(hely, ocr_keret, elso, korabbi)
         txt.write_text(szoveg + "\n", encoding="utf-8")
         dokok.append(t)
         if kovetkezo:
@@ -256,9 +292,9 @@ def feldolgoz(fajl: dict, gyujtemeny: str, ut: Path, ocr_keret: list[int],
         zip_e = f.read(2) == b"PK" and fajl["nev"].lower().endswith(".zip")
     if zip_e:
         with _ideiglenes() as mappa, zipfile.ZipFile(ut) as z:
-            for belso, hely in zip_bejar(z, mappa):
+            for belso, hely, hiba in zip_bejar(z, mappa):
                 if folytat is None or belso in folytat:
-                    egy(belso, hely)
+                    egy(belso, hely, hiba)
     elif (folytat is None or "" in folytat) and not rendszerfajl(fajl["ut"]):
         egy("", ut)
     return dokok, var, hibak

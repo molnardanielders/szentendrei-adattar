@@ -13,3 +13,22 @@ TimeoutStartSec=3h
 # Háttérmunka: alacsonyabb processzor- és lemezprioritás, hogy az API közben is gyors maradjon.
 Nice=10
 IOSchedulingClass=idle
+# Elzárás: a futás idegen fájlokat (PDF, ZIP, Word, kép) bont ki és olvas. Ha egy feldolgozó program hibáján át
+# rosszindulatú kód futna, ne tudja átírni a programkódot, ne lássa az MI-kulcsokat, és ne férjen a rendszerhez.
+# Írni csak az adatmappákba és a naplóba tud; a többi lemezterület csak olvasható.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ReadOnlyPaths=/srv/szentendrei/repo
+ReadWritePaths=/srv/szentendrei/repo/data /srv/szentendrei/repo/logs /srv/szentendrei/adatok -/srv/szentendrei/.cache -/srv/szentendrei/.config
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+# A napi futásnak nem kell MI-kulcs (azt csak az API és az adatigénylés használja). A beállítófájlt a systemd még az
+# elzárás előtt beolvassa, ezért a futás közben maga a fájl is elérhetetlen lehet.
+UnsetEnvironment=ANTHROPIC_API_KEY MISTRAL_API_KEY
+InaccessiblePaths=/etc/szentendrei
