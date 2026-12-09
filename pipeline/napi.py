@@ -5,6 +5,7 @@ Minden futásról összefoglaló kerül a <adattár>/futasok/<dátum>.json fájl
 Hiba esetén a korábbi adattár érintetlen marad, és a kilépési kód 1.
 """
 import datetime
+import resource
 import shutil
 import sys
 import traceback
@@ -67,6 +68,8 @@ def main() -> int:
     except Exception as e:  # noqa: BLE001
         log.error("A napi futás megszakadt: %s", e)
         futas["hiba"] = "".join(traceback.format_exception_only(type(e), e)).strip()
+    # A Python-folyamat memóriacsúcsa (a systemd által mutatott érték a lemezgyorsítótárat is tartalmazza).
+    futas["memoria_csucs_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
     lemez = shutil.disk_usage(ADATOK if ADATOK.exists() else ".")  # a lemez telítettsége (archívum, adattár)
     futas["lemez"] = {"szabad_gb": round(lemez.free / 1e9, 1), "foglalt_szazalek": round(100 * lemez.used / lemez.total)}
     if futas["lemez"]["foglalt_szazalek"] >= 80:

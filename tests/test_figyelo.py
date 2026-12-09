@@ -153,3 +153,15 @@ def test_docx_szoveg_es_letoltes_forrasai():
     assert szovegek.letoltheto("https://archiv.szentendre.hu/wp-content/uploads/2017/08/1.doc")
     assert not szovegek.letoltheto("https://njt.hu/jogszabaly/2015-1-20-X")
     assert szovegek.letoltesi_url("https://archiv.szentendre.hu/wp-content/uploads/a.doc").endswith("/a.doc")
+
+
+def test_kimaradt_fajlok_riasztanak():
+    gondok, esemenyek = {}, []
+    ff.gyujtok_gondjai({"lepesek": {
+        "ulesanyagok": {"hibas": ["a.zip"], "futtathato_kihagyva": ["testuleti: x/telepito.exe"]},
+        "ulesdokumentumok": {"kimaradt": 3, "uj_kimaradt": ["x.zip / rajz.dwg: ismeretlen"], "uj_kimaradt_db": 1,
+                             "hibas": 1, "hibas_fajlok": ["y.zip: BadZipFile"]},
+        "szovegek": {"hibas": ["5/2012"], "mellekletek": {"hibas": 2}}}}, gondok, esemenyek)
+    assert {"letoltes:ulesanyagok", "futtathato:ulesanyagok", "kimaradt:ulesdokumentumok", "hibas:ulesdokumentumok",
+            "szoveg:rendelet-hatarozat", "letoltes:mellekletek"} <= set(gondok)
+    assert any("rajz.dwg" in e for e in esemenyek)

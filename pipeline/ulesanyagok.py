@@ -101,7 +101,7 @@ def run(gyujtemenyek: list[str] | None = None, napi_gb: float = NAPI_GB) -> dict
     ma = datetime.date.today().isoformat()
     keret = int(napi_gb * 1e9)
     eredmeny = {"gyujtemenyek": {}, "letoltve_db": 0, "letoltve_gb": 0.0, "hatravan_db": 0, "hatravan_gb": 0.0,
-                "hibas": [], "lemez_megallitotta": False, "eltunt": []}
+                "hibas": [], "lemez_megallitotta": False, "eltunt": [], "futtathato_kihagyva": []}
     teendo = []
     for nev in gyujtemenyek or list(GYUJTEMENYEK):
         gy = GYUJTEMENYEK[nev]
@@ -123,6 +123,8 @@ def run(gyujtemenyek: list[str] | None = None, napi_gb: float = NAPI_GB) -> dict
                                          "eltunt": len(eltunt)}
         teendo += [(nev, f) for f in fajlok if allapot.get(f["id"], {}).get("etag") != f["etag"]
                    and not f["nev"].lower().endswith(KIHAGYOTT)]
+        # A futtatható fájlt biztonsági okból szándékosan nem töltjük le; nem csendben: a futás eredménye felsorolja.
+        eredmeny["futtathato_kihagyva"] += [f"{nev}: {f['ut']}" for f in fajlok if f["nev"].lower().endswith(KIHAGYOTT)]
         time.sleep(SZUNET)
     # A legfrissebb évek elöl, azon belül útvonal szerint (egy ülés anyagai együtt).
     teendo.sort(key=lambda x: (-int(x[1]["ev"] or 0), x[1]["ut"]))

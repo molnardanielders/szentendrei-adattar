@@ -219,6 +219,31 @@ def gyujtok_gondjai(futas: dict, gondok: dict[str, str], esemenyek: list[str]) -
         esemenyek.append(f"{ules['eltunt_db']} ülésanyag-fájl eltűnt a város fájlmegosztójáról: nálunk megmarad, a "
                          f"nyilvános oldalon elrejtettük (a levétel oka adatvédelmi javítás is lehet – nézd át), "
                          f"pl. {'; '.join(ules.get('eltunt', [])[:3])}")
+    # Nincs csendes kihagyás: ami nem tölthető le vagy nem alakítható szöveggé, arról mindig tudunk.
+    if ules.get("hibas"):
+        gondok["letoltes:ulesanyagok"] = (f"{len(ules['hibas'])} ülésanyag-fájl nem tölthető le (a következő futás újrapróbálja), "
+                                          f"pl. {'; '.join(ules['hibas'][:3])}")
+    if ules.get("futtathato_kihagyva"):
+        gondok["futtathato:ulesanyagok"] = (f"{len(ules['futtathato_kihagyva'])} futtatható fájl a város megosztásán, "
+                                            f"biztonsági okból nincs archiválva: {'; '.join(ules['futtathato_kihagyva'][:3])}")
+    ud = lepesek.get("ulesdokumentumok") or {}
+    if ud.get("kimaradt"):
+        gondok["kimaradt:ulesdokumentumok"] = (
+            f"{ud['kimaradt']} ülésanyag-dokumentum szövege nem nyerhető ki (a dokumentum a címével kereshető, az eredeti "
+            f"archiválva). A teljes lista okkal: python -m pipeline.ulesdokumentumok --kimaradt")
+    if ud.get("uj_kimaradt"):
+        esemenyek.append(f"{ud.get('uj_kimaradt_db', len(ud['uj_kimaradt']))} új ülésanyag-dokumentum szövege nem nyerhető "
+                         f"ki: {'; '.join(ud['uj_kimaradt'][:5])}")
+    if ud.get("hibas_fajlok"):
+        gondok["hibas:ulesdokumentumok"] = (f"{ud.get('hibas', len(ud['hibas_fajlok']))} ülésanyag-fájl feldolgozása hibával "
+                                            f"állt le (a következő futás újrapróbálja): {'; '.join(ud['hibas_fajlok'][:3])}")
+    sz = lepesek.get("szovegek") or {}
+    if sz.get("hibas"):
+        gondok["szoveg:rendelet-hatarozat"] = (f"{len(sz['hibas'])} rendelet vagy határozat szövege nem tölthető le vagy nem "
+                                               f"alakítható szöveggé, pl. {', '.join(map(str, sz['hibas'][:5]))}")
+    mell = sz.get("mellekletek") or {}
+    if mell.get("hibas"):
+        gondok["letoltes:mellekletek"] = f"{mell['hibas']} melléklet nem tölthető le (a következő futás újrapróbálja)."
     ceg = (futas or {}).get("lepesek", {}).get("cegdokumentumok", {})
     if isinstance(ceg, dict):
         for azon, e in ceg.items():

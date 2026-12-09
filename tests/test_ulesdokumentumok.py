@@ -81,7 +81,8 @@ def test_zip_kibontas_es_uj_valtozat(tmp_path, monkeypatch):
     adatok = _kornyezet(tmp_path, monkeypatch, [FAJL], zip_csomag())
     e = ud.run()
     dokok = {d["belso_ut"]: d for d in json.loads((adatok / "ulesdokumentumok" / "testuleti.json").read_text())}
-    assert set(dokok) == {"01_Koltsegvetes_eloterjesztes.docx", "02_tabla.xlsx", "csomag.zip/melleklet.docx"}
+    # A kép is dokumentum lesz (szövegfelismerésre vár), a Mac szemétfájlja nem.
+    assert set(dokok) == {"01_Koltsegvetes_eloterjesztes.docx", "02_tabla.xlsx", "csomag.zip/melleklet.docx", "kep.jpg"}
     elo = dokok["01_Koltsegvetes_eloterjesztes.docx"]
     assert elo["datum"] == "2026-02-17" and elo["testulet"] == "Képviselő-testület" and elo["tipus"] == "ulesanyag"
     assert elo["cim"] == "Képviselő-testület, 2026-02-17 – 01 Koltsegvetes eloterjesztes" and elo["fajl_id"] == FAJL["id"]
@@ -139,3 +140,71 @@ def test_elrejtes_es_kereses(tmp_path, monkeypatch):
     assert meta["ulesanyagok"] == 1 and meta["rejtett"] == 2
     rejtes.visszaallit("u-1")
     assert (api / "u-1.json").exists()
+
+
+def test_szkennelt_pdf_ocr_tobb_futasban_folytatodik(tmp_path, monkeypatch):
+    """Egy 25 oldalas szkennelt PDF 10 oldalas OCR-kerettel: három futás alatt készül el, oldalról oldalra folytatva."""
+    fajl = dict(FAJL, id="ules-testuleti-pdf", ut="Testületi ülések/2026/2. Február/2026.02.17_jegyzokonyv.pdf",
+                nev="2026.02.17_jegyzokonyv.pdf")
+    adatok = _kornyezet(tmp_path, monkeypatch, [fajl], b"%PDF-1.4 szkennelt")
+    monkeypatch.setattr(szovegek, "ocr_elerheto", lambda: True)
+    monkeypatch.setattr(szovegek, "kinyer_pdf_fajlbol", lambda ut: "")
+    monkeypatch.setattr(szovegek, "pdf_oldalszam", lambda ut: 25)
+    hivasok = []
+
+    def ocr(ut, elso, max_oldal):
+        db = min(max_oldal, 25 - elso + 1)
+        hivasok.append((elso, db))
+        return "\f".join(f"oldal {i}" for i in range(elso, elso + db)), db
+
+    monkeypatch.setattr(szovegek, "kinyer_ocr_fajlbol", ocr)
+    allapot_ut = adatok / "ulesdokumentumok" / "_allapot.json"
+    assert ud.run(ocr_oldal=10)["ocr_var"] == 1
+    assert json.loads(allapot_ut.read_text())[fajl["id"]]["ocr_var"] == {"": 11}
+    ud.run(ocr_oldal=10)
+    e = ud.run(ocr_oldal=10)
+    assert hivasok == [(1, 10), (11, 10), (21, 5)] and e["ocr_var"] == 0
+    szoveg = (adatok / "szoveg" / f"{fajl['id']}.txt").read_text(encoding="utf-8")
+    assert szoveg.count("\f") == 24 and szoveg.startswith("oldal 1") and szoveg.strip().endswith("oldal 25")
+    assert ud.run(ocr_oldal=10)["feldolgozva"] == 0  # kész: többet nem nyúl hozzá
+
+
+def test_minden_fajl_feldolgozva_vagy_okkal_rogzitve(tmp_path, monkeypatch):
+    """Nincs csendes kihagyás: minden ZIP-beli fájlból dokumentum lesz; ami nem olvasható, az okkal együtt rögzül."""
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("nagy_eloterjesztes.pdf", b"%PDF-1.4 " + b"x" * 1000)
+        z.writestr("nagy_tabla.xlsx", xlsx())
+        z.writestr("ures_lap.docx", docx(""))
+        z.writestr("rajz.dwg", b"AC1027 ismeretlen")
+        z.writestr("Thumbs.db", b"szemet")
+    adatok = _kornyezet(tmp_path, monkeypatch, [FAJL], b.getvalue())
+    monkeypatch.setattr(szovegek, "kinyer_pdf_fajlbol", lambda ut: "Hosszú előterjesztés szövege. " * 10)
+    e = ud.run()
+    dokok = {d["belso_ut"]: d for d in json.loads((adatok / "ulesdokumentumok" / "testuleti.json").read_text())}
+    assert set(dokok) == {"nagy_eloterjesztes.pdf", "nagy_tabla.xlsx", "ures_lap.docx", "rajz.dwg"}
+    szoveg = lambda n: (adatok / "szoveg" / f"{dokok[n]['id']}.txt").read_text(encoding="utf-8")  # noqa: E731
+    assert szoveg("nagy_eloterjesztes.pdf").startswith("Hosszú") and "Útfelújítás" in szoveg("nagy_tabla.xlsx")
+    hibak = json.loads((adatok / "ulesdokumentumok" / "_allapot.json").read_text())[FAJL["id"]]["hibak"]
+    assert set(hibak) == {"ures_lap.docx", "rajz.dwg"} and "ismeretlen formátum (.dwg)" in hibak["rajz.dwg"]
+    assert e["kimaradt"] == 2 and e["uj_kimaradt_db"] == 2
+    assert ud.run()["uj_kimaradt_db"] == 0  # ugyanarról nem jelez újra, de nyilvántartja
+    assert ud.run()["kimaradt"] == 2
+
+
+def test_office_fajlok_lemezrol_nevterrel(tmp_path):
+    """Valódi (névteres) DOCX és PPTX darabonkénti olvasása a lemezről."""
+    w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    a = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
+    d = tmp_path / "a.docx"
+    with zipfile.ZipFile(d, "w") as z:
+        z.writestr("word/document.xml", f'<w:document {w}><w:body><w:p><w:r><w:t>Első</w:t></w:r><w:r><w:tab/>'
+                                        '<w:t>bekezdés</w:t></w:r></w:p><w:p><w:r><w:t>Második</w:t></w:r></w:p>'
+                                        '</w:body></w:document>')
+    assert szovegek.kinyer_office_fajlbol(d) == "Első\tbekezdés\nMásodik"
+    p = tmp_path / "b.pptx"
+    with zipfile.ZipFile(p, "w") as z:
+        for i, t in ((2, "Második dia"), (1, "Első dia"), (10, "Tizedik dia")):
+            z.writestr(f"ppt/slides/slide{i}.xml", f"<p:sld {a} xmlns:p='p'><a:p><a:r><a:t>{t}</a:t></a:r></a:p></p:sld>")
+    assert szovegek.kinyer_office_fajlbol(p) == "Első dia\fMásodik dia\fTizedik dia"
+    assert szovegek.fajl_fajta(p) == "office"

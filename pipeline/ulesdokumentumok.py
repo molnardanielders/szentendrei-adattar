@@ -19,11 +19,13 @@ Futtatás kézzel: python -m pipeline.ulesdokumentumok [--korlat N] [--ocr N]
 """
 import datetime
 import hashlib
-import io
+import contextlib
 import re
+import shutil
 import sys
+import tempfile
 import zipfile
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from . import archiv, szovegek
 from .common import ADATOK, ellenorzes_rogzit, log, read_json, setup_logging, write_json
@@ -33,8 +35,14 @@ from .ulesanyagok import FORRAS_OLDAL, GYUJTEMENYEK
 KIMENET = ADATOK / "ulesdokumentumok"
 KORLAT = 150  # archivált fájl futásonként (egy ZIP több tucat dokumentum is lehet)
 OCR_OLDAL = 300  # szkennelt oldal futásonként
-MAX_BELSO = 300_000_000  # ennél nagyobb ZIP-beli fájlt nem olvasunk memóriába
-SZOVEGES = (".pdf", ".docx", ".doc", ".xlsx", ".odt", ".txt", ".rtf")
+RENDSZERFAJLOK = {".ds_store", "thumbs.db", "desktop.ini"}  # az operációs rendszer szemétfájljai, nem dokumentumok
+
+
+def rendszerfajl(nev: str) -> bool:
+    """Nem dokumentum: az operációs rendszer szemétfájlja, vagy az Office zárolófájlja („~$…”, a megnyitott
+    dokumentum mellé írt, 162 bájtos ideiglenes fájl). Ezekből nem készül dokumentum; a futás megszámolja őket."""
+    n = PurePosixPath(nev).name.lower()
+    return n in RENDSZERFAJLOK or n.startswith("~$") or "__macosx/" in nev.lower()
 BIZOTTSAGI_OLDAL = "https://szentendre.hu/varoshaza/onkormanyzat/kepviselo-testulet/bizottsagi-ulesek"
 HONAPOK = {"január": 1, "február": 2, "március": 3, "április": 4, "május": 5, "június": 6, "július": 7,
            "augusztus": 8, "szeptember": 9, "október": 10, "november": 11, "december": 12}
@@ -109,63 +117,151 @@ def tetel(fajl: dict, gyujtemeny: str, belso: str = "") -> dict:
     }
 
 
-def szoveg_belole(tartalom: bytes, ocr_keret: list[int]) -> tuple[str, bool]:
-    """(szöveg, OCR-re vár-e). ocr_keret: egyelemű lista, a még felhasználható OCR-oldalak száma (közös a futásban)."""
-    try:
-        szoveg = szovegek.kinyer_barmi(tartalom)
-    except Exception as e:  # noqa: BLE001 – egy sérült fájl ne állítsa meg a feldolgozást
-        log.warning("Ülésanyag: a szöveg nem nyerhető ki (%s)", e)
-        return "", False
-    if szoveg is None:
-        return "", False
-    if tartalom.startswith(b"%PDF") and len(szoveg.replace("\f", "").strip()) < 200:
-        if not szovegek.ocr_elerheto():
-            return szoveg, True
-        if ocr_keret[0] <= 0:
-            return szoveg, True
-        ocr, oldalak = szovegek.kinyer_ocr(tartalom, ocr_keret[0])
-        ocr_keret[0] -= oldalak
-        return (ocr or szoveg), False
-    return szoveg, False
+def _rtf_szoveg(ut: Path) -> str:
+    """Egyszerű RTF → szöveg (vezérlőszavak és csoportok elhagyásával); ha van LibreOffice, azzal."""
+    s = szovegek.kinyer_doc_fajlbol(ut) if (shutil.which("soffice") or shutil.which("libreoffice")) else None
+    if s:
+        return s
+    nyers = ut.read_text(encoding="cp1250", errors="replace")
+    nyers = re.sub(r"\\'([0-9a-fA-F]{2})", lambda m: bytes([int(m.group(1), 16)]).decode("cp1250", "replace"), nyers)
+    nyers = re.sub(r"\\par[d]?\b", "\n", nyers)
+    nyers = re.sub(r"\\[a-zA-Z]+-?\d* ?|[{}]", "", nyers)
+    return "\n".join(" ".join(sor.split()) for sor in nyers.splitlines()).strip()
 
 
-def zip_bejar(tartalom: bytes, elotag: str = "", melyseg: int = 0):
-    """(belső útvonal, bájtok) a ZIP minden fájljára; a ZIP-ben lévő ZIP-et is bejárja (két szintig)."""
+def szoveg_fajlbol(ut: Path, ocr_keret: list[int], elso: int = 1,
+                   korabbi: str = "") -> tuple[str, int | None, str | None]:
+    """Egy lemezen lévő fájl szövege. Visszaad: (szöveg, a következő OCR-re váró oldal vagy None, hiba oka vagy None).
+
+    Minden formátumot a lemezről, darabonként olvas, így a fájl mérete nem számít:
+      PDF – a szövegréteg (pdftotext); ha nincs (szkennelt), szövegfelismerés az elso. oldaltól, amíg a futás
+            OCR-kerete (ocr_keret, egyelemű lista) engedi; a következő futás onnan folytatja (korabbi: az eddigi szöveg);
+      DOCX, XLSX, PPTX, ODT/ODS – az XML darabonként; DOC – antiword; kép – szövegfelismerés; RTF, TXT.
+    Ha a szöveg nem nyerhető ki, vagy üres, a hiba okát adja vissza: a hívó rögzíti, és a forrásfigyelő riaszt.
+    Kihagyott fájl így nincs: ami nem dolgozható fel, az név szerint, okkal együtt nyilván van tartva."""
+    fajta = szovegek.fajl_fajta(ut)
     try:
-        z = zipfile.ZipFile(io.BytesIO(tartalom))
-    except zipfile.BadZipFile:
-        return
+        if fajta == "pdf":
+            if elso > 1:
+                szoveg = korabbi
+            else:
+                szoveg = szovegek.kinyer_pdf_fajlbol(ut)
+                if szoveg is None:  # nincs pdftotext: a beépített olvasó
+                    szoveg = szovegek.kinyer(ut.read_bytes()) or ""
+                if len(szoveg.replace("\f", "").strip()) >= 200:
+                    return szoveg, None, None  # van szövegréteg
+            if not szovegek.ocr_elerheto():
+                return szoveg, elso, None  # OCR-re vár (a szerveren még nincs telepítve)
+            if ocr_keret[0] <= 0:
+                return szoveg, elso, None  # OCR-re vár (a futás kerete elfogyott)
+            ocr, kesz = szovegek.kinyer_ocr_fajlbol(ut, elso, ocr_keret[0])
+            ocr_keret[0] -= kesz
+            szoveg = (szoveg + ("\f" if szoveg and ocr else "") + ocr) if elso > 1 else (ocr or szoveg)
+            oldalszam = szovegek.pdf_oldalszam(ut)
+            if kesz and oldalszam and elso + kesz <= oldalszam:
+                return szoveg, elso + kesz, None  # a többi oldal a következő futásban
+        elif fajta == "office":
+            szoveg = szovegek.kinyer_office_fajlbol(ut)
+            if szoveg is None:
+                return "", None, "ismeretlen ZIP-alapú formátum"
+        elif fajta == "doc":
+            szoveg = szovegek.kinyer_doc_fajlbol(ut)
+            if szoveg is None:
+                return "", None, "régi Word (.doc): nincs átalakító (antiword) a szerveren"
+        elif fajta == "kep":
+            if not szovegek.ocr_elerheto() or ocr_keret[0] <= 0:
+                return "", 1, None  # OCR-re vár
+            szoveg = szovegek.kinyer_kep_ocr(ut) or ""
+            ocr_keret[0] -= 1
+        elif fajta == "rtf":
+            szoveg = _rtf_szoveg(ut)
+        elif fajta == "szoveg":
+            nyers = ut.read_bytes()
+            try:
+                szoveg = nyers.decode("utf-8")
+            except UnicodeDecodeError:
+                szoveg = nyers.decode("cp1250", "replace")
+        else:
+            return "", None, f"nem szöveges vagy ismeretlen formátum ({ut.suffix.lower() or 'kiterjesztés nélkül'})"
+    except Exception as e:  # noqa: BLE001 – egy sérült fájl ne állítsa meg a feldolgozást, de rögzítjük
+        return "", None, f"hiba a szövegkinyerésnél: {type(e).__name__}: {str(e)[:120]}"
+    if not szoveg.replace("\f", "").strip():
+        return "", None, "üres: a fájlban nincs kinyerhető szöveg (szövegfelismeréssel sem)"
+    return szoveg, None, None
+
+
+@contextlib.contextmanager
+def _ideiglenes():
+    with tempfile.TemporaryDirectory(prefix="ulesanyag-") as d:
+        yield Path(d)
+
+
+def zip_bejar(z: zipfile.ZipFile, mappa: Path, elotag: str = "", melyseg: int = 0):
+    """(belső útvonal, ideiglenes fájl) a ZIP minden fájljára; a ZIP-ben lévő ZIP-et is bejárja (öt szintig).
+
+    Csak a rendszerek szemétfájljait hagyja ki (RENDSZERFAJLOK), minden mást – a szövegeseken túl a képeket és az
+    ismeretlen formátumot is – továbbad: a feldolgozás vagy kinyeri a szöveget, vagy név szerint rögzíti, miért nem.
+
+    Minden fájlt darabonként egy ideiglenes fájlba másol (a memóriába nem kerül egészben), és a következő előtt törli."""
     for info in z.infolist():
-        if info.is_dir() or info.file_size > MAX_BELSO:
+        if info.is_dir():
             continue
         nev = elotag + zip_nev(info)
-        if nev.lower().endswith(".zip") and melyseg < 2:
-            yield from zip_bejar(z.read(info), nev + "/", melyseg + 1)
-        elif nev.lower().endswith(SZOVEGES) and "__MACOSX" not in nev:
-            yield nev, z.read(info)
+        if rendszerfajl(nev):
+            continue
+        if nev.lower().endswith(".zip") and melyseg < 5:
+            belso = mappa / f"z{melyseg}.zip"
+            with z.open(info) as be, open(belso, "wb") as ki:
+                shutil.copyfileobj(be, ki, 1 << 20)
+            try:
+                with zipfile.ZipFile(belso) as bz:
+                    yield from zip_bejar(bz, mappa, nev + "/", melyseg + 1)
+            except zipfile.BadZipFile:
+                log.warning("Ülésanyag: sérült belső ZIP: %s", nev)
+            finally:
+                belso.unlink(missing_ok=True)
+        else:
+            cel = mappa / f"f{melyseg}{PurePosixPath(nev).suffix.lower()[:8]}"
+            with z.open(info) as be, open(cel, "wb") as ki:
+                shutil.copyfileobj(be, ki, 1 << 20)
+            try:
+                yield nev, cel
+            finally:
+                cel.unlink(missing_ok=True)
 
 
-def feldolgoz(fajl: dict, gyujtemeny: str, tartalom: bytes, ocr_keret: list[int], csak: set | None = None) -> tuple[list, list]:
-    """Egy archivált fájl → (dokumentumok, OCR-re váró belső útvonalak). csak: csak ezeket a belső fájlokat (OCR-pótlás)."""
-    dokok, var = [], []
-    if tartalom.startswith(b"PK") and fajl["nev"].lower().endswith(".zip"):
-        for belso, adat in zip_bejar(tartalom):
-            if csak is not None and belso not in csak:
-                continue
-            szoveg, ocr_kell = szoveg_belole(adat, ocr_keret)
-            t = tetel(fajl, gyujtemeny, belso)
-            (ADATOK / "szoveg" / f"{t['id']}.txt").write_text(szoveg + "\n", encoding="utf-8")
-            dokok.append(t)
-            if ocr_kell:
-                var.append(belso)
-    elif fajl["nev"].lower().endswith(SZOVEGES):
-        szoveg, ocr_kell = szoveg_belole(tartalom, ocr_keret)
-        t = tetel(fajl, gyujtemeny)
-        (ADATOK / "szoveg" / f"{t['id']}.txt").write_text(szoveg + "\n", encoding="utf-8")
+def feldolgoz(fajl: dict, gyujtemeny: str, ut: Path, ocr_keret: list[int],
+              folytat: dict | None = None) -> tuple[list, dict, dict]:
+    """Egy archivált fájl → (dokumentumok, {belső útvonal: a következő OCR-re váró oldal}, {belső útvonal: hiba oka}).
+
+    folytat: OCR-pótlásnál csak ezeket a belső fájlokat, a megadott oldaltól. A fájlokat a lemezről olvassa.
+    Minden fájlból dokumentum lesz (a címe akkor is kereshető), annak is, amelynek a szövege nem nyerhető ki."""
+    dokok, var, hibak = [], {}, {}
+
+    def egy(belso: str, hely: Path):
+        t = tetel(fajl, gyujtemeny, belso)
+        txt = ADATOK / "szoveg" / f"{t['id']}.txt"
+        elso = (folytat or {}).get(belso, 1)
+        korabbi = txt.read_text(encoding="utf-8").rstrip("\n") if elso > 1 and txt.exists() else ""
+        szoveg, kovetkezo, hiba = szoveg_fajlbol(hely, ocr_keret, elso, korabbi)
+        txt.write_text(szoveg + "\n", encoding="utf-8")
         dokok.append(t)
-        if ocr_kell:
-            var.append("")
-    return dokok, var
+        if kovetkezo:
+            var[belso] = kovetkezo
+        if hiba:
+            hibak[belso] = hiba
+            log.warning("Ülésanyag szövege nem nyerhető ki: %s%s – %s", fajl["ut"], f" / {belso}" if belso else "", hiba)
+
+    with open(ut, "rb") as f:
+        zip_e = f.read(2) == b"PK" and fajl["nev"].lower().endswith(".zip")
+    if zip_e:
+        with _ideiglenes() as mappa, zipfile.ZipFile(ut) as z:
+            for belso, hely in zip_bejar(z, mappa):
+                if folytat is None or belso in folytat:
+                    egy(belso, hely)
+    elif (folytat is None or "" in folytat) and not rendszerfajl(fajl["ut"]):
+        egy("", ut)
+    return dokok, var, hibak
 
 
 def run(korlat: int = KORLAT, ocr_oldal: int = OCR_OLDAL) -> dict:
@@ -173,7 +269,8 @@ def run(korlat: int = KORLAT, ocr_oldal: int = OCR_OLDAL) -> dict:
     archivalt = read_json(ADATOK / "ulesanyagok" / "_allapot.json", {})  # fájl-azonosító → {etag, sha256, …}
     allapot = read_json(KIMENET / "_allapot.json", {})  # fájl-azonosító → {sha256, dokumentumok, ocr_var}
     ocr_keret = [ocr_oldal]
-    e = {"feldolgozva": 0, "dokumentum": 0, "hatravan": 0, "ocr_var": 0, "hibas": 0}
+    e = {"feldolgozva": 0, "dokumentum": 0, "hatravan": 0, "ocr_var": 0, "hibas": 0, "hibas_fajlok": [],
+         "uj_kimaradt": [], "kimaradt": 0}
     for gyujtemeny in GYUJTEMENYEK:
         fajlok = read_json(ADATOK / "ulesanyagok" / f"{gyujtemeny}.json", [])
         kimenet = KIMENET / f"{gyujtemeny}.json"
@@ -184,6 +281,8 @@ def run(korlat: int = KORLAT, ocr_oldal: int = OCR_OLDAL) -> dict:
             if not sha:
                 continue  # még nincs letöltve
             a = allapot.get(f["id"], {})
+            if isinstance(a.get("ocr_var"), list):  # régi alak: belső útvonalak listája → {útvonal: 1. oldal}
+                a["ocr_var"] = {b: 1 for b in a["ocr_var"]}
             uj_valtozat = a.get("sha256") != sha
             ocr_potlas = not uj_valtozat and a.get("ocr_var") and ocr_keret[0] > 0 and szovegek.ocr_elerheto()
             if not uj_valtozat and not ocr_potlas:
@@ -200,35 +299,46 @@ def run(korlat: int = KORLAT, ocr_oldal: int = OCR_OLDAL) -> dict:
             utvonal = archiv.fajl(sha)
             if utvonal is None:
                 e["hibas"] += 1
+                e["hibas_fajlok"].append(f"{f['ut']}: az archívumban nincs meg a fájl")
                 continue
             try:
-                uj, var = feldolgoz(f, gyujtemeny, utvonal.read_bytes(), ocr_keret,
-                                    csak=set(a["ocr_var"]) if ocr_potlas else None)
-            except Exception as ex:  # noqa: BLE001
+                uj, var, hibak = feldolgoz(f, gyujtemeny, utvonal, ocr_keret,
+                                           folytat=a["ocr_var"] if ocr_potlas else None)
+            except Exception as ex:  # noqa: BLE001 – a fájl a következő futásban újra sorra kerül
                 log.warning("Ülésanyag nem dolgozható fel: %s (%s)", f["ut"], ex)
                 e["hibas"] += 1
+                e["hibas_fajlok"].append(f"{f['ut']}: {type(ex).__name__}: {str(ex)[:120]}")
                 continue
+            regi_hibak = {} if uj_valtozat else dict(a.get("hibak") or {})
+            for belso in {d["belso_ut"] for d in uj}:
+                regi_hibak.pop(belso, None)  # amit most újra feldolgoztunk, annak az eredménye számít
+            e["uj_kimaradt"] += [f"{f['ut']}{' / ' + b if b else ''}: {ok}" for b, ok in hibak.items()
+                                 if b not in (a.get("hibak") or {}) or uj_valtozat]
+            hibak = {**regi_hibak, **hibak}
             if uj_valtozat:  # a fájl régi dokumentumai helyett az újak
                 for regi_id in [i for i, d in dokok.items() if d.get("fajl_id") == f["id"]]:
                     dokok.pop(regi_id)
                     if regi_id not in {d["id"] for d in uj}:
                         (ADATOK / "szoveg" / f"{regi_id}.txt").unlink(missing_ok=True)
-                var_most = var
-            else:
-                var_most = [b for b in a["ocr_var"] if b in set(var)]
+            var_most = var
             for d in uj:
                 dokok[d["id"]] = d
             allapot[f["id"]] = {"sha256": sha, "dokumentumok": sum(1 for d in dokok.values() if d["fajl_id"] == f["id"]),
-                                "ocr_var": var_most, "feldolgozva": datetime.date.today().isoformat()}
+                                "ocr_var": var_most, "hibak": hibak, "ut": f["ut"],
+                                "feldolgozva": datetime.date.today().isoformat()}
             e["feldolgozva"] += 1
             write_json(KIMENET / "_allapot.json", allapot)
         write_json(kimenet, sorted(dokok.values(), key=lambda d: d["id"]))
         e["dokumentum"] += len(dokok)
     e["ocr_var"] = sum(len(a.get("ocr_var") or []) for a in allapot.values())
+    e["kimaradt"] = sum(len(a.get("hibak") or {}) for a in allapot.values())
+    e["uj_kimaradt_db"], e["uj_kimaradt"] = len(e["uj_kimaradt"]), e["uj_kimaradt"][:20]
+    e["hibas_fajlok"] = e["hibas_fajlok"][:20]
     e["ocr_oldal"] = ocr_oldal - ocr_keret[0]
     ellenorzes_rogzit("ulesdokumentumok", {"dokumentum": e["dokumentum"], "hatravan": e["hatravan"], "ocr_var": e["ocr_var"]})
-    log.info("Ülésdokumentumok: %s fájl feldolgozva, %s dokumentum, hátravan %s fájl, OCR-re vár %s, OCR most %s oldal",
-             e["feldolgozva"], e["dokumentum"], e["hatravan"], e["ocr_var"], e["ocr_oldal"])
+    log.info("Ülésdokumentumok: %s fájl feldolgozva, %s dokumentum, hátravan %s fájl, OCR-re vár %s, OCR most %s oldal, "
+             "szöveg nélkül %s (új: %s), hibás fájl %s", e["feldolgozva"], e["dokumentum"], e["hatravan"], e["ocr_var"],
+             e["ocr_oldal"], e["kimaradt"], e["uj_kimaradt_db"], e["hibas"])
     return e
 
 
@@ -237,4 +347,9 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     k = int(args[args.index("--korlat") + 1]) if "--korlat" in args else KORLAT
     o = int(args[args.index("--ocr") + 1]) if "--ocr" in args else OCR_OLDAL
-    print(run(k, o))
+    if "--kimaradt" in args:  # a teljes lista: mely dokumentumok szövege nem nyerhető ki, és miért
+        for a in read_json(KIMENET / "_allapot.json", {}).values():
+            for b, ok in (a.get("hibak") or {}).items():
+                print(f"{a.get('ut', '?')}{' / ' + b if b else ''}: {ok}")
+    else:
+        print(run(k, o))

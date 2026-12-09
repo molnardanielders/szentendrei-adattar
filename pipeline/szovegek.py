@@ -120,26 +120,196 @@ def kinyer_xlsx(tartalom: bytes) -> str | None:
 OCR_ESZKOZOK = ("pdftoppm", "tesseract")
 
 
+_OCR_ALLAPOT: dict = {}
+
+
 def ocr_elerheto() -> bool:
-    return all(shutil.which(e) for e in OCR_ESZKOZOK)
+    """Van-e szövegfelismerés: poppler, tesseract és a magyar nyelvi csomag (enélkül a tesseract üres szöveget adna)."""
+    if "ok" not in _OCR_ALLAPOT:
+        ok = all(shutil.which(e) for e in OCR_ESZKOZOK)
+        if ok:
+            r = subprocess.run(["tesseract", "--list-langs"], capture_output=True, timeout=60)
+            ok = "hun" in (r.stdout + r.stderr).decode("utf-8", "replace").split()
+            if not ok:
+                log.warning("A tesseract magyar nyelvi csomagja (tesseract-ocr-hun) hiányzik: nincs szövegfelismerés.")
+        _OCR_ALLAPOT["ok"] = ok
+    return _OCR_ALLAPOT["ok"]
 
 
-def kinyer_ocr(tartalom: bytes, max_oldal: int) -> tuple[str, int]:
-    """Szkennelt PDF szövegfelismeréssel (poppler + tesseract, magyar nyelv). Visszaad: (szöveg, feldolgozott oldalak).
+def _tesseract(kep: Path) -> str:
+    r = subprocess.run(["tesseract", str(kep), "-", "-l", "hun"], capture_output=True, timeout=600)
+    if r.returncode != 0:  # ne legyen belőle csendben „üres” szöveg
+        raise RuntimeError(f"tesseract hiba: {r.stderr.decode('utf-8', 'replace').strip()[:200]}")
+    return r.stdout.decode("utf-8", "replace").strip()
 
-    Legfeljebb max_oldal oldalt dolgoz fel; a gép kímélése miatt a hívó futásonként korlátozza az oldalszámot."""
+
+def pdf_oldalszam(ut: Path) -> int:
+    """A PDF oldalszáma (poppler pdfinfo); 0, ha nem állapítható meg."""
+    if not shutil.which("pdfinfo"):
+        return 0
+    r = subprocess.run(["pdfinfo", str(ut)], capture_output=True, timeout=120)
+    m = re.search(rb"^Pages:\s+(\d+)", r.stdout, re.M)
+    return int(m.group(1)) if m else 0
+
+
+def kinyer_pdf_fajlbol(ut: Path) -> str | None:
+    """PDF-szöveg a lemezről, kevés memóriával (poppler pdftotext; oldalhatár: lapdobás). None, ha nincs pdftotext."""
+    if not shutil.which("pdftotext"):
+        return None
+    r = subprocess.run(["pdftotext", "-enc", "UTF-8", str(ut), "-"], capture_output=True, timeout=1800)
+    return r.stdout.decode("utf-8", "replace").rstrip("\f").strip() if r.returncode == 0 else None
+
+
+def kinyer_ocr_fajlbol(ut: Path, elso: int, max_oldal: int) -> tuple[str, int]:
+    """Szövegfelismerés a lemezen lévő PDF elso. oldalától legfeljebb max_oldal oldalon. (szöveg, feldolgozott oldalak).
+
+    Oldalanként egy képet készít és dolgoz fel, így a memóriaigény a PDF méretétől független."""
     if not ocr_elerheto() or max_oldal <= 0:
         return "", 0
     oldalak = []
     with tempfile.TemporaryDirectory() as d:
-        be = Path(d) / "be.pdf"
-        be.write_bytes(tartalom)
-        subprocess.run(["pdftoppm", "-r", "200", "-gray", "-png", "-l", str(max_oldal), str(be), str(Path(d) / "o")],
-                       capture_output=True, timeout=1800)
-        for kep in sorted(Path(d).glob("o-*.png"), key=lambda p: int(p.stem.split("-")[-1])):
-            r = subprocess.run(["tesseract", str(kep), "-", "-l", "hun"], capture_output=True, timeout=600)
-            oldalak.append(r.stdout.decode("utf-8", "replace").strip())
+        utolso = elso + max_oldal - 1
+        for tol in range(elso, utolso + 1, 10):  # tízoldalas adagokban, hogy a képek ne foglaljanak sok lemezt
+            ig = min(tol + 9, utolso)
+            subprocess.run(["pdftoppm", "-r", "200", "-gray", "-png", "-f", str(tol), "-l", str(ig), str(ut),
+                            str(Path(d) / "o")], capture_output=True, timeout=1800)
+            kepek = sorted(Path(d).glob("o-*.png"), key=lambda p: int(p.stem.split("-")[-1]))
+            if not kepek:
+                break  # elfogytak az oldalak
+            for kep in kepek:
+                oldalak.append(_tesseract(kep))
+                kep.unlink()
     return "\f".join(oldalak), len(oldalak)
+
+
+def _xml_szovegek(z: zipfile.ZipFile, nev: str, elem: str, bekezdes: str):
+    """Egy ZIP-beli XML (Office-dokumentum része) szövegdarabjai bekezdésenként, darabonként olvasva (iterparse)."""
+    import xml.etree.ElementTree as ET
+
+    reszek = []
+    with z.open(nev) as f:
+        for _, e in ET.iterparse(f, events=("end",)):
+            cimke = e.tag.rsplit("}", 1)[-1]
+            if cimke == elem and e.text:
+                reszek.append(e.text)
+            elif cimke == "tab" and elem == "t":
+                reszek.append("\t")
+            elif cimke == bekezdes:
+                yield "".join(reszek)
+                reszek = []
+                e.clear()
+    if reszek:
+        yield "".join(reszek)
+
+
+def kinyer_office_fajlbol(ut: Path) -> str | None:
+    """DOCX, XLSX, PPTX, ODT/ODS a lemezről, darabonként (a fájlméret nem számít). None, ha egyik sem.
+
+    Ha az XML hibás (pl. hiányzó névtér-deklaráció), a türelmesebb, szabályos kifejezéses olvasóra vált."""
+    import xml.etree.ElementTree as ET
+
+    try:
+        return _kinyer_office_fajlbol(ut)
+    except ET.ParseError:
+        tartalom = ut.read_bytes()
+        szoveg = kinyer_docx(tartalom)
+        return szoveg if szoveg is not None else kinyer_xlsx(tartalom)
+
+
+def _kinyer_office_fajlbol(ut: Path) -> str | None:
+    try:
+        z = zipfile.ZipFile(ut)
+    except (zipfile.BadZipFile, OSError):
+        return None
+    with z:
+        nevek = set(z.namelist())
+        if "word/document.xml" in nevek:
+            return "\n".join(_xml_szovegek(z, "word/document.xml", "t", "p")).strip()
+        if "xl/workbook.xml" in nevek:
+            kozos = list(_xml_szovegek(z, "xl/sharedStrings.xml", "t", "si")) if "xl/sharedStrings.xml" in nevek else []
+            import xml.etree.ElementTree as ET
+
+            lapok = []
+            for nev in sorted((n for n in nevek if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)),
+                              key=lambda n: int(re.search(r"(\d+)", n.rsplit("/", 1)[-1]).group(1))):
+                sorok, cellak, tipus = [], [], None
+                with z.open(nev) as f:
+                    for esemeny, e in ET.iterparse(f, events=("start", "end")):
+                        cimke = e.tag.rsplit("}", 1)[-1]
+                        if esemeny == "start" and cimke == "c":
+                            tipus = e.get("t")
+                        elif esemeny == "end" and cimke == "v" and e.text is not None:
+                            if tipus == "s" and e.text.isdigit() and int(e.text) < len(kozos):
+                                cellak.append(kozos[int(e.text)])
+                            else:
+                                cellak.append(e.text)
+                        elif esemeny == "end" and cimke == "t" and tipus == "inlineStr" and e.text:
+                            cellak.append(e.text)
+                        elif esemeny == "end" and cimke == "row":
+                            if any(c.strip() for c in cellak):
+                                sorok.append("\t".join(cellak))
+                            cellak = []
+                            e.clear()
+                lapok.append("\n".join(sorok))
+            return "\f".join(lapok).strip()
+        diak = sorted((n for n in nevek if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)),
+                      key=lambda n: int(re.search(r"(\d+)", n.rsplit("/", 1)[-1]).group(1)))
+        if diak:
+            return "\f".join("\n".join(_xml_szovegek(z, d, "t", "p")) for d in diak).strip()
+        if "content.xml" in nevek:  # OpenDocument (ODT, ODS, ODP)
+            import xml.etree.ElementTree as ET
+
+            with z.open("content.xml") as f:
+                fa = ET.parse(f)
+            bekezdesek = ["".join(e.itertext()) for e in fa.iter() if e.tag.rsplit("}", 1)[-1] in ("p", "h")]
+            return "\n".join(bekezdesek).strip()
+    return None
+
+
+def kinyer_doc_fajlbol(ut: Path) -> str | None:
+    """Régi Word (.doc) a lemezről: antiword, ha nincs, LibreOffice."""
+    if shutil.which("antiword"):
+        r = subprocess.run(["antiword", "-m", "UTF-8.txt", "-w", "0", str(ut)], capture_output=True, timeout=600)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.decode("utf-8", "replace").lstrip("\ufeff").strip()
+    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    if soffice:
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run([soffice, "--headless", "--convert-to", "txt:Text (encoded):UTF8", "--outdir", d, str(ut)],
+                           capture_output=True, timeout=600)
+            ki = next(Path(d).glob("*.txt"), None)
+            if ki:
+                return ki.read_text(encoding="utf-8", errors="replace").lstrip("\ufeff").strip()
+    return None
+
+
+KEP_FEJEK = (b"\xff\xd8\xff", b"\x89PNG", b"II*\x00", b"MM\x00*")  # JPEG, PNG, TIFF
+
+
+def kinyer_kep_ocr(ut: Path) -> str | None:
+    """Kép (szkennelt lap, fotó) szövegfelismeréssel; None, ha nincs tesseract."""
+    if not ocr_elerheto():
+        return None
+    return _tesseract(ut)
+
+
+def fajl_fajta(ut: Path) -> str:
+    """A fájl tartalom szerinti fajtája: pdf, office, doc, kep, rtf, szoveg vagy ismeretlen."""
+    with open(ut, "rb") as f:
+        eleje = f.read(8)
+    if eleje.startswith(b"%PDF"):
+        return "pdf"
+    if eleje.startswith(b"PK"):
+        return "office"
+    if eleje.startswith(b"\xd0\xcf\x11\xe0"):
+        return "doc"
+    if eleje.startswith(KEP_FEJEK):
+        return "kep"
+    if eleje.startswith(b"{\\rtf"):
+        return "rtf"
+    if ut.suffix.lower() in (".txt", ".csv"):
+        return "szoveg"
+    return "ismeretlen"
 
 
 def kinyer_barmi(tartalom: bytes) -> str | None:
