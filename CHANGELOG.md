@@ -7,6 +7,9 @@ Az adat napi változásai nem verziók: azok a git-történetben látszanak („
 a futások gépi naplója pedig a `futasok/` mappában – mindkettő a külön [szentendrei-adatok](https://github.com/molnardanielders/szentendrei-adatok) tárolóban.
 
 ## 0.4.0 – fejlesztés alatt (adatigénylés)
+- MI-kereső, a Célok új kérdései miatt: a ma hatályos rendelet mindig a találatok elején van (a hosszú, egységes szerkezetű szöveg eddig hátracsúszott a rövid, régi rendeletek mögé); a nyolc évnél régebbi rendelet és határozat hátrébb kerül, és „lehet, hogy már nem hatályos” jelzéssel jut az MI elé; az egy évnél frissebb ülésanyag előrébb. Az MI megkapja a mai dátumot, a következő ülésről szóló kérdésnél pedig a legfrissebb testületi meghívókat és az éves munkatervet. Új szabályok: régi rendeletből nem mondhat mai szabályt; hivatalt, telefonszámot, címet csak a dokumentumokból adhat meg; a várakozási (pót)díjat és a KRESZ szerinti közigazgatási bírságot külön kezeli.
+- Városi intézmények és cégek a keresőben: a szervezetlista (`pipeline/forrasok/szervezetek-szentendre.json`) szervezetenként egy dokumentum lesz (új típus: `szervezet`, adat: `<adattár>/szervezetek/`).
+- A Célok oldal tíz kérdésre bővült (parkolási díj, behajtás, méltányosság, óvodai hely, következő testületi ülés), őszinte állapottal; az egészségügyi kérdések későbbi célként szerepelnek.
 - Új oldal: Célok (`/celok`, a láblécben) – a fejlesztő célkérdései az MI-keresőhöz, mindegyik mellett az éles kipróbálás alapján megállapított állapottal (2026-12-09: a hulladékos kérdések működnek, a személyes adatos kettő javítás alatt).
 - MI-kereső: ha a kérdező a saját vagy más magánszemély nevére kérdez, nem állítja, hogy „nem szerepel”, hanem a keresőre és a jelzés lehetőségére irányít; a kitakartatás menetét (jelzőgomb, 3 munkanap, az önkormányzat értesítése) elmondja; nem írja, hogy a dokumentumokat a kérdező adta meg.
 - A főoldal bemutatkozó szövege az ülésanyagokat is említi.

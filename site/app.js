@@ -167,6 +167,7 @@
     hulladek: { mappa: "", nev: "Hulladéknaptár" },
     cegdok: { mappa: "cegdokumentumok", nev: "Városi cég dokumentuma" },
     ulesanyag: { mappa: "ulesdokumentumok", nev: "Ülésanyag" },
+    szervezet: { mappa: "szervezetek", nev: "Városi intézmény / cég" },
   };
   // Ülésanyag: változtatás nélkül, ahogy a város közzétette; „Személyes adatot jelzek” – levél nekünk, kérésre
   // másolatban a jegyzőnek. A levelet a látogató saját levelezője küldi; az oldal nem küld és nem tárol semmit.

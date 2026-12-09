@@ -21,14 +21,16 @@ import re
 import sqlite3
 
 from . import archiv
-from .common import ADATOK, DATA, DB_PATH, SITE_API, VERSION, log, read_json, setup_logging, write_json
+from .common import ADATOK, DATA, ROOT, DB_PATH, SITE_API, VERSION, log, read_json, setup_logging, write_json
 
 
 # Mappa a statikus API-ban típusonként.
 MAPPA = {"rendelet": "rendeletek", "hatarozat": "hatarozatok", "tervezet": "tervezetek", "hatalyos": "hatalyos",
          "cegdok": "cegdokumentumok",  # cegdok: a városi cégek közzétett dokumentumai (pipeline/cegek)
-         "ulesanyag": "ulesdokumentumok"}  # a testületi és bizottsági ülések anyagai (pipeline/ulesdokumentumok)
+         "ulesanyag": "ulesdokumentumok",  # a testületi és bizottsági ülések anyagai (pipeline/ulesdokumentumok)
+         "szervezet": "szervezetek"}  # a város intézményei és cégei (pipeline/forrasok/szervezetek-szentendre.json)
 REJTETT = DATA / "rejtett.json"
+SZERVEZETEK_FORRAS = ROOT / "pipeline" / "forrasok" / "szervezetek-szentendre.json"
 ROMAI = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9, "X": 10, "XI": 11, "XII": 12}
 
 
@@ -65,7 +67,32 @@ def rejtve(t: dict, rejtett: dict) -> bool:
     return t["tipus"] == "ulesanyag" and bool(t.get("forrasbol_eltunt") or t.get("forras_elerhetetlen"))
 
 
+def szervezet_dokumentumok() -> int:
+    """A kézzel gondozott szervezetlista (intézmények, cégek) kereshető dokumentumokként: így az MI-kereső is tudja,
+    milyen intézménye van a városnak (pl. óvodák, rendészet), és csak létező hivatalt nevez meg."""
+    import hashlib
+
+    adat = read_json(SZERVEZETEK_FORRAS, {})
+    (ADATOK / "szoveg").mkdir(parents=True, exist_ok=True)
+    tetelek = []
+    for kulcs, fajta in (("koltsegvetesi_szervek", "költségvetési szerv (intézmény)"),
+                         ("gazdasagi_tarsasagok", "gazdasági társaság (városi cég)")):
+        for o in adat.get(kulcs, []):
+            azon = "szervezet-" + hashlib.sha1(o["nev"].encode()).hexdigest()[:10]
+            sorok = [f"{o['nev']} – Szentendre Város {fajta}.", f"Feladatai: {o.get('feladatok', '')}"]
+            if o.get("tulajdon"):
+                sorok.append(f"Tulajdonosa: {o['tulajdon']}")
+            sorok.append(f"Honlap: {o['honlap']}")
+            (ADATOK / "szoveg" / f"{azon}.txt").write_text("\n".join(sorok) + "\n", encoding="utf-8")
+            tetelek.append({"id": azon, "tipus": "szervezet", "szam": "", "datum": adat.get("ellenorizve", ""),
+                            "cim": o["nev"], "url": o["honlap"], "mellekletek": [], "temak": ["intézmény"],
+                            "forras": (o.get("forras") or [o["honlap"]])[0]})
+    write_json(ADATOK / "szervezetek" / "szentendre.json", tetelek)
+    return len(tetelek)
+
+
 def osszegyujt(rejtett_db: list | None = None) -> list[dict]:
+    szervezet_dokumentumok()
     tetelek = []
     elerhetetlen = read_json(ADATOK / "figyelo" / "elerhetetlen.json", {})
     rejtett = read_json(REJTETT, {})
