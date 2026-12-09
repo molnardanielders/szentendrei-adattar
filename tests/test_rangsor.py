@@ -20,7 +20,7 @@ def test_hatalyos_elore_regi_hatra():
     assert sorrend[0] == "hat" and sorrend[-2:] == ["regi-2006", "regi-2007"]
     assert api_app.rangsorol(talalatok, 2)[1]["id"] == "friss-ules"
     assert "nem hatályos" in api_app.regi_jelzes(t("x", "rendelet", 2006))
-    assert api_app.regi_jelzes(t("x", "hatalyos", 2006)) == "" and api_app.regi_jelzes(t("x", "rendelet", EV)) == ""
+    assert "ma hatályos" in api_app.regi_jelzes(t("x", "hatalyos", 2006)) and api_app.regi_jelzes(t("x", "rendelet", EV)) == ""
 
 
 def test_szervezetlista_dokumentumkent(tmp_path, monkeypatch):
@@ -58,3 +58,19 @@ def test_ritka_kerdesszo_resze_bekerul():
     szoveg = "Rendelet a parkolásról\n" + tolt + "1.1.1. Fő tér, Dumtsa Jenő utca, Várdomb utca\n" + tolt
     ki, _ = reszletek(szoveg, ["dumtsa", "parkol"], keret=3000)
     assert "Dumtsa Jenő utca" in ki
+
+
+def test_dijkerdes_a_dijtablat_is_keresi():
+    from api.app import szotovek
+    assert "ft/" in szotovek("Mennyibe kerül a parkolás a Duna korzón?")
+    assert "ft/" not in szotovek("Mikor viszik el a szemetet?")
+
+
+def test_modosito_rendelet_hatrebb_es_jelezve():
+    from api.app import rangsorol, regi_jelzes
+    mod = {"id": "m", "tipus": "rendelet", "datum": "2025-12-19", "szam": "52/2025",
+           "cim": "… rendelete a 29/2018. rendelet módosításáról"}
+    alap = {"id": "a", "tipus": "rendelet", "datum": "2025-06-01", "szam": "10/2025", "cim": "… rendelete a fákról"}
+    assert [t["id"] for t in rangsorol([mod, alap], 2)] == ["a", "m"]
+    assert "módosító" in regi_jelzes(mod)
+    assert "ma hatályos" in regi_jelzes({"tipus": "hatalyos", "datum": "2018-12-17"})

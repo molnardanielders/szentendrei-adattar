@@ -185,7 +185,7 @@ class Kerdes(BaseModel):
 TOLTELEK = set("""hogy mikor mennyi mennyibe mennyit milyen miért mit mire miben mivel hol honnan hova hogyan ki kik kinek
 van vannak lesz lett volt kell lehet szabad tudok tudom tudni szól szóló szerint alapján kapcsolatban vonatkozó vonatkozik
 egy az és vagy is még már csak nem igen ezt azt ennek annak erről arról minden valami
-város városban városi szentendre szentendrei szentendrén önkormányzat önkormányzati kérdés kérdésem""".split())
+kerül kerülne kerülnek város városban városi szentendre szentendrei szentendrén önkormányzat önkormányzati kérdés kérdésem""".split())
 
 
 def kerdes_kifejezes(q: str) -> str:
@@ -193,8 +193,14 @@ def kerdes_kifejezes(q: str) -> str:
     return " ".join(szavak) or q
 
 
+DIJ_KERDES = re.compile(r"mennyibe|mennyi|\bdíj|\bár\b|árak|költ|fizet", re.I)
+
+
 def szotovek(q: str) -> list[str]:
-    return [s[:6] for s in re.findall(r"\w+", kerdes_kifejezes(q).lower()) if len(s) > 2]
+    tovek = [s[:6] for s in re.findall(r"\w+", kerdes_kifejezes(q).lower()) if len(s) > 2]
+    if DIJ_KERDES.search(q):  # díjra kérdez: a díjtáblázat szavai is, hogy a rendelet díjmelléklete is bekerüljön
+        tovek += [t for t in ("díj", "ft/óra", "ft/") if t not in tovek]
+    return tovek
 
 
 PARAGRAFUS_RE = re.compile(r"(?m)^\s*(\d+(?:/[A-Z])?)\.\s*§")
@@ -236,12 +242,14 @@ def reszletek(szoveg: str, tovek: list[str], keret: int = DOK_KERET) -> tuple[st
         kisbetus = [d.lower() for _, d in darabok]
         elofordul = {t: [i for i, d in enumerate(kisbetus) if t in d] for t in tovek}
         for t in sorted((t for t in tovek if elofordul[t]), key=lambda t: len(elofordul[t])):
-            if any(i in valasztott for i in elofordul[t]):
+            if any(i in valasztott for i in elofordul[t]) and len(elofordul[t]) > 10:
                 continue
-            i = max(elofordul[t], key=lambda i: (kisbetus[i].count(t), pont[i][0]))
-            if hossz + len(darabok[i][1]) <= keret:
-                valasztott.add(i)
-                hossz += len(darabok[i][1])
+            legjobbak = sorted(elofordul[t], key=lambda i: (-kisbetus[i].count(t), -pont[i][0]))
+            # ritka szónál (pl. „Ft/” a díjtáblázatban) a két legjobb hely, mert a táblázat több részre is eshet
+            for j in sorted({j for i in legjobbak[:2 if len(legjobbak) <= 10 else 1] for j in (i, i + 1)}):  # a következő rész is: egy táblázat vagy felsorolás ritkán fér egy részbe
+                if j < len(darabok) and j not in valasztott and hossz + len(darabok[j][1]) <= keret:
+                    valasztott.add(j)
+                    hossz += len(darabok[j][1])
         for p, i in sorted(pont, key=lambda x: (-x[0], x[1])):
             if i in valasztott:
                 continue
@@ -291,7 +299,7 @@ Hogyan válaszolj:
 - Közérthető magyarsággal írj, a jogi szöveget fordítsd le hétköznapi nyelvre, de ne változtasd meg az értelmét.
 - A kérdezőt következetesen magázd (Ön, „nézze meg”, „fordulhat”); ne tegezd.
 - A magyar szavakon belül ne keverd az írásrendszereket. Idegen írású neveket, feliratokat és idézeteket (pl. cirill betűs szerb szöveget) a dokumentumban szereplő eredeti írással vegyél át.
-- Ha a dokumentumok egymásnak ellentmondanak (pl. egy rendeletet később módosítottak), a hatályos vagy a későbbi változatot tekintsd irányadónak, és jelezd az eltérést. A „lehet, hogy már nem hatályos” jelzésű régi rendeletből ne adj meg mai díjat, határidőt vagy szabályt; legfeljebb történeti adatként, évszámmal, és mondd meg, hogy a mai szabályt a hatályos rendelet tartalmazza.
+- Ha a dokumentumok egymásnak ellentmondanak, a „ma hatályos, egységes szerkezetű szöveg” jelzésű dokumentum az irányadó, akkor is, ha a dátuma régebbi: a dátum az eredeti rendelet kelte, a szöveg viszont a mai állapot, minden későbbi módosítással együtt. Egy „módosító rendelet” jelzésű dokumentumból díjat, összeget vagy szabályt csak akkor mondj, ha a hatályos szövegben nincs róla semmi; ilyenkor tedd hozzá az évszámot, és hogy azóta változhatott. Soha ne mondd, hogy a hatályos szöveg számai régiek vagy nem irányadók. A „lehet, hogy már nem hatályos” jelzésű régi rendeletből ne adj meg mai díjat, határidőt vagy szabályt; legfeljebb történeti adatként, évszámmal, és mondd meg, hogy a mai szabályt a hatályos rendelet tartalmazza.
 - Hivatalt, intézményt, ügyfélszolgálatot, telefonszámot vagy címet csak akkor nevezz meg, ha szerepel a dokumentumokban; különben általánosan fogalmazz („a város ügyfélszolgálata”).
 - A parkolásnál különböztesd meg a várakozási (pót)díjat – ezt a város szabja ki a díj vagy az engedély hiánya miatt, a parkolási rendelet szerint – és a tilosban parkolásért kiszabott közigazgatási bírságot, amely a KRESZ megsértésének következménye. Ha a kérdésből nem derül ki, melyikről van szó, mondd el röviden mindkettőt.
 - Tárgyilagos maradj: politikai értékelést, véleményt ne adj.
@@ -304,8 +312,16 @@ Hogyan válaszolj:
 - Ha a dokumentumok között „városi cég közzétett dokumentuma” van (pl. a Városi Szolgáltató beszámolója, üzleti terve vagy szerződéslistája), mondd meg, melyik cég tette közzé és melyik évről szól. Szerződésnél az érték nettó, keretszerződésnél a felső határ, nem a ténylegesen kifizetett összeg.
 - Ha a dokumentumok között „ülésanyag” van, mondd meg, melyik testület vagy bizottság melyik ülésének anyaga. Az előterjesztés javaslat, nem döntés: hogy mit fogadtak el, azt a határozat vagy a jegyzőkönyv mutatja; ha ezek nincsenek előtted, mondd meg, hogy a döntést nem látod."""
 
+def modosito(t: dict) -> bool:
+    return t["tipus"] == "rendelet" and "módosításáról" in (t.get("cim") or "")
+
+
 def regi_jelzes(t: dict) -> str:
+    if t["tipus"] == "hatalyos":
+        return " – a ma hatályos, egységes szerkezetű szöveg"
     kor = ev_kora(t)
+    if modosito(t):
+        return " – módosító rendelet: a benne lévő számok a módosításkor voltak érvényesek, ma nem feltétlenül"
     if t["tipus"] in ("rendelet", "hatarozat") and kor is not None and kor > REGI_EV:
         return f", {kor} éves – lehet, hogy már nem hatályos"
     return ""
@@ -337,6 +353,8 @@ def rangsorol(talalatok: list[dict], db_: int) -> list[dict]:
         p = i
         if t["tipus"] == "hatalyos":
             p -= 6
+        elif modosito(t):  # a módosító rendelet számai elavulhattak; a mai állapot a hatályos szövegben van
+            p += 5
         elif t["tipus"] in ("rendelet", "hatarozat") and kor is not None and kor > REGI_EV:
             p += 10 + min(kor - REGI_EV, 10)
         elif t["tipus"] in ("ulesanyag", "tervezet") and kor is not None and kor <= 1:
