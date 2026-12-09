@@ -70,6 +70,7 @@ LABLEC = """<footer><div class="wrap">
     <a href="/adattar/">Adattár</a>
     <a href="/adatforrasok">Adatforrások</a>
     <a href="/nyilt-adat">Nyílt adat és API</a>
+    <a href="/celok">Célok</a>
     <a href="/adatkezeles">Adatkezelés</a>
     <a href="/impresszum">Impresszum</a>
     <a href="https://github.com/molnardanielders/szentendrei-adattar">Forráskód</a>
@@ -131,7 +132,7 @@ OLDALAK = {
                    """<div class="wrap csevego">
   <div class="hello">
     <h1>Keressen Szentendre nyilvános adataiban.</h1>
-    <p>Az önkormányzati rendeletekben (a ma hatályosakban is, 2001-ig visszamenőleg), a képviselő-testület határozataiban, a véleményezhető rendelettervezetekben és a városi cégek közzétett dokumentumaiban keresünk, és minden találat mellé odatesszük az eredeti dokumentumot. Ülések és adatigénylések hamarosan.</p>
+    <p>Az önkormányzati rendeletekben (a ma hatályosakban is, 2001-ig visszamenőleg), a képviselő-testület határozataiban, a véleményezhető rendelettervezetekben a testületi és bizottsági ülések anyagaiban és a városi cégek közzétett dokumentumaiban keresünk, és minden találat mellé odatesszük az eredeti dokumentumot. A régebbi évek feldolgozása éjszakánként halad; az adatigénylések hamarosan.</p>
   </div>
   <div class="status" id="status" aria-live="polite"><span>Adattár betöltése…</span></div>
   <section class="kiemelt" id="velemenyezheto" hidden aria-live="polite"></section>
@@ -291,6 +292,23 @@ OLDALAK = {
   <h2>Az Ön jogai</h2>
   <p>Kérhet tájékoztatást arról, milyen adatát kezeljük, kérheti a helyesbítését, törlését vagy kezelésének korlátozását, és tiltakozhat a kezelés ellen. Írjon a fenti címre; egy hónapon belül válaszolunk.</p>
   <p>Panaszt tehet a Nemzeti Adatvédelmi és Információszabadság Hatóságnál (1055 Budapest, Falk Miksa utca 9–11.; postacím: 1363 Budapest, Pf. 9.; <a href="https://naih.hu">naih.hu</a>), és bírósághoz is fordulhat.</p>
+</div>"""),
+
+    "celok.html": ("Célok", "Kérdések, amelyekre a szentendrei.hu-nak válaszolnia kellene – és hogy most hol tartunk.",
+                   """<div class="wrap page">
+  <h1>Célok</h1>
+  <p>Ezek nem mások kérdései – kérdéseket nem tárolunk –, hanem a fejlesztőé: ezekre szeretnénk, hogy az oldal jól, a forrás megjelölésével válaszoljon. Mellettük őszintén leírjuk, hol tartunk. Az állapotot az MI-kereső éles kipróbálásával állapítjuk meg (legutóbb: 2026. december 9., Claude Haiku modellel).</p>
+  <div class="tbl" tabindex="0" role="region" aria-label="Célok és állapotuk (táblázat)"><table>
+    <thead><tr><th>Kérdés</th><th>Állapot</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Mikor viszik el a szemetet az XY utcában?</strong></td><td><span class="pill be">Működik</span><span class="src-what">Megmondja a kommunális hulladék napját, a szelektív gyűjtés dátumait és a körzetet, a MOHU hulladéknaptárából. Fenntartás: a kommunális hulladék napja a korábbi szolgáltató naptárán alapul, a MOHU szerint 2026-ban nem változott; ezt a válasz is jelzi.</span></td></tr>
+      <tr><td><strong>Mikor van lomtalanítás?</strong></td><td><span class="pill be">Működik</span><span class="src-what">Elmondja, hogy évente egyszer, házhoz menő rendszerben, előre egyeztetett időpontban van, hogyan lehet időpontot kérni, és mik a feltételek (a hulladékgazdálkodási rendeletből). Közös, városszintű lomtalanítási nap nincs.</span></td></tr>
+      <tr><td><strong>Szombaton nyitva van a hulladékudvar?</strong></td><td><span class="pill be">Működik</span><span class="src-what">Megmondja a nyitvatartást és a címet a MOHU hulladéknaptárából. Ünnepnapi eltérést még nem ismer.</span></td></tr>
+      <tr><td><strong>Szerepelek valamilyen dokumentumban, amit a város nyilvánosságra hozott?</strong></td><td><span class="pill reszben">Javítás alatt</span><span class="src-what">Az MI személyekről szándékosan nem ad listát. A tesztben viszont azt mondta, hogy a kérdező „nem szerepel”, pedig csak néhány dokumentumot látott – ez félrevezető. Javítjuk: ilyenkor azt mondja meg, hogy a nevére a keresőben maga is rákereshet (a teljes szöveg kereshető), és ha olyat talál, aminek nem kellene nyilvánosnak lennie, jelezheti.</span></td></tr>
+      <tr><td><strong>Hogyan tudom kitakartatni a nevemet egy nyilvános dokumentumból, ha nem vagyok közszereplő?</strong></td><td><span class="pill reszben">Javítás alatt</span><span class="src-what">A menete kész: a dokumentum alatti „Személyes adatot jelzek” gomb, 3 munkanapos határidő, az önkormányzat értesítése (<a href="/adatkezeles#ulesanyagok">adatkezelési tájékoztató</a>). Az MI a tesztben ezt még nem tudta, csak általános tanácsot adott; javítjuk, hogy a saját eljárásunkat mondja el.</span></td></tr>
+    </tbody>
+  </table></div>
+  <p>Ha egy válasz hibás vagy hiányos, az MI-válasz alatti „Hibát jelzek” gombbal szólhat; a javítás után itt is frissítjük az állapotot.</p>
 </div>"""),
 
     "impresszum.html": ("Impresszum", "A szentendrei.hu üzemeltetője és tárhelyszolgáltatója.",
