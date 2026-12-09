@@ -16,8 +16,9 @@ DB_PATH = DATA / "adattar.sqlite"
 # A nyilvános adattár: a szentendrei-adatok tároló klónja. Csak a szerver ír bele.
 # A szerveren: SZENTENDREI_ADATOK=/srv/szentendrei/adatok (/etc/szentendrei/env); helyben alapból ./adatok.
 ADATOK = pathlib.Path(os.environ.get("SZENTENDREI_ADATOK") or ROOT / "adatok")
-SZERVER_BEALLITAS = pathlib.Path("/etc/szentendrei/env")
-if SZERVER_BEALLITAS.exists() and not os.environ.get("SZENTENDREI_ADATOK"):
+SZERVER_BEALLITAS = "/etc/szentendrei/env"
+# os.path.exists: ha a fájl nem látszik (a napi futás elzárva fut, InaccessiblePaths), hamisat ad, nem hibát.
+if not os.environ.get("SZENTENDREI_ADATOK") and os.path.exists(SZERVER_BEALLITAS):
     # A szerveren beállítás nélkül egy üres ./adatok mappából épülne újra az éles kereső adatbázisa (2026-12-09).
     raise SystemExit("Hiányzik a SZENTENDREI_ADATOK beállítás. A szerveren így futtassa: "
                      "sudo -u szentendrei SZENTENDREI_ADATOK=/srv/szentendrei/adatok .venv/bin/python -m …")
