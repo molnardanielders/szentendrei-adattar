@@ -50,3 +50,11 @@ def test_ules_kerdes_felismerese():
     assert ULES_KERDES.search("Mikor lesz a következő testületi ülés, és mi lesz a napirenden?")
     assert ULES_KERDES.search("Mi a napirend?")
     assert not ULES_KERDES.search("Mennyibe kerül a parkolás a Duna korzón?")
+
+
+def test_ritka_kerdesszo_resze_bekerul():
+    from api.app import reszletek
+    tolt = "".join(f"{n}. A parkolás díja parkolás parkolás parkolási övezetben parkolás.\n" * 8 for n in range(60))
+    szoveg = "Rendelet a parkolásról\n" + tolt + "1.1.1. Fő tér, Dumtsa Jenő utca, Várdomb utca\n" + tolt
+    ki, _ = reszletek(szoveg, ["dumtsa", "parkol"], keret=3000)
+    assert "Dumtsa Jenő utca" in ki

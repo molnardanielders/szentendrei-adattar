@@ -231,7 +231,20 @@ def reszletek(szoveg: str, tovek: list[str], keret: int = DOK_KERET) -> tuple[st
         valasztott = set(range(len(darabok)))
     else:
         valasztott, hossz = {0}, len(darabok[0][1])
+        # Először minden kérdésszóhoz a hozzá legjobban illő rész, a ritka szavakkal kezdve: egy utcanév (pl. a
+        # díjköteles utcák jegyzékében) különben elveszne a sok „parkolás”-t említő bekezdés mögött.
+        kisbetus = [d.lower() for _, d in darabok]
+        elofordul = {t: [i for i, d in enumerate(kisbetus) if t in d] for t in tovek}
+        for t in sorted((t for t in tovek if elofordul[t]), key=lambda t: len(elofordul[t])):
+            if any(i in valasztott for i in elofordul[t]):
+                continue
+            i = max(elofordul[t], key=lambda i: (kisbetus[i].count(t), pont[i][0]))
+            if hossz + len(darabok[i][1]) <= keret:
+                valasztott.add(i)
+                hossz += len(darabok[i][1])
         for p, i in sorted(pont, key=lambda x: (-x[0], x[1])):
+            if i in valasztott:
+                continue
             if p == 0 or hossz + len(darabok[i][1]) > keret:
                 continue
             valasztott.add(i)
