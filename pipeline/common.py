@@ -50,10 +50,12 @@ def http_get(url: str, *, timeout: int = 60, retries: int = 3):
     raise last
 
 
-def write_json(path: pathlib.Path, obj) -> bool:
-    """JSON kiírása; True, ha a tartalom változott (így a git csak valódi változást lát)."""
+def write_json(path: pathlib.Path, obj, tomor: bool = False) -> bool:
+    """JSON kiírása; True, ha a tartalom változott (így a git csak valódi változást lát).
+    tomor: szóközök és behúzás nélkül (nagy térképadathoz: a behúzás a méretet háromszorosára növeli)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    new = json.dumps(obj, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+    new = (json.dumps(obj, ensure_ascii=False, separators=(",", ":"), sort_keys=True) if tomor
+           else json.dumps(obj, ensure_ascii=False, indent=2, sort_keys=True)) + "\n"
     if path.exists() and path.read_text(encoding="utf-8") == new:
         return False
     path.write_text(new, encoding="utf-8")

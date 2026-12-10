@@ -6,3 +6,4 @@ uvicorn==0.32.1
 httpx==0.28.1
 pillow==11.0.0
 shapely==2.0.6
+numpy==2.2.6  # a szerver virtuális processzora x86-64-v2 nélküli: az újabb NumPy nem fut rajta (a shapely függősége)

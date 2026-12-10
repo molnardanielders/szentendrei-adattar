@@ -136,7 +136,7 @@ def run(friss: bool = False) -> dict:
                 return {"hiba": str(e)}
     ki = feldolgoz(nyers)
     ki["letoltve"] = datetime.date.fromtimestamp(NYERS.stat().st_mtime).isoformat() if NYERS.exists() else None
-    valtozott = write_json(KIMENET, ki)
+    valtozott = write_json(KIMENET, ki, tomor=True)
     darab: dict[str, int] = {}
     for j in ki["features"]:
         darab[j["properties"]["f"]] = darab.get(j["properties"]["f"], 0) + 1
