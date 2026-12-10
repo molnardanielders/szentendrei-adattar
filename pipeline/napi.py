@@ -65,6 +65,12 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("Alaptérkép: %s", e)
             futas["lepesek"]["terkepalap"] = {"hiba": str(e)}
+        try:  # a parkolási zónák térképe (a rendelet melléklete az OSM-utcákon); hibája ne állítsa meg a futást
+            from . import parkolasi_zonak
+            futas["lepesek"]["parkolasi_zonak"] = parkolasi_zonak.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Parkolási zónák: %s", e)
+            futas["lepesek"]["parkolasi_zonak"] = {"hiba": str(e)}
         try:  # csak jelez, ha a szolgáltató új hulladéknaptárt tett közzé
             futas["lepesek"]["hulladeknaptar"] = hulladek_figyelo.run()
         except Exception as e:  # noqa: BLE001

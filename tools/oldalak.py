@@ -70,6 +70,7 @@ LABLEC = """<footer><div class="wrap">
     <a href="/adattar/">Adattár</a>
     <a href="/adatforrasok">Adatforrások</a>
     <a href="/nyilt-adat">Nyílt adat és API</a>
+    <a href="/parkolas">Parkolás</a>
     <a href="/celok">Célok</a>
     <a href="/adatkezeles">Adatkezelés</a>
     <a href="/impresszum">Impresszum</a>
@@ -84,9 +85,14 @@ LABLEC = """<footer><div class="wrap">
 
 
 ALAP = "https://szentendrei.hu"
+# A térkép: Leaflet (BSD-2) a saját tárhelyről, külső szolgáltató nélkül.
+PARKOLAS_FEJ = """<link rel="stylesheet" href="/vendor/leaflet-1.9.4/leaflet.css">
+<script src="/vendor/leaflet-1.9.4/leaflet.js" defer></script>
+<script src="/parkolas.js" defer></script>
+"""
 
 
-def lap(cim: str, leiras: str, tartalom: str, utvonal: str = "/", indexelheto: bool = True) -> str:
+def lap(cim: str, leiras: str, tartalom: str, utvonal: str = "/", indexelheto: bool = True, fej: str = "") -> str:
     teljes = cim if cim.startswith("szentendrei.hu") else f"{cim} – szentendrei.hu"
     robot = "" if indexelheto else '<meta name="robots" content="noindex">\n'
     return f"""<!DOCTYPE html>
@@ -113,7 +119,7 @@ def lap(cim: str, leiras: str, tartalom: str, utvonal: str = "/", indexelheto: b
 <link rel="preload" href="/fonts/public-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/app.js" defer></script>
-</head>
+{fej}</head>
 <body>
 {FEJLEC}
 <main id="tartalom">
@@ -360,6 +366,28 @@ def szervezetek_szakasz() -> str:
             + tabla("Költségvetési szervek", "".join(sor(t, False) for t in adat["koltsegvetesi_szervek"])))
 
 
+OLDALAK["parkolas.html"] = ("Parkolási zónák", "Szentendre parkolási zónái térképen: a mai rend és a 2027. január 1-jétől érvényes, díjakkal és a rendelet soraival.", """<div class="wrap page parkolas">
+  <h1>Parkolási zónák</h1>
+  <p class="alcim" id="pAlcim">A térkép betöltése…</p>
+  <div class="p-vezerlo">
+    <div class="p-kapcsolo" id="pKapcsolo" role="group" aria-label="Melyik rendelet szerint"></div>
+    <form class="p-kereso" id="pKereso" role="search">
+      <label class="sr" for="pUtca">Utca</label>
+      <input id="pUtca" list="pUtcalista" placeholder="Utca keresése, pl. Bolgár utca" autocomplete="off">
+      <datalist id="pUtcalista"></datalist>
+      <button class="btn masodlagos" type="submit">Keres</button>
+    </form>
+    <button class="btn masodlagos" id="pHol" type="button">Hol vagyok?</button>
+  </div>
+  <p class="p-uzenet" id="pUzenet" role="status" aria-live="polite" hidden></p>
+  <div id="pTerkep" class="p-terkep" role="region" aria-label="A parkolási zónák térképe"></div>
+  <div class="p-jm" id="pJelmagyarazat"></div>
+  <div class="p-figy" id="pFigyelmeztetes"></div>
+  <details class="p-lista" id="pValtozas" hidden><summary></summary><ul></ul></details>
+  <details class="p-lista" id="pKezi"><summary></summary><ul></ul></details>
+  <p class="p-forras">Térképadat: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-közreműködők</a> (ODbL). A zónák besorolása a rendelet 1. mellékletéből, gépi feldolgozással; a területeket a zóna utcáiból számoljuk. Letölthető: <a href="/api/v1/parkolasi-zonak.json">parkolasi-zonak.json</a>, <a href="/api/v1/terkepalap.json">terkepalap.json</a> (ODbL).</p>
+</div>""")
+
 _c, _l, _t = OLDALAK["adatforrasok.html"]
 OLDALAK["adatforrasok.html"] = (_c, _l, _t.replace("{SZERVEZETEK}", szervezetek_szakasz()))
 
@@ -417,7 +445,8 @@ if __name__ == "__main__":
     for nev, (cim, leiras, tartalom) in OLDALAK.items():
         utvonal = UTVONAL.get(nev, "/" + nev.removesuffix(".html"))
         (SITE / nev).parent.mkdir(parents=True, exist_ok=True)
-        (SITE / nev).write_text(lap(cim, leiras, tartalom, utvonal, nev != "404.html"), encoding="utf-8")
+        fej = PARKOLAS_FEJ if nev == "parkolas.html" else ""
+        (SITE / nev).write_text(lap(cim, leiras, tartalom, utvonal, nev != "404.html", fej), encoding="utf-8")
         if nev not in ("404.html", "adattar/index.html"):
             terkep.append(f"  <url><loc>{ALAP}{utvonal}</loc></url>")
         print("kész:", nev)

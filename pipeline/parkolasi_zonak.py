@@ -221,7 +221,7 @@ def geojson(sorok: list[dict], utcak: Utcak, rendelet: str, forras_url: str) -> 
                "megjegyzes": v["megjegyzes"],
                "allapot": v["allapot"], "egyeztetes": "; ".join(v["egyeztetes"])}
         if v["allapot"] == "kezi":
-            kezi.append(tul | {"ok": v["ok"]})
+            kezi.append(tul | {"ok": v["ok"], "hely": s["szoveg"]})
             continue
         jellemzok.append({"type": "Feature", "properties": tul,
                           "geometry": {"type": "MultiLineString",
@@ -231,3 +231,117 @@ def geojson(sorok: list[dict], utcak: Utcak, rendelet: str, forras_url: str) -> 
             "licenc": "Vonalak: © OpenStreetMap-közreműködők, ODbL-1.0. Besorolás: a rendelet 1. melléklete.",
             "figyelmeztetes": "Tájékoztató térkép, gépi feldolgozás. Az irányadó a rendelet szövege.",
             "features": jellemzok, "kezi": kezi}
+
+
+# --- területek és a napi futás lépése -------------------------------------------------------------------------------
+
+# A zónák díja és ideje rendeletenként (a térkép jelmagyarázata). Forrás: a rendelet szövege (a 29/2018.-nál a
+# Rendészet oldala is, amely a díjakat egy helyen közli). Ha a rendelet változik, ezt is át kell nézni: a forrásfigyelő
+# a Rendészet oldalának változásáról jelez.
+ZONA_INFO = {
+    "29/2018.": {
+        "ido": "Díjfizetés minden nap 9–20 óráig.",
+        "forras": "29/2018. rendelet, 1. melléklet; díjak: Szentendrei Rendészet (szentendreirendeszet.hu/parkolasi-dijak-zonak)",
+        "zonak": {
+            "I. védett övezet": "Behajtási hozzájárulással; várakozás legfeljebb 10 percig.",
+            "II. védett övezet": "Behajtási hozzájárulással és várakozási engedéllyel.",
+            "I. parkolózóna": "Autóbusz és 3,5 t feletti teherautó: 3500 Ft/óra.",
+            "II. parkolózóna": "Személyautó: 600 Ft/óra.",
+            "III. parkolózóna": "Személyautó: 780 Ft/óra.",
+            "IV. parkolózóna": "A Pásztor közi parkoló.",
+        },
+    },
+    "31/2026.": {
+        "ido": "Díjfizetés minden nap 9–20 óráig; az időkorlátos utcákon 6:30–9 óráig.",
+        "forras": "31/2026. rendelet, 1. melléklet és 7. §",
+        "zonak": {
+            "I. zóna, védett övezet": "Védett övezet, 600 Ft/óra. A 10 perces korlátos utcákon legfeljebb 10 perc.",
+            "II. zóna": "Személyautó: 600 Ft/óra.",
+            "III. zóna": "Személyautó: 780 Ft/óra.",
+            "IV. zóna": "Személyautó: 600 Ft/óra, legfeljebb 2 óra.",
+        },
+    },
+}
+KIMENET = "parkolasi-zonak.json"
+TERULET = {"vedett": (14, 55), "egyeb": (11, 18)}  # méter: sáv sugara és zárás (a védett övezet összefüggő terület)
+
+
+def teruletek(gj: dict) -> dict:
+    """A zónák területe az utcavonalakból: a védett övezet tömbökből összeálló terület (mint a város és London,
+    Berlin, Párizs zónatérképein), a többi zóna utca menti sáv. Méterben számolunk, helyi síkvetületben."""
+    from shapely import transform as atvetit
+    from shapely.geometry import mapping, shape
+    from shapely.ops import unary_union
+
+    lat0 = 47.667
+    kx = 111_320 * math.cos(math.radians(lat0))
+
+    def be(t):
+        t = t.copy()
+        t[:, 0], t[:, 1] = (t[:, 0] - 19.077) * kx, (t[:, 1] - lat0) * 111_320
+        return t
+
+    def ki(t):
+        t = t.copy()
+        t[:, 0], t[:, 1] = t[:, 0] / kx + 19.077, t[:, 1] / 111_320 + lat0
+        return t
+
+    zonak: dict[str, list] = defaultdict(list)
+    for f in gj["features"]:
+        zonak[f["properties"]["zona"]].append(atvetit(shape(f["geometry"]), be))
+    jellemzok = []
+    for z, geok in zonak.items():
+        r, zar = TERULET["vedett" if "védett" in z else "egyeb"]
+        g = unary_union([x.buffer(r) for x in geok]).buffer(zar).buffer(-zar).simplify(2)
+        g = atvetit(g, ki)
+        jellemzok.append({"type": "Feature", "properties": {"zona": z},
+                          "geometry": _kerekit(mapping(g))})
+    return {"type": "FeatureCollection", "features": jellemzok}
+
+
+def _kerekit(g: dict) -> dict:
+    def r(x):
+        return [r(y) for y in x] if isinstance(x, (list, tuple)) and x and isinstance(x[0], (list, tuple)) \
+            else [round(x[0], 6), round(x[1], 6)]
+    return {"type": g["type"], "coordinates": r(g["coordinates"])}
+
+
+def run(ma: str | None = None) -> dict:
+    """A figyelembe veendő parkolási rendelet(ek) zónái (a régi és a kihirdetett új, a hatálybalépés napjáig mindkettő)
+    → <adattár>/api/v1/parkolasi-zonak.json. A melléklet sorai az adatbázisból, az utcák a heti OSM-letöltésből."""
+    from api import kozterulet as kz
+
+    from .common import ADATOK, SITE_API, ellenorzes_rogzit, log, read_json, write_json
+    osm = read_json(ADATOK / "kozteruletek" / "osm.json")
+    if not osm:
+        return {"hiba": "nincs OpenStreetMap-utcaadat (pipeline.kozteruletek)"}
+    utcak = Utcak(osm)
+    kz._tar["melleklet"] = {}  # friss adatbázisból olvassunk
+    rendeletek, osszesites = [], {}
+    for r in kz.parkolasi_rendeletek(ma):
+        szoveg, extra, _ = kz._dokumentum(r["id"])
+        if not szoveg:
+            continue
+        pontok = kz._melleklet(r["id"])
+        sorok = elokeszit(pontok) if pontok and not pontok[0]["pont"].endswith("sor") else pontok
+        gj = geojson(sorok, utcak, r["szam"], f"https://szentendrei.hu/api/v1/{'hatalyos' if r['id'].startswith('hatalyos') else 'rendeletek'}/{r['id']}.json")
+        gj["teruletek"] = teruletek(gj)
+        gj["mettol"] = r["mettol"]
+        gj["info"] = ZONA_INFO.get(r["szam"], {"ido": "", "forras": f"{r['szam']} rendelet", "zonak": {}})
+        rendeletek.append(gj)
+        osszesites[r["szam"]] = {"rajzolt": len(gj["features"]), "kezi": len(gj["kezi"])}
+    gondok = {}
+    for szam, o in osszesites.items():
+        if o["rajzolt"] < o["kezi"] * 2:  # a sorok kevesebb mint kétharmada rajzolható: valószínűleg változott a melléklet
+            gondok[f"parkolasi_zonak:{szam}"] = (f"A parkolási zónatérkép ({szam} rendelet) sorainak csak kis része "
+                                                 f"rajzolható ki ({o['rajzolt']} rajzolt, {o['kezi']} kézi): nézze át.")
+        if szam not in ZONA_INFO:
+            gondok[f"parkolasi_zonak:info:{szam}"] = (f"A {szam} parkolási rendelethez nincs díj- és időleírás a "
+                                                      "zónatérképen (pipeline/parkolasi_zonak.py, ZONA_INFO).")
+    valtozott = write_json(SITE_API / KIMENET, {"rendeletek": rendeletek,
+                                               "licenc": "Vonalak és területek: ODbL-1.0 (© OpenStreetMap-közreműködők); "
+                                                         "besorolás: a rendelet 1. melléklete"}, tomor=True)
+    ellenorzes_rogzit("parkolasi_zonak", {"forras": "parkolási rendelet 1. melléklete + OpenStreetMap", **{
+        k: v["rajzolt"] for k, v in osszesites.items()}})
+    log.info("Parkolási zónák: %s, változott: %s", osszesites, valtozott)
+    return {"rendeletek": osszesites, "valtozott": valtozott, "gondok": gondok}

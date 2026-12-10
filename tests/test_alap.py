@@ -724,3 +724,36 @@ def test_terkepalap_feldolgozasa():
     viz = g["features"][0]["geometry"]
     assert viz["type"] == "Polygon" and len(viz["coordinates"]) == 2  # külső gyűrű + a sziget mint lyuk
     assert g["features"][2]["properties"]["name"] == "Rév utca parkoló" and g["features"][2]["properties"]["osm"] == "way/3"
+
+
+def _mini_osm():
+    """Négy utca egy kis rácson: Fő utca (nyugat–kelet), és három keresztutca, amely a Fő utcát metszi."""
+    def ut(i, nev, pontok, ref=None):
+        t = {"name": nev, "highway": "residential"} | ({"ref": ref} if ref else {})
+        return {"type": "way", "id": i, "tags": t, "nodes": [n for n, _ in pontok],
+                "geometry": [{"lat": la, "lon": lo} for _, (la, lo) in pontok]}
+    return {"elements": [
+        ut(1, "Fő utca", [(10, (47.66, 19.070)), (11, (47.66, 19.071)), (12, (47.66, 19.072)), (13, (47.66, 19.073))]),
+        ut(2, "Bercsényi utca", [(20, (47.659, 19.071)), (11, (47.66, 19.071))]),
+        ut(3, "Kert utca", [(30, (47.659, 19.073)), (13, (47.66, 19.073))]),
+        ut(4, "Dózsa György út", [(40, (47.661, 19.070)), (10, (47.66, 19.070))], ref="11")]}
+
+
+def test_parkolasi_zonak_sorai_a_terkepen():
+    from pipeline import parkolasi_zonak as pz
+    u = pz.Utcak(_mini_osm())
+    assert pz.sor_vonala("Fő utca 10 perces korlát", u) | {"vonalak": None} == {
+        "megjegyzes": "10 perces korlát", "vonalak": None, "egyeztetes": [], "nev": "Fő utca", "allapot": "teljes"}
+    v = pz.sor_vonala("Fő utca a Bercsényi Miklós utca és Kert utca között", u)  # névváltozat: „Bercsényi utca”
+    assert v["allapot"] == "szakasz" and v["vonalak"] == [[(47.66, 19.071), (47.66, 19.072), (47.66, 19.073)]]
+    assert v["egyeztetes"] == ["a térképen: Bercsényi utca"]
+    assert pz.sor_vonala("Fő utca a 11-es út és Bercsényi utca között", u)["allapot"] == "szakasz"  # ref=11
+    assert pz.sor_vonala("Teátrum parkoló", u)["allapot"] == "kezi"
+    assert pz.sor_vonala("Fő utca a Templom domb feljáró és Kert utca között", u)["allapot"] == "kezi"
+    regi = pz.elokeszit([{"pont": "1.1.1", "zona": "I. védett övezet", "szoveg": "Fő tér, Kert utca és Fő utca"},
+                         {"pont": "3.2", "zona": "II. parkolózóna", "szoveg": "a Fő utca teljes hosszban,"}])
+    assert [r["szoveg"] for r in regi] == ["Fő tér", "Kert utca", "Fő utca", "Fő utca"]
+    gj = pz.geojson(pz.elokeszit([{"pont": "3.2", "zona": "II. parkolózóna", "szoveg": "a Fő utca teljes hosszban,"}]),
+                    u, "29/2018.", "")
+    t = pz.teruletek(gj)
+    assert t["features"][0]["properties"]["zona"] == "II. parkolózóna" and t["features"][0]["geometry"]["type"] == "Polygon"

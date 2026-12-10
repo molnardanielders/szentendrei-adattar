@@ -8,6 +8,7 @@ külön szolgáltatás. A belváros egy-két MB-os vektoradat; a böngésző raj
 színekkel, és az utcarétegünkkel (kozteruletek) együtt teljes alaptérképet ad.
 
 Az OpenStreetMapet kímélve hetente legfeljebb egyszer kérdezzük le (Overpass API), egyetlen kéréssel.
+Az utcavonalak a közterület-lépés (pipeline/kozteruletek.py) heti letöltéséből jönnek, külön lekérdezés nélkül.
 Kimenet: <adattár>/api/v1/terkepalap.json – ODbL 1.0 (© OpenStreetMap-közreműködők).
 Futtatás kézzel:  python -m pipeline.terkepalap [--friss]
 """
@@ -81,8 +82,18 @@ def _sokszog(e: dict) -> Polygon | MultiPolygon | None:
     return k if not k.is_empty else None
 
 
-def feldolgoz(osm: dict) -> dict:
+def feldolgoz(osm: dict, utcak: dict | None = None) -> dict:
+    """osm: az alaptérkép nyers Overpass-válasza; utcak: a közterület-lépés OSM-adata (pipeline.kozteruletek), ebből
+    lesznek az utcavonalak névvel (külön lekérdezés nélkül)."""
     jellemzok = []
+    for w in (utcak or {}).get("elements", []):
+        g = w.get("geometry") or []
+        if len(g) < 2 or not (w.get("tags") or {}).get("name"):
+            continue
+        vonal = LineString(_vonal(g)).simplify(EGYSZERUSITES)
+        jellemzok.append({"type": "Feature", "properties": {"f": "utca", "n": w["tags"]["name"],
+                                                            "h": w["tags"].get("highway", "")},
+                          "geometry": _kerekit(mapping(vonal))})
     for e in osm.get("elements", []):
         t = e.get("tags", {})
         f = fajta(t)
@@ -107,7 +118,7 @@ def feldolgoz(osm: dict) -> dict:
             tul["osm"] = f"{e['type']}/{e['id']}"
         jellemzok.append({"type": "Feature", "properties": tul, "geometry": _kerekit(mapping(g))})
     # rajzolási sorrend: víz, zöld, vasút, épület, parkoló, automata
-    sorrend = {"viz": 0, "zold": 1, "vasut": 2, "epulet": 3, "parkolo": 4, "automata": 5}
+    sorrend = {"viz": 0, "zold": 1, "vasut": 2, "epulet": 3, "utca": 4, "parkolo": 5, "automata": 6}
     jellemzok.sort(key=lambda j: sorrend[j["properties"]["f"]])
     return {"type": "FeatureCollection", "licenc": "ODbL-1.0",
             "forras": "© OpenStreetMap-közreműködők (https://www.openstreetmap.org/copyright)",
@@ -134,7 +145,7 @@ def run(friss: bool = False) -> dict:
             log.warning("Alaptérkép: a letöltés nem sikerült (%s); a korábbi adattal dolgozunk.", e)
             if nyers is None:
                 return {"hiba": str(e)}
-    ki = feldolgoz(nyers)
+    ki = feldolgoz(nyers, read_json(ADATOK / "kozteruletek" / "osm.json"))
     ki["letoltve"] = datetime.date.fromtimestamp(NYERS.stat().st_mtime).isoformat() if NYERS.exists() else None
     valtozott = write_json(KIMENET, ki, tomor=True)
     darab: dict[str, int] = {}
