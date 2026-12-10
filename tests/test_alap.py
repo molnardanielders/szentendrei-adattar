@@ -700,3 +700,27 @@ def test_archivum_athozas_a_regi_gyorsitotarbol(tmp_path, monkeypatch):
     assert archiv.athoz_gyorsitotarbol(cache, {}) == 0  # másodszor nem fut le
     assert archiv.valtozatok("rendelet-2026-01")[0]["url"] == "https://pelda.hu/r1"
     assert archiv.valtozatok("hatarozat-2026-002")[0]["fajl"].endswith(".html")
+
+
+def test_terkepalap_feldolgozasa():
+    """Az alaptérkép: a több darabból álló Duna-gyűrű sokszöggé áll össze, a sziget kimarad; épület, parkoló, automata."""
+    from pipeline import terkepalap as ta
+    p = lambda x, y: {"lon": x, "lat": y}  # noqa: E731
+    osm = {"elements": [
+        {"type": "relation", "id": 1, "tags": {"natural": "water", "water": "river"}, "members": [
+            {"type": "way", "role": "outer", "geometry": [p(19.080, 47.655), p(19.090, 47.655), p(19.090, 47.675)]},
+            {"type": "way", "role": "outer", "geometry": [p(19.090, 47.675), p(19.080, 47.675), p(19.080, 47.655)]},
+            {"type": "way", "role": "inner", "geometry": [p(19.084, 47.660), p(19.086, 47.660), p(19.086, 47.662),
+                                                         p(19.084, 47.662), p(19.084, 47.660)]}]},
+        {"type": "way", "id": 2, "tags": {"building": "yes"}, "geometry": [p(19.07, 47.66), p(19.0702, 47.66),
+                                                                            p(19.0702, 47.6602), p(19.07, 47.66)]},
+        {"type": "way", "id": 3, "tags": {"amenity": "parking", "name": "Rév utca parkoló", "fee": "yes"},
+         "geometry": [p(19.071, 47.661), p(19.0712, 47.661), p(19.0712, 47.6612), p(19.071, 47.661)]},
+        {"type": "node", "id": 4, "lon": 19.072, "lat": 47.662, "tags": {"vending": "parking_tickets"}},
+        {"type": "way", "id": 5, "tags": {"highway": "residential"}, "geometry": [p(19.07, 47.66), p(19.08, 47.66)]}]}
+    g = ta.feldolgoz(osm)
+    fajtak = [f["properties"]["f"] for f in g["features"]]
+    assert fajtak == ["viz", "epulet", "parkolo", "automata"]  # a rajzolás sorrendjében; az út nem kerül bele
+    viz = g["features"][0]["geometry"]
+    assert viz["type"] == "Polygon" and len(viz["coordinates"]) == 2  # külső gyűrű + a sziget mint lyuk
+    assert g["features"][2]["properties"]["name"] == "Rév utca parkoló" and g["features"][2]["properties"]["osm"] == "way/3"

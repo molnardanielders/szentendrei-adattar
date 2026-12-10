@@ -59,6 +59,12 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("Közterületek: %s", e)
             futas["lepesek"]["kozteruletek"] = {"hiba": str(e)}
+        try:  # a térképek alaptérképe (OpenStreetMap), hetente frissül; hibája ne állítsa meg a futást
+            from . import terkepalap  # itt töltjük be: ha a shapely még nincs telepítve, csak ez a lépés hibázik
+            futas["lepesek"]["terkepalap"] = terkepalap.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Alaptérkép: %s", e)
+            futas["lepesek"]["terkepalap"] = {"hiba": str(e)}
         try:  # csak jelez, ha a szolgáltató új hulladéknaptárt tett közzé
             futas["lepesek"]["hulladeknaptar"] = hulladek_figyelo.run()
         except Exception as e:  # noqa: BLE001
