@@ -3,8 +3,9 @@
 
 Ha a kérdés a hulladékról szól, a modell megkapja az általános tudnivalókat (kihelyezés, lomtalanítás,
 hulladékudvar, ügyfélszolgálat), és ha utcanév is van benne, az utca körzetét, gyűjtési napját és a
-következő szelektív és zöldhulladék-gyűjtési dátumokat. Forrás: pipeline/forrasok/hulladeknaptar-*.json,
-amelyet a szolgáltató PDF-jéből nyertünk ki; évente frissítendő (a napi futás jelzi, ha új naptár jelent meg).
+következő szelektív és zöldhulladék-gyűjtési dátumokat. Forrás: pipeline/forrasok/hulladeknaptar-*.json (emberi
+ellenőrzéssel) és data/hulladek/ (a napi futás gépi kiolvasása, pipeline/hulladek_figyelo.py),
+a szolgáltató PDF-jéből; a kérdés napjának évére érvényes naptár számít.
 """
 import datetime
 import difflib
@@ -12,10 +13,11 @@ import re
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from pipeline.common import read_json
+from pipeline.common import DATA, read_json
 from pipeline.kozteruletek import kulcs
 
-FORRAS_MAPPA = Path(__file__).resolve().parents[1] / "pipeline" / "forrasok"
+FORRAS_MAPPA = Path(__file__).resolve().parents[1] / "pipeline" / "forrasok"  # emberi ellenőrzéssel készült naptárak
+GEPI_MAPPA = DATA / "hulladek"  # a napi futás által gépileg kiolvasott és ellenőrzött naptárak (pipeline/hulladek_figyelo.py)
 TZ = ZoneInfo("Europe/Budapest")
 HONAPOK = ["január", "február", "március", "április", "május", "június", "július", "augusztus", "szeptember",
            "október", "november", "december"]
@@ -29,14 +31,24 @@ def _nev_kulcs(nev: str) -> str:
     return kulcs(re.sub(r"\(.*?\)", "", nev)).replace(" ", "")
 
 
+def naptarfajlok() -> dict[int, tuple[Path, dict]]:
+    """{év: (fájl, adat)} minden ismert naptárról; ha egy évre emberi és gépi is van, az emberi számít."""
+    ki: dict[int, tuple[Path, dict]] = {}
+    for mappa in (GEPI_MAPPA, FORRAS_MAPPA):  # a második felülírja az elsőt
+        for f in sorted(mappa.glob("hulladeknaptar-szentendre-*.json")) if mappa.exists() else []:
+            adat = read_json(f, None)
+            if adat and adat.get("ev"):
+                ki[int(adat["ev"])] = (f, adat)
+    return ki
+
+
 def betolt(ev: int | None = None) -> dict | None:
     ev = ev or datetime.datetime.now(TZ).year
     if _tar["ev"] != ev:
-        f = FORRAS_MAPPA / f"hulladeknaptar-szentendre-{ev}.json"
-        if not f.exists():  # az új évi naptár még nincs feldolgozva: a legutóbbit adjuk, figyelmeztetéssel
-            regiek = sorted(FORRAS_MAPPA.glob("hulladeknaptar-szentendre-*.json"))
-            f = regiek[-1] if regiek else f
-        adat = read_json(f) if f.exists() else None
+        fajlok = naptarfajlok()
+        # az idei naptár, vagy ha még nincs, a legutóbbi korábbi (figyelmeztetéssel, lásd kontextus())
+        valaszthato = [e for e in fajlok if e <= ev] or list(fajlok)
+        adat = fajlok[max(valaszthato)][1] if valaszthato else None
         nevek = []
         for k in (adat or {}).get("korzetek", []):
             for u in k["utcak"]:
@@ -52,7 +64,8 @@ def hulladek_kerdes(kerdes: str) -> bool:
 
 def utca_korzetei(nev: str) -> list[tuple[str, str, dict]]:
     """A naptár sorai, amelyek erre az utcára vonatkoznak: [(név a forrásban, szakasz-megjegyzés, körzet)]."""
-    betolt()
+    if _tar["adat"] is None:  # a kontextus() már a kért napnak megfelelő évet töltötte be
+        betolt()
     k = _nev_kulcs(nev)
     talalat = [(u, m, kz) for nk, u, m, kz in _tar["nevek"] if nk == k]
     if not talalat:  # elírás a forrásban (pl. „Móricz Zsigmnd utca”) vagy eltérő jelleg („Bogdányi út” / „utca”)
@@ -65,8 +78,8 @@ def utca_korzetei(nev: str) -> list[tuple[str, str, dict]]:
 
 
 def vegyes_napjai(nev: str) -> list[str]:
-    """A kommunális hulladék gyűjtési napja(i) az utcára (a korábbi szolgáltató 2025. II. félévi naptára szerint)."""
-    adat = betolt() or {}
+    """A kommunális hulladék gyűjtési napja(i) az utcára (a naptárfájl vegyes.napok listái szerint)."""
+    adat = _tar["adat"] or betolt() or {}
     k = _nev_kulcs(nev)
     napok = []
     for nap, utcak in adat.get("vegyes", {}).get("napok", {}).items():
@@ -93,10 +106,10 @@ def kontextus(kerdes: str, utcak: list[str], ma: datetime.date | None = None) ->
     """Az MI-nek átadott szöveg; üres, ha a kérdés nem a hulladékról szól, vagy nincs naptárunk."""
     if not hulladek_kerdes(kerdes):
         return ""
-    adat = betolt()
+    ma = ma or datetime.datetime.now(TZ).date()
+    adat = betolt(ma.year)
     if not adat:
         return ""
-    ma = ma or datetime.datetime.now(TZ).date()
     a = adat["altalanos"]
     sorok = [f"Szentendre hulladéknaptára, {adat['ev']}. Szolgáltató: {adat['szolgaltato']}. Ma: {ma.isoformat()}."
              + (f" Figyelem: a(z) {ma.year}. évi naptár még nincs feldolgozva; a dátumok a(z) {adat['ev']}. évre vonatkoznak, "
@@ -109,7 +122,8 @@ def kontextus(kerdes: str, utcak: list[str], ma: datetime.date | None = None) ->
         if vnap:
             sorok.append(f"- {nev}: a kommunális (vegyes) hulladék gyűjtési napja: {' vagy '.join(vnap)}"
                          + (" (több napnál szerepel: utcaszakaszonként eltérhet, vagy heti kétszeri a gyűjtés)" if len(vnap) > 1 else "")
-                         + " – a korábbi szolgáltató 2025. II. félévi naptára szerint; a MOHU szerint a nap 2026-ban nem változott.")
+                         + " – " + adat["vegyes"].get("forras_leiras", "a korábbi szolgáltató 2025. II. félévi naptára "
+                                                      "szerint; a MOHU szerint a nap 2026-ban nem változott") + ".")
         elif adat.get("vegyes"):
             sorok.append(f"- {nev}: a kommunális hulladék utcalistájában nem találtuk; a napját az ügyfélszolgálat megmondja.")
         talalat = utca_korzetei(nev)
@@ -122,11 +136,14 @@ def kontextus(kerdes: str, utcak: list[str], ma: datetime.date | None = None) ->
                          f"gyűjtési nap: {kz['nap'].lower()}. Következő szelektív gyűjtés: "
                          f"{_datumok(kovetkezo(kz['szelektiv'], ma, 3))} Következő zöldhulladék-gyűjtés: "
                          f"{_datumok(kovetkezo(kz['zold'], ma, 2))}")
+            for fm in adat.get("figyelmeztetesek", []):  # a forrás ismert hibái (pl. rossz hétköznapra eső dátum)
+                if fm.get("korzet") == kz["korzet"] and (adat["ev"] < ma.year or ma.month <= fm.get("honap", 12)):
+                    sorok.append(f"  Figyelem ({kz['korzet']}): {fm['szoveg']}")
     return "\n".join(sorok)
 
 
 def forras(n: int) -> dict:
-    adat = betolt() or {}
+    adat = _tar["adat"] or betolt() or {}
     return {"id": "hulladeknaptar", "tipus": "hulladek", "szam": "", "datum": "", "n": n,
             "cim": f"Szentendre hulladéknaptára {adat.get('ev', '')} – {adat.get('szolgaltato', 'MOHU Budapest Zrt.')}",
             "url": adat.get("forras_oldal", "https://mohubudapest.hu/szentendre"), "mellekletek": [], "temak": "", "helyek": []}

@@ -462,23 +462,121 @@ def test_hulladeknaptar_kontextus():
     assert "K1/K3" in h.kontextus("Mikor viszik a szelektívet a Móricz Zsigmond utcában?", ["Móricz Zsigmond utca"], ma)
     k = h.kontextus("Mikor lesz lomtalanítás?", [], ma)
     assert "előre egyeztetett időpontban" in k and "+36 1 776 7777" in k
+    # 2027: a kérdés napjának éve számít; a forrás februári hibájára csak addig figyelmeztet, amíg érinti a választ
+    k = h.kontextus("Mikor viszik a szelektívet a Tavasz utcában?", ["Tavasz utca"], datetime.date(2027, 1, 20))
+    assert "hulladéknaptára, 2027" in k and "Figyelem (K1/K3)" in k and "2027. évi naptára szerint" in k
+    k = h.kontextus("Mikor viszik a szelektívet a Tavasz utcában?", ["Tavasz utca"], datetime.date(2027, 3, 1))
+    assert "március 2." in k and "Figyelem (K1/K3)" not in k
+    h._tar["ev"] = None
 
 
 def test_hulladeknaptar_adatfajl_ellenorzese():
-    import calendar
+    """Minden emberi naptárfájl átmegy a gépi ellenőrzésen; a forrás ismert hibái csak felsorolva maradhatnak benne."""
     import json
 
     from api.hulladek import FORRAS_MAPPA
-    napok = {"Hétfő": 0, "Kedd": 1, "Szerda": 2}
+    from pipeline.hulladeknaptar_kinyero import ellenorzes
+    fajlok = {}
     for f in FORRAS_MAPPA.glob("hulladeknaptar-szentendre-*.json"):
         adat = json.loads(f.read_text(encoding="utf-8"))
+        fajlok[adat["ev"]] = adat
+    assert fajlok
+    for ev, adat in fajlok.items():
         for kz in adat["korzetek"]:
             assert len(kz["szelektiv"]) == 12 and len(kz["zold"]) == 12 and kz["utcak"]
-            for honap, lista in enumerate(kz["szelektiv"] + kz["zold"]):
-                if honap in (12, 13):  # január–február: fenyőfagyűjtés, egyes körzetekben más napon
-                    continue
-                for nap in lista:  # minden dátum a körzet napjára esik
-                    assert calendar.weekday(adat["ev"], honap % 12 + 1, nap) == napok[kz["nap"]], (kz["korzet"], honap, nap)
+        hibak = ellenorzes(adat, fajlok.get(ev - 1))
+        assert sorted(hibak) == sorted(adat.get("elfogadott_hibak", [])), (ev, hibak)
+        for fm in adat.get("figyelmeztetesek", []):  # a figyelmeztetés létező körzetre vonatkozik
+            assert fm["korzet"] in {kz["korzet"] for kz in adat["korzetek"]}
+
+
+def _naptar(ev, korzetek=None):
+    """Kis, szabályos próbanaptár: két körzet, minden dátum a körzet napjára esik."""
+    import calendar
+    nevek = korzetek or [("H1/H3", "Hétfő", 0), ("K1/K3", "Kedd", 1)]
+    kz = []
+    for nev, nap, hetnap in nevek:
+        honapok = [[d for d in range(1, calendar.monthrange(ev, h)[1] + 1) if calendar.weekday(ev, h, d) == hetnap][::2]
+                   for h in range(1, 13)]
+        kz.append({"korzet": nev, "nap": nap, "szelektiv": [list(x) for x in honapok], "zold": [list(x) for x in honapok],
+                   "utcak": [f"{nev} utca {i}" for i in range(12)]})
+    return {"ev": ev, "forras": f"https://pelda.hu/{ev}_Szentendre_Hulladeknaptar{ev}.pdf", "altalanos": {},
+            "korzetek": kz, "vegyes": {"napok": {"Hétfő": [f"Utca {i}" for i in range(120)]}}}
+
+
+def test_hulladeknaptar_ellenorzes_megfogja_a_hibakat():
+    from pipeline.hulladeknaptar_kinyero import ellenorzes
+    elozo, jo = _naptar(2026), _naptar(2027)
+    assert ellenorzes(jo, elozo) == []
+    rossz = _naptar(2027)
+    rossz["korzetek"][0]["szelektiv"][2] = [2]           # 2027. március 2. kedd, nem hétfő
+    rossz["korzetek"][1]["szelektiv"][5] = []            # üres hónap
+    rossz["korzetek"][1]["utcak"] = ["Más utca"] * 12    # az utcák nem egyeznek az előző évvel
+    hibak = " | ".join(ellenorzes(rossz, elozo))
+    assert "2027-03-02 nem hétfő" in hibak and "K1/K3" in hibak and len(ellenorzes(rossz, elozo)) >= 3
+    jan = _naptar(2027)
+    jan["korzetek"][0]["zold"][0] = [5]                  # januári fenyőfagyűjtés más napon: megengedett
+    assert ellenorzes(jan, elozo) == []
+
+
+def test_hulladek_figyelo_uj_naptar_hatarido_es_hiba(tmp_path, monkeypatch):
+    import datetime
+    from types import SimpleNamespace
+
+    from api import hulladek as h
+    from pipeline import archiv, hulladek_figyelo as hf
+    monkeypatch.setattr(archiv, "ARCHIV", tmp_path / "archiv")
+    monkeypatch.setattr(h, "GEPI_MAPPA", tmp_path / "hulladek")
+    monkeypatch.setattr(hf, "GEPI_MAPPA", tmp_path / "hulladek")
+    monkeypatch.setattr(h, "FORRAS_MAPPA", tmp_path / "forrasok")
+    monkeypatch.setattr(hf, "FORRAS_MAPPA", tmp_path / "forrasok")
+    monkeypatch.setattr(hf, "ALLAPOT", tmp_path / "hulladek" / "_allapot.json")
+    monkeypatch.setattr(hf, "ellenorzes_rogzit", lambda *a, **k: None)
+    (tmp_path / "forrasok").mkdir()
+    regi = _naptar(2026)
+    (tmp_path / "forrasok" / "hulladeknaptar-szentendre-2026.json").write_text(json.dumps(regi), encoding="utf-8")
+    pdfek = {}
+
+    def letolto(url, timeout=0):
+        if url == hf.OLDAL:
+            return SimpleNamespace(text="".join(f'<a href="{u}">x</a>' for u in [regi["forras"], *pdfek]))
+        return SimpleNamespace(content=b"%PDF-1.4 " + url.encode())
+
+    # december 15. előtt nincs gond; utána határidő-riasztás, ha nincs új naptár
+    assert hf.run(datetime.date(2026, 12, 10), letolto)["gondok"] == {}
+    assert "hulladeknaptar:hatarido:2027" in hf.run(datetime.date(2026, 12, 16), letolto)["gondok"]
+    # jön a 2027-es: hibás kiolvasás → riasztás, nem lép életbe, másnap nem töltjük le újra
+    url = "https://pelda.hu/2027/2000_Szentendre_Hulladeknaptar2027.pdf"
+    pdfek[url] = 1
+    hibas = _naptar(2027)
+    hibas["korzetek"][0]["szelektiv"][2] = [2]
+    monkeypatch.setattr(hf, "kinyer", lambda *a, **k: hibas)
+    e = hf.run(datetime.date(2026, 12, 16), letolto)
+    assert "hulladeknaptar:hibas:2027" in e["gondok"] and e["feldolgozva"] == []
+    assert not (tmp_path / "hulladek" / "hulladeknaptar-szentendre-2027.json").exists()
+    monkeypatch.setattr(hf, "kinyer", lambda *a, **k: 1 / 0)  # ha újra letöltené, kivétel lenne
+    assert "hulladeknaptar:hibas:2027" in hf.run(datetime.date(2026, 12, 17), letolto)["gondok"]
+    # a szolgáltató javított PDF-et tesz ki: hibátlan → gépi fájl, esemény, a kereső januártól ezt használja
+    url2 = url.replace(".pdf", "_javitott.pdf")
+    pdfek.clear()
+    pdfek[url2] = 1
+    jo = _naptar(2027)
+    jo["forras"] = url2
+    monkeypatch.setattr(hf, "kinyer", lambda *a, **k: jo)
+    e = hf.run(datetime.date(2026, 12, 18), letolto)
+    assert e["feldolgozva"] == [2027] and e["esemenyek"] and not any("2027" in g for g in e["gondok"])
+    h._tar["ev"] = None
+    assert h.betolt(2027)["forras"] == url2 and h.betolt(2026)["ev"] == 2026
+    # ha az évre emberi fájl is van, az számít; egy újabb PDF-változat csak jelzést ad
+    ember = _naptar(2027)
+    ember["forras"] = url2
+    ember["kezi"] = True
+    (tmp_path / "forrasok" / "hulladeknaptar-szentendre-2027.json").write_text(json.dumps(ember), encoding="utf-8")
+    h._tar["ev"] = None
+    assert h.betolt(2027).get("kezi")
+    pdfek["https://pelda.hu/2027/2000_Szentendre_Hulladeknaptar2027_v3.pdf"] = 1
+    assert "hulladeknaptar:modosult:2027" in hf.run(datetime.date(2027, 1, 5), letolto)["gondok"]
+    h._tar["ev"] = None
 
 
 def test_archivum_nem_ir_felul_es_valtozatokat_orzi(tmp_path, monkeypatch):

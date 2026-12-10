@@ -202,6 +202,10 @@ def gyujtok_gondjai(futas: dict, gondok: dict[str, str], esemenyek: list[str]) -
         if db:
             esemenyek.append(f"{db} tétel eltűnt a(z) {lepes} forrásoldaláról (nálunk megmarad, „forrasbol_eltunt” "
                              f"jelzéssel), pl. {', '.join([*e.get('eltunt', []), *(e.get('archiv') or {}).get('eltunt', [])][:5])}")
+    hn = (futas or {}).get("lepesek", {}).get("hulladeknaptar")
+    if isinstance(hn, dict):  # határidő, új naptár, hibás kiolvasás – a figyelő maga fogalmazza meg
+        gondok.update(hn.get("gondok") or {})
+        esemenyek.extend(hn.get("esemenyek") or [])
     lemez = (futas or {}).get("lemez", {})
     if lemez.get("foglalt_szazalek", 0) >= 80:
         gondok["lemez"] = (f"A szerver lemeze {lemez['foglalt_szazalek']}%-ig foglalt ({lemez.get('szabad_gb')} GB szabad): "
