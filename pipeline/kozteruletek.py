@@ -146,12 +146,25 @@ def osm_letolt() -> dict:
     raise RuntimeError("Egyik Overpass-szerver sem válaszolt használhatóan. " + " | ".join(hibak[-3:]))
 
 
+JEGYZEK_MENTES = ADATOK / "kozteruletek" / "varosi_jegyzek.json"
+
+
 def varosi_jegyzek() -> list[str]:
-    if not DB_PATH.exists():
-        return []
-    with sqlite3.connect(DB_PATH) as con:
-        sor = con.execute("SELECT szoveg FROM dokumentum WHERE id = ?", (JEGYZEK_DOK,)).fetchone()
-    return jegyzek_feldolgoz(sor[0]) if sor and sor[0] else []
+    """A behajtási rendelet (2/2019.) közterület-jegyzéke. A rendeletet 2027. január 1-jétől a 31/2026. hatályon kívül
+    helyezi, és a város hatályos-listájáról idővel kikerül: ezért az utolsó kiolvasott jegyzéket megőrizzük, és ha a
+    forrás már nincs meg, abból dolgozunk (a közterületek nevei a rendelet hatályvesztésével nem változnak)."""
+    jegyzek = []
+    if DB_PATH.exists():
+        with sqlite3.connect(DB_PATH) as con:
+            sor = con.execute("SELECT szoveg FROM dokumentum WHERE id = ?", (JEGYZEK_DOK,)).fetchone()
+        jegyzek = jegyzek_feldolgoz(sor[0]) if sor and sor[0] else []
+    if jegyzek:
+        write_json(JEGYZEK_MENTES, jegyzek)
+        return jegyzek
+    mentett = read_json(JEGYZEK_MENTES, [])
+    if mentett:
+        log.warning("Közterületek: a 2/2019. rendelet jegyzéke már nincs az adatbázisban; a megőrzött változattal dolgozunk.")
+    return mentett
 
 
 def run(friss: bool = False) -> dict:

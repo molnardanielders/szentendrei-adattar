@@ -400,7 +400,7 @@ def kozteruleti_adat(tmp_path, monkeypatch):
 def test_kozterulet_kontextus(kozteruleti_adat):
     kz = kozteruleti_adat
     k = kz.kontextus("Mennyi a parkolási díj a Tavasz utcában?")
-    assert "Tavasz utca: létező közterület" in k and "1. mellékletében (díjköteles várakozási területek) nem szerepel" in k
+    assert "Tavasz utca: létező közterület" in k and "az 1. mellékletben (díjköteles várakozási területek) nem szerepel" in k
     k = kz.kontextus("A Bolgár utca melyik parkolási zónához tartozik?")
     assert "3.11. pont (II. parkolózóna; érintett)" in k and "3.10. pont (II. parkolózóna; határolóként" in k
     assert "Bolgár köz:" not in k  # azonos nevű, más jellegű közterületet nem keverünk össze
@@ -414,6 +414,98 @@ def test_kozterulet_kontextus(kozteruleti_adat):
     k = kz.kontextus("A Lekvár utca mióta egyirányú?")
     assert "„Lekvár utca”: ilyen nevű közterület" in k
     assert kz.kontextus("Mennyibe kerül a parkolás a belvárosban?") == ""
+
+
+UJ_PARKOLAS_SZOVEG = """1. melléklet a 31/2026. (XI. 30.) önkormányzati rendelethez
+A várakozási övezet és az egyes zónák területi meghatározása
+ A B C
+1 kategória területi meghatározás megjegyzés
+2 I. zóna, védett
+övezet
+
+3  Fő tér 10 perces korlát
+4  Szerb köz 10 perces korlát
+5  Alkotmány utca a Templom domb feljáró és Kívánság
+tér között
+
+6  Janicsár utca\f19
+7 II. zóna
+8  Tavasz utca
+9 IV . zóna
+10  Bolgár utca 2 órás időkorlát
+11  Kossuth Lajos utca  2 órás időkorlát21
+2. melléklet a 31/2026. (XI. 30.) önkormányzati rendelethez
+P+R terület meghatározása
+"""
+
+
+def test_kozterulet_uj_parkolasi_rendelet_hatalybalepese(kozteruleti_adat, monkeypatch):
+    """A kihirdetett új parkolási rendelet: előtte mindkét melléklet a nappal, a hatályba lépéstől csak az új."""
+    import datetime
+    import sqlite3
+    kz = kozteruleti_adat
+    with sqlite3.connect(kz.DB_PATH) as con:
+        con.execute("DROP TABLE dokumentum")
+        con.execute("CREATE TABLE dokumentum (id TEXT, szam TEXT, szoveg TEXT, extra TEXT)")
+        con.execute("INSERT INTO dokumentum VALUES (?,?,?,?)", (kz.PARKOLASI_DOK, "29/2018", PARKOLAS_SZOVEG, json.dumps(
+            {"hatalyat_veszti": "2027-01-01", "helyebe": "31/2026.", "helyebe_id": "rendelet-2026-31"})))
+        con.execute("INSERT INTO dokumentum VALUES (?,?,?,?)", ("rendelet-2026-31", "31/2026", UJ_PARKOLAS_SZOVEG,
+                                                                json.dumps({"hatalyba_lep": "2027-01-01"})))
+    monkeypatch.setitem(kz._tar, "melleklet", {})
+    pontok = kz._melleklet("rendelet-2026-31")
+    assert [p["zona"] for p in pontok] == ["I. zóna, védett övezet"] * 4 + ["II. zóna"] + ["IV. zóna"] * 2
+    assert pontok[2]["szoveg"] == "Alkotmány utca a Templom domb feljáró és Kívánság tér között"
+    assert pontok[3]["szoveg"] == "Janicsár utca" and pontok[6]["szoveg"] == "Kossuth Lajos utca 2 órás időkorlát"
+    assert [r["id"] for r in kz.parkolasi_rendeletek("2026-12-20")] == [kz.PARKOLASI_DOK, "rendelet-2026-31"]
+    assert [r["id"] for r in kz.parkolasi_rendeletek("2027-01-01")] == ["rendelet-2026-31"]
+
+    class Nap(datetime.datetime):
+        ertek = datetime.datetime(2026, 12, 20, 12)
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.ertek.replace(tzinfo=tz)
+    monkeypatch.setattr(kz.datetime, "datetime", Nap)
+    k = kz.kontextus("Mennyi a parkolási díj a Tavasz utcában?")
+    assert "Parkolási rendelet (29/2018.): az 1. mellékletben" in k and "hatályba lép: 2027. január 1." in k
+    assert "Parkolási rendelet (31/2026.), 2027. január 1-jétől hatályos, 1. melléklet:\n  8. sor (II. zóna; érintett)" in k
+    Nap.ertek = datetime.datetime(2027, 1, 2, 12)
+    k = kz.kontextus("A Bolgár utca melyik parkolási zónához tartozik?")
+    assert "29/2018" not in k and "10. sor (IV. zóna; érintett): „Bolgár utca 2 órás időkorlát”" in k
+
+
+def test_hatalyba_lepes_es_hatalyon_kivul_helyezes():
+    from pipeline import hatalyba
+    szoveg = ("47. § Hatályát veszti a járművel történő várakozás rendjéről szóló 29/2018. (XII.17.) önkormányzati "
+              "rendelet. 48. § Hatályát veszti a behajtás rendjéről szóló 2/2019. (I.22.) önkormányzati rendelet "
+              "módosításáról szóló 2/2021. (II.1) önkormányzati rendelet egyes rendelkezéseinek a hatályba nem lépéséről "
+              "szóló 17/2021. (IV .29.) önkormányzati rendelet. 49. § Hatályát veszti a közterületekről szóló 25/2016. "
+              "(V.1.) önkormányzati rendelet 5. §-a. 51. § Ez a rendelet 2027. január 1-jén lép hatályba.")
+    assert hatalyba.hatalyba_lepes(szoveg, "2026-11-30") == "2027-01-01"
+    assert hatalyba.hatalyon_kivul_helyezett(szoveg) == ["29/2018", "17/2021"]  # a részleges (5. §-a) nem számít
+    assert hatalyba.hatalyba_lepes("2. § Ez a rendelet a kihirdetését követő napon lép hatályba.", "2026-03-31") == "2026-04-01"
+    assert hatalyba.hatalyba_lepes("3. § (1) E rendelet 2026. május 1. napján lép hatályba.") == "2026-05-01"
+    tetelek = [
+        {"id": "rendelet-2026-31", "tipus": "rendelet", "szam": "31/2026", "datum": "2026-11-30", "szoveg": szoveg},
+        {"id": "hatalyos-2018-29", "tipus": "hatalyos", "szam": "29/2018", "datum": "2018-12-17", "szoveg": "x"},
+        {"id": "rendelet-2018-29", "tipus": "rendelet", "szam": "29/2018", "datum": "2018-12-17", "szoveg": ""},
+        {"id": "rendelet-2016-25", "tipus": "rendelet", "szam": "25/2016", "datum": "2016-05-01", "szoveg": ""}]
+    assert hatalyba.jelol(tetelek) == 2
+    assert tetelek[1]["hatalyat_veszti"] == "2027-01-01" and tetelek[1]["helyebe"] == "31/2026."
+    assert tetelek[2]["helyebe_id"] == "rendelet-2026-31" and "hatalyat_veszti" not in tetelek[3]
+
+
+def test_mi_kereso_uj_rendelet_jelzese():
+    from api import app as a
+    uj = {"id": "rendelet-2026-31", "tipus": "rendelet", "cim": "… a járművel történő behajtás és várakozás rendjéről",
+          "szam": "31/2026", "datum": "2026-11-30", "hatalyba_lep": "2027-01-01", "hatalyon_kivul_helyezi": ["29/2018"]}
+    regi = {"id": "hatalyos-2018-29", "tipus": "hatalyos", "cim": "…", "szam": "29/2018", "datum": "2018-12-17",
+            "hatalyat_veszti": "2027-01-01", "helyebe": "31/2026."}
+    assert "még nem hatályos rendelet (hatályba lép: 2027. január 1.)" in a.regi_jelzes(uj, "2026-12-20")
+    assert "hatályát veszti: 2027. január 1., helyébe a 31/2026. rendelet lép" in a.regi_jelzes(regi, "2026-12-20")
+    assert "hatályos új rendelet (hatályba lépett: 2027. január 1.)" in a.regi_jelzes(uj, "2027-01-01")
+    assert a.regi_jelzes(regi, "2027-01-01").startswith(" – nem hatályos (hatályát vesztette: 2027. január 1.")
+    assert not a.uj_rendelet(uj, "2029-02-01")  # két év után már nem „új”
 
 
 def test_mi_kereso_kozterulet_forrassal(mi_kereso, kozteruleti_adat):

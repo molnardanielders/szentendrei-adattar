@@ -20,7 +20,7 @@ import json
 import re
 import sqlite3
 
-from . import archiv
+from . import archiv, hatalyba
 from .common import ADATOK, DATA, ROOT, DB_PATH, SITE_API, VERSION, log, read_json, setup_logging, write_json
 
 
@@ -44,7 +44,9 @@ def datum_szovegbol(szam: str, szoveg: str) -> str:
 
 
 # A keresési találatban is kellő mezők a típus-közös oszlopokon túl (az SQLite „extra” oszlopa, JSON-ban).
-EXTRA_MEZOK = ("forras_elerhetetlen", "forrasbol_eltunt", "sajat_masolat", "testulet", "belso_ut", "ules_honap")
+EXTRA_MEZOK = ("forras_elerhetetlen", "forrasbol_eltunt", "sajat_masolat", "testulet", "belso_ut", "ules_honap",
+               # hatálybalépés és hatályon kívül helyezés (pipeline/hatalyba.py)
+               "hatalyba_lep", "hatalyon_kivul_helyezi", "hatalyat_veszti", "helyebe", "helyebe_id")
 
 
 def forras_allapot(t: dict, elerhetetlen: dict) -> dict:
@@ -111,6 +113,7 @@ def osszegyujt(rejtett_db: list | None = None) -> list[dict]:
                         rejtett_db.append(t["id"])
                     continue
                 tetelek.append(t)
+    hatalyba.jelol(tetelek)  # mikor lép hatályba, és mit helyez hatályon kívül (a szövegből)
     return tetelek
 
 

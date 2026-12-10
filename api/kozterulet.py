@@ -3,18 +3,22 @@
 amit róluk tudunk (létezik-e, mely utcákhoz csatlakozik, mit mond róla a parkolási rendelet).
 
 Források: api/v1/kozteruletek.json (OpenStreetMap, ODbL + a város közterület-jegyzéke) és a parkolási
-rendelet (29/2018.) 1. melléklete a helyi adatbázisból. A melléklet pontjait szó szerint adjuk át:
-a következtetést (melyik zóna, kell-e fizetni) a modell vonja le, forrásmegjelöléssel.
+rendelet 1. melléklete a helyi adatbázisból: a 29/2018. rendeleté, és ha egy kihirdetett új rendelet felváltja
+(pipeline/hatalyba.py), a hatályba lépésétől az újé, előtte mindkettő, a hatálybalépés napjával. A melléklet
+pontjait szó szerint adjuk át: a következtetést (melyik zóna, kell-e fizetni) a modell vonja le, forrásmegjelöléssel.
 """
+import datetime
+import json
 import re
 import sqlite3
+from zoneinfo import ZoneInfo
 
 from pipeline.common import DB_PATH, SITE_API, read_json
 from pipeline.kozteruletek import JELLEGEK, kulcs
 
 PARKOLASI_DOK = "hatalyos-2018-29"  # a járművel történő várakozás rendjéről
 ADAT_URL = "https://szentendrei.hu/api/v1/kozteruletek.json"
-_tar: dict = {"mtime": None, "lista": [], "index": {}, "alapok": {}, "melleklet": None}
+_tar: dict = {"mtime": None, "lista": [], "index": {}, "alapok": {}, "melleklet": {}}
 
 # toldalékos alakok: utcában, utcai, utcán, téren, tere, közben, úton, útja … (ékezet nélküli kulcsokon)
 _KIZAR = {"ut": "(?!ca|ja)", "koz": "(?!ott|ul|ep)", "ter": "(?!ul|v)", "sor": "(?!an|ra|on)", "park": "(?!ol)",
@@ -46,29 +50,37 @@ def _betolt() -> None:
     alapok: dict[str, list[dict]] = {}
     for t in lista:
         alapok.setdefault(" ".join(kulcs(t["nev"]).split()[:-1]), []).append(t)
-    _tar.update(mtime=mtime, lista=lista, index={kulcs(t["nev"]): t for t in lista}, alapok=alapok, melleklet=None)
+    _tar.update(mtime=mtime, lista=lista, index={kulcs(t["nev"]): t for t in lista}, alapok=alapok, melleklet={})
 
 
-def _melleklet() -> list[dict]:
-    """A parkolási rendelet 1. mellékletének pontjai: [{pont, zona, szoveg}] (gyorsítótárban)."""
-    if _tar["melleklet"] is not None:
-        return _tar["melleklet"]
-    pontok: list[dict] = []
+def _dokumentum(azon: str) -> tuple[str, dict, str]:
+    """(szöveg, extra mezők, szám) a helyi adatbázisból; ha nincs meg, üres."""
     try:
         with sqlite3.connect(DB_PATH) as con:
-            sor = con.execute("SELECT szoveg FROM dokumentum WHERE id = ?", (PARKOLASI_DOK,)).fetchone()
+            oszlopok = {r[1] for r in con.execute("PRAGMA table_info(dokumentum)")}
+            extra = "extra" if "extra" in oszlopok else "''"
+            szam = "szam" if "szam" in oszlopok else "''"
+            sor = con.execute(f"SELECT szoveg, {extra}, {szam} FROM dokumentum WHERE id = ?", (azon,)).fetchone()
     except sqlite3.Error:
         sor = None
-    szoveg = (sor[0] if sor else "") or ""
+    if not sor:
+        return "", {}, ""
+    return sor[0] or "", json.loads(sor[1]) if sor[1] else {}, sor[2] or ""
+
+
+def _melleklet_pontjai(szoveg: str) -> list[dict]:
+    """Számozott pontok („1.1.2. Bogdányi utca …”, a 29/2018. alakja): [{pont, zona, szoveg}]."""
     eleje = szoveg.find("1. melléklet a ")
     vege = szoveg.find("2. melléklet a ", eleje + 1)
     resz = szoveg[eleje:vege if vege > eleje else None] if eleje >= 0 else ""
-    zona = ""
+    pontok, zona = [], ""
     for sor in resz.splitlines():
         m = re.match(r"^(\d+(?:\.\d+)*)\.(?:\[\d+\])?\s*(.+)$", sor.strip())
         if not m:
             continue
         pont, szov = m.group(1), m.group(2).strip()
+        if szov.startswith("melléklet a "):  # a melléklet címsora
+            continue
         z = re.search(r"\b(I{1,3}|IV)\. (védett övezet|parkoló zón)", szov)
         if z:  # fejléc, pl. „Az I. védett övezet:”, „Az I. parkoló zónába tartozó …”
             zona = f"{z.group(1)}. {'védett övezet' if 'védett' in z.group(2) else 'parkolózóna'}"
@@ -77,8 +89,56 @@ def _melleklet() -> list[dict]:
         elif pont.count(".") == 0:
             zona = ""
         pontok.append({"pont": pont, "zona": zona, "szoveg": szov})
-    _tar["melleklet"] = pontok
     return pontok
+
+
+def _melleklet_tablazata(szoveg: str) -> list[dict]:
+    """Táblázatos melléklet („3  Fő tér 10 perces korlát”, a 31/2026. alakja): sorszám, a zóna a fejlécsorból.
+    A PDF-ből kinyert szövegben a sor több sorra törhet, és oldaltörés után lábjegyzetszám tapadhat a végére."""
+    eleje = szoveg.find("1. melléklet a ")
+    vege = szoveg.find("2. melléklet a ", eleje + 1)
+    resz = szoveg[eleje:vege if vege > eleje else None] if eleje >= 0 else ""
+    resz = re.sub(r"\f\d*", " ", resz)
+    sorok: list[list] = []
+    for sor in resz.splitlines():
+        m = re.match(r"^(\d+)\s+(.*)$", sor.strip())
+        if m:
+            sorok.append([m.group(1), m.group(2)])
+        elif sorok and sor.strip():
+            sorok[-1][1] += " " + sor.strip()
+    pontok, zona = [], ""
+    for szam, szov in sorok:
+        szov = re.sub(r"(?<=[a-záéíóöőúüű])\d{1,3}$", "", " ".join(szov.split()))  # tapadt lábjegyzetszám
+        z = re.match(r"^(I{1,3}|IV)\s*\.\s*zóna(,\s*védett övezet)?$", szov)
+        if z:
+            zona = f"{z.group(1)}. zóna" + (", védett övezet" if z.group(2) else "")
+            continue
+        if not zona or not szov:
+            continue  # a táblázat fejléce („kategória területi meghatározás megjegyzés”)
+        pontok.append({"pont": f"{szam}. sor", "zona": zona, "szoveg": szov})
+    return pontok
+
+
+def _melleklet(azon: str = PARKOLASI_DOK) -> list[dict]:
+    """A parkolási rendelet 1. mellékletének pontjai: [{pont, zona, szoveg}] (gyorsítótárban)."""
+    if azon not in _tar["melleklet"]:
+        szoveg = _dokumentum(azon)[0]
+        pontok = _melleklet_pontjai(szoveg)
+        _tar["melleklet"][azon] = pontok if len(pontok) >= 3 else _melleklet_tablazata(szoveg)
+    return _tar["melleklet"][azon]
+
+
+def parkolasi_rendeletek(ma: str | None = None) -> list[dict]:
+    """A figyelembe veendő parkolási rendelet(ek): [{id, szam, mettol}]. Ha egy kihirdetett új rendelet felváltja a
+    29/2018.-at, a hatályba lépésétől csak az új; előtte a régi és az új is (mettol: a hatálybalépés napja)."""
+    ma = ma or datetime.datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat()
+    _, extra, szam = _dokumentum(PARKOLASI_DOK)
+    regi = {"id": PARKOLASI_DOK, "szam": (szam or "29/2018").rstrip(".") + ".", "mettol": ""}
+    uj_id, nap = extra.get("helyebe_id"), extra.get("hatalyat_veszti")
+    if not uj_id or not nap:
+        return [regi]
+    uj = {"id": uj_id, "szam": extra.get("helyebe", ""), "mettol": nap}
+    return [dict(uj, mettol="")] if nap <= ma else [regi, uj]
 
 
 def _emlites(alap: str, jelleg: str | None, k: str) -> re.Match | None:
@@ -92,7 +152,7 @@ def _emlites(alap: str, jelleg: str | None, k: str) -> re.Match | None:
     return None
 
 
-def parkolas(nev: str, csatlakozik: list[str]) -> list[str]:
+def parkolas(nev: str, csatlakozik: list[str], azon: str = PARKOLASI_DOK) -> list[str]:
     """Az 1. melléklet rá vonatkozó pontjai, szó szerint, a szerepével."""
     _betolt()
     reszek = kulcs(nev).split()
@@ -103,7 +163,7 @@ def parkolas(nev: str, csatlakozik: list[str]) -> list[str]:
     # a rendelet „Bogdányi utcát” ír, a térkép „Bogdányi utat”.
     egyedi = len(_tar["alapok"].get(alap, [])) <= 1
     sorok = []
-    for p in _melleklet():
+    for p in _melleklet(azon):
         k = kulcs(p["szoveg"])
         m = _emlites(alap, None if egyedi else jelleg, k)
         if m:
@@ -118,11 +178,13 @@ def parkolas(nev: str, csatlakozik: list[str]) -> list[str]:
                 szerep = "határolóként említve, nem feltétlenül tartozik ide"
             else:
                 szerep = "érintett"
-            sorok.append(f"{p['pont']}. pont ({p['zona'] or 'egyéb'}; {szerep}): „{p['szoveg']}”")
+            pont = p["pont"] if p["pont"].endswith("sor") else f"{p['pont']}. pont"
+            sorok.append(f"{pont} ({p['zona'] or 'egyéb'}; {szerep}): „{p['szoveg']}”")
         elif "csatlakozo mellekutca" in k:
             fo = re.search(r"\b(\w+) (" + _JELLEG_MINTA + ")", k)
             if fo and any(kulcs(c).startswith(fo.group(1) + " ") for c in csatlakozik):
-                sorok.append(f"{p['pont']}. pont ({p['zona']}): „{p['szoveg']}” – az utca a térkép szerint csatlakozik ehhez "
+                pont = p["pont"] if p["pont"].endswith("sor") else f"{p['pont']}. pont"
+                sorok.append(f"{pont} ({p['zona']}): „{p['szoveg']}” – az utca a térkép szerint csatlakozik ehhez "
                              "az úthoz; hogy a megnevezett szakaszon-e, azt a térképadat alapján nem tudjuk biztosan eldönteni.")
     return sorok
 
@@ -174,11 +236,14 @@ def kontextus(kerdes: str) -> str:
     ismert, ismeretlen = talal(kerdes)
     if not ismert and not ismeretlen:
         return ""
+    rendeletek = parkolasi_rendeletek()
+    leiras = " és ".join(f"a parkolási rendelet ({r['szam']})" + (f", hatályba lép: {_nap_hu(r['mettol'])}" if r["mettol"] else "")
+                         for r in rendeletek)
     sorok = ["Szentendrei közterület-adatok. Forrás: OpenStreetMap-közreműködők (ODbL), a város közterület-jegyzéke "
-             "(2/2019. rendelet 1. melléklete) és a parkolási rendelet (29/2018.) 1. melléklete, amely a díjköteles "
-             "várakozási területeket sorolja fel. Ami ott nem szerepel, az nem díjköteles várakozási terület, kivéve a "
-             "„behajtani tilos – kivéve engedéllyel” táblával jelölt védett övezeteket (1.3. pont). Az OpenStreetMap "
-             "egyirányúsági adata önkéntesek rögzítése, nem hivatalos, és nem tartalmaz dátumot."]
+             f"(2/2019. rendelet 1. melléklete) és {leiras} 1. melléklete, amely a díjköteles várakozási területeket "
+             "sorolja fel. Ami ott nem szerepel, az nem díjköteles várakozási terület, kivéve a „behajtani tilos – kivéve "
+             "engedéllyel” táblával jelölt védett övezeteket. Az OpenStreetMap egyirányúsági adata önkéntesek rögzítése, "
+             "nem hivatalos, és nem tartalmaz dátumot."]
     for t in ismert:
         hol = ", ".join(x for x, ok in (("OpenStreetMap", t.get("osm")), ("a város közterület-jegyzéke", t.get("varosi_jegyzek"))) if ok)
         sor = f"- {t['nev']}: létező közterület ({hol})."
@@ -186,14 +251,33 @@ def kontextus(kerdes: str) -> str:
             sor += " Csatlakozó közterületek: " + ", ".join(t["csatlakozik"][:12]) + "."
         if t.get("egyiranyu_osm"):
             sor += f" Egyirányú az OpenStreetMap szerint: {t['egyiranyu_osm']}."
-        park = parkolas(t["nev"], t.get("csatlakozik", []))
-        sor += ("\n  Parkolási rendelet, 1. melléklet:\n  " + "\n  ".join(park)) if park else \
-            "\n  A parkolási rendelet 1. mellékletében (díjköteles várakozási területek) nem szerepel."
+        for r in rendeletek:
+            fej = f"Parkolási rendelet ({r['szam']})" + (f", {_nap(r['mettol'])} hatályos" if r["mettol"] else "")
+            park = parkolas(t["nev"], t.get("csatlakozik", []), r["id"])
+            sor += (f"\n  {fej}, 1. melléklet:\n  " + "\n  ".join(park)) if park else \
+                f"\n  {fej}: az 1. mellékletben (díjköteles várakozási területek) nem szerepel."
         sorok.append(sor)
     for n in ismeretlen:
         sorok.append(f"- „{n}”: ilyen nevű közterület sem az OpenStreetMapben, sem a város közterület-jegyzékében nem "
                      "található Szentendrén (lehet elírás vagy más település).")
     return "\n".join(sorok)
+
+
+def _nap_hu(nap: str) -> str:
+    d = datetime.date.fromisoformat(nap)
+    return _nap(nap).rsplit("-", 1)[0] + "."
+
+
+def _nap(nap: str) -> str:
+    """2027-01-01 → „2027. január 1-jétől” (a toldalék a nap számához igazodik)."""
+    d = datetime.date.fromisoformat(nap)
+    honap = ["január", "február", "március", "április", "május", "június", "július", "augusztus", "szeptember",
+             "október", "november", "december"][d.month - 1]
+    toldalek = {1: "jétől", 2: "ától", 3: "ától", 4: "étől", 5: "étől", 6: "ától", 7: "étől", 8: "ától", 9: "étől",
+                0: "étől"}[d.day % 10]
+    if d.day in (10, 20, 30):
+        toldalek = {10: "étől", 20: "ától", 30: "ától"}[d.day]
+    return f"{d.year}. {honap} {d.day}-{toldalek}"
 
 
 def forras(n: int) -> dict:

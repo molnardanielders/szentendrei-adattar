@@ -127,6 +127,18 @@ def legutobbi_meghivok(n: int = 2) -> list[dict]:
     return [_talalat(r) for r in sorok]
 
 
+def dokumentum_metaadat(azon: str) -> dict | None:
+    """Egy dokumentum a keresési találat alakjában (szöveg nélkül), azonosító szerint."""
+    with db() as con:
+        oszlopok = {r[1] for r in con.execute("PRAGMA table_info(dokumentum)")}
+        extra = "extra" if "extra" in oszlopok else "''"
+        sor = con.execute(
+            f"""SELECT id, tipus, szam, datum, cim, url, mellekletek, temak, {extra} AS extra, '' AS reszlet,
+                       length(szoveg) > 0 AS van_szoveg
+                FROM dokumentum WHERE id = ?""", (azon,)).fetchone()
+    return _talalat(sor) if sor else None
+
+
 @app.get("/api/v1/kereses")
 def kereses(q: str, limit: int = 20, tipus: str | None = None):
     """Teljes szöveges keresés (ékezet nélkül is). tipus: rendelet, hatarozat, tervezet, hatalyos, cegdok vagy ulesanyag (elhagyva: mind)."""
@@ -299,6 +311,7 @@ Hogyan válaszolj:
 - Közérthető magyarsággal írj, a jogi szöveget fordítsd le hétköznapi nyelvre, de ne változtasd meg az értelmét.
 - A kérdezőt következetesen magázd (Ön, „nézze meg”, „fordulhat”); ne tegezd.
 - A magyar szavakon belül ne keverd az írásrendszereket. Idegen írású neveket, feliratokat és idézeteket (pl. cirill betűs szerb szöveget) a dokumentumban szereplő eredeti írással vegyél át.
+- Ha egy dokumentum „nem hatályos (hatályát vesztette …)” jelzésű, abból mai díjat, szabályt vagy határidőt ne mondj; a helyébe lépett rendelet az irányadó. A „hatályos új rendelet” jelzésű dokumentum akkor is irányadó, ha egységes szerkezetű szöveg még nincs róla. A „kihirdetett, de még nem hatályos rendelet” jelzésűből ne mondj mai szabályt: a mai szabályt a hatályos szövegből mondd, és ha a kérdés szempontjából fontos, tedd hozzá, hogy a hatályba lépés napjától mi változik.
 - Ha a dokumentumok egymásnak ellentmondanak, a „ma hatályos, egységes szerkezetű szöveg” jelzésű dokumentum az irányadó, akkor is, ha a dátuma régebbi: a dátum az eredeti rendelet kelte, a szöveg viszont a mai állapot, minden későbbi módosítással együtt. Egy „módosító rendelet” jelzésű dokumentumból díjat, összeget vagy szabályt csak akkor mondj, ha a hatályos szövegben nincs róla semmi; ilyenkor tedd hozzá az évszámot, és hogy azóta változhatott. Soha ne mondd, hogy a hatályos szöveg számai régiek vagy nem irányadók. A „lehet, hogy már nem hatályos” jelzésű régi rendeletből ne adj meg mai díjat, határidőt vagy szabályt; legfeljebb történeti adatként, évszámmal, és mondd meg, hogy a mai szabályt a hatályos rendelet tartalmazza.
 - Hivatalt, intézményt, ügyfélszolgálatot, telefonszámot vagy címet csak akkor nevezz meg, ha szerepel a dokumentumokban; különben általánosan fogalmazz („a város ügyfélszolgálata”).
 - A parkolásnál különböztesd meg a várakozási (pót)díjat – ezt a város szabja ki a díj vagy az engedély hiánya miatt, a parkolási rendelet szerint – és a tilosban parkolásért kiszabott közigazgatási bírságot, amely a KRESZ megsértésének következménye. Ha a kérdésből nem derül ki, melyikről van szó, mondd el röviden mindkettőt.
@@ -316,9 +329,47 @@ def modosito(t: dict) -> bool:
     return t["tipus"] == "rendelet" and "módosításáról" in (t.get("cim") or "")
 
 
-def regi_jelzes(t: dict) -> str:
+def mai_nap() -> str:
+    from zoneinfo import ZoneInfo
+    return datetime.datetime.now(ZoneInfo("Europe/Budapest")).date().isoformat()
+
+
+def nap_hu(nap: str) -> str:
+    """2027-01-01 → „2027. január 1.”"""
+    d = datetime.date.fromisoformat(nap)
+    return f"{d.year}. {HONAPOK[d.month - 1]} {d.day}."
+
+
+def hatalyat_vesztette(t: dict, ma: str) -> bool:
+    return bool(t.get("hatalyat_veszti")) and t["hatalyat_veszti"] <= ma
+
+
+def uj_rendelet(t: dict, ma: str) -> bool:
+    """Egy korábbi rendeletet felváltó rendelet: még nem hatályos, vagy két éven belül lépett hatályba. Ilyenkor az
+    egységes szerkezetű szöveg (Jogszabálytár, a város hatályos-listája) gyakran még a régi rendeletet mutatja."""
+    lep = t.get("hatalyba_lep")
+    if t["tipus"] != "rendelet" or not lep or not t.get("hatalyon_kivul_helyezi") or modosito(t):
+        return False
+    return lep > ma or (datetime.date.fromisoformat(ma) - datetime.date.fromisoformat(lep)).days <= 730
+
+
+def regi_jelzes(t: dict, ma: str | None = None) -> str:
+    ma = ma or mai_nap()
+    if hatalyat_vesztette(t, ma):
+        return (f" – nem hatályos (hatályát vesztette: {nap_hu(t['hatalyat_veszti'])}; helyébe a {t['helyebe']} "
+                "rendelet lépett)")
     if t["tipus"] == "hatalyos":
-        return " – a ma hatályos, egységes szerkezetű szöveg"
+        jel = " – a ma hatályos, egységes szerkezetű szöveg"
+        if t.get("hatalyat_veszti"):
+            jel += f"; hatályát veszti: {nap_hu(t['hatalyat_veszti'])}, helyébe a {t['helyebe']} rendelet lép"
+        return jel
+    if uj_rendelet(t, ma):
+        regiek = ", ".join(f"{k}." for k in t["hatalyon_kivul_helyezi"])
+        if t["hatalyba_lep"] > ma:
+            return (f" – kihirdetett, de még nem hatályos rendelet (hatályba lép: {nap_hu(t['hatalyba_lep'])}); "
+                    f"a {regiek} rendelet helyébe lép, addig az a hatályos")
+        return (f" – hatályos új rendelet (hatályba lépett: {nap_hu(t['hatalyba_lep'])}), a {regiek} rendelet "
+                "helyett; az elfogadott szöveg")
     kor = ev_kora(t)
     if modosito(t):
         return " – módosító rendelet: a benne lévő számok a módosításkor voltak érvényesek, ma nem feltétlenül"
@@ -347,11 +398,17 @@ def rangsorol(talalatok: list[dict], db_: int) -> list[dict]:
     A visszamenőleges bekötés óta a 2004–2025-ös rendeletek is a találatok között vannak; ezek egyezése gyakran erősebb,
     mint a mai, egységes szerkezetű rendeleté (pl. a 2006-os díjtábla a 29/2018. helyett). Ezért: a hatályos rendelet
     és a friss ülésanyag előrébb, a régi rendelet és határozat hátrébb kerül."""
+    ma = mai_nap()
+
     def pont(par):
         i, t = par
         kor = ev_kora(t)
         p = i
-        if t["tipus"] == "hatalyos":
+        if hatalyat_vesztette(t, ma):  # a felváltott rendelet: legfeljebb történeti adat
+            p += 12
+        elif uj_rendelet(t, ma):  # a régit felváltó rendelet: hatályba lépve irányadó, előtte a várható változás
+            p -= 6 if t["hatalyba_lep"] <= ma else 3
+        elif t["tipus"] == "hatalyos":
             p -= 6
         elif modosito(t):  # a módosító rendelet számai elavulhattak; a mai állapot a hatályos szövegben van
             p += 5
@@ -367,8 +424,16 @@ def dokumentumok(k: Kerdes) -> list[dict]:
     kif = kerdes_kifejezes(k.kerdes)
     # A ma hatályos rendelet hosszú (egységes szerkezet), ezért a teljes szöveges rangsorban gyakran hátracsúszik a
     # rövid, régi rendeletek mögé: a két legjobban illő hatályos rendeletet külön is lekérjük, és elöl tartjuk.
-    hatalyos = keres(kif, 2, "hatalyos")
-    elol = hatalyos
+    # Ha egy új rendelet felváltja a régit, a Jogszabálytár egységes szerkezetű szövege késve követi: a hatályát vesztett
+    # szöveg nem kerül előre, az új rendelet igen (hatályba lépés előtt a hatályos szöveg után, a várható változásként).
+    ma = mai_nap()
+    talalt = keres(kif, 4, "hatalyos")
+    hatalyos = [t for t in talalt if not hatalyat_vesztette(t, ma)][:2]
+    # az új rendelet: a talált régi szöveg utódja, vagy ami a szöveges keresésben magától is előkerül
+    ujak = [u for t in talalt if t.get("helyebe_id") and (u := dokumentum_metaadat(t["helyebe_id"]))]
+    ujak += [t for t in keres(kif, 100, "rendelet") if uj_rendelet(t, ma)]
+    ujak = [t for t in {t["id"]: t for t in ujak}.values() if uj_rendelet(t, ma)][:1]
+    elol = (ujak + hatalyos) if any(t["hatalyba_lep"] <= ma for t in ujak) else (hatalyos + ujak)
     if ULES_KERDES.search(k.kerdes):  # a következő ülés: a legfrissebb meghívók és a munkaterv elöl
         elol = legutobbi_meghivok(2) + munkaterv()
     latott = {t["id"] for t in elol}
