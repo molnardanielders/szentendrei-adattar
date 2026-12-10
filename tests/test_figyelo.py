@@ -55,6 +55,8 @@ def test_riasztas_csak_uj_es_helyreallt(tmp_path, monkeypatch):
     monkeypatch.setattr(riasztas, "ALLAPOT", tmp_path / "r.json")
     monkeypatch.setattr(riasztas, "KIMENO", tmp_path / "ki")
     monkeypatch.delenv("RIASZTAS_KULDES", raising=False)
+    eredeti = riasztas.kuld
+    monkeypatch.setattr(riasztas, "kuld", lambda *a, **k: eredeti(*a, **k) or True)  # mintha a levél elment volna
     e = riasztas.feldolgoz({"a": "A gond"}, most="2026-12-08T03:00")
     assert e["uj"] == ["A gond"] and len(list((tmp_path / "ki").glob("*.eml"))) == 1
     e = riasztas.feldolgoz({"a": "A gond"}, most="2026-12-09T03:00")
@@ -62,6 +64,27 @@ def test_riasztas_csak_uj_es_helyreallt(tmp_path, monkeypatch):
     e = riasztas.feldolgoz({}, ["Eltűnt 3 tétel"], most="2026-12-10T03:00")
     assert e["helyreallt"] == ["A gond"] and e["esemenyek"] == ["Eltűnt 3 tétel"]
     assert len(list((tmp_path / "ki").glob("*.eml"))) == 2
+
+
+def test_riasztas_jelzetlen_gond_addig_jelez_amig_level_nem_megy(tmp_path, monkeypatch):
+    """A küldés bekapcsolása előtt rögzült (vagy el nem ment levélben szereplő) gond nem marad ki csendben."""
+    monkeypatch.setattr(riasztas, "ALLAPOT", tmp_path / "r.json")
+    monkeypatch.setattr(riasztas, "KIMENO", tmp_path / "ki")
+    kuldott = []
+    sikeres = [False]
+    monkeypatch.setattr(riasztas, "kuld", lambda targy, szoveg, *a: kuldott.append(szoveg) or sikeres[0])
+    riasztas.feldolgoz({"a": "A gond"}, most="2026-12-08T03:00")          # a levél nem megy el
+    e = riasztas.feldolgoz({"a": "A gond"}, most="2026-12-09T03:00")
+    assert e["jelzetlen"] == ["A gond"] and "MÉG NEM JELZETT" in kuldott[-1]
+    sikeres[0] = True
+    riasztas.feldolgoz({"a": "A gond"}, most="2026-12-10T03:00")          # most elment
+    n = len(kuldott)
+    e = riasztas.feldolgoz({"a": "A gond"}, most="2026-12-11T03:00")
+    assert e["jelzetlen"] == [] and len(kuldott) == n                      # utána már nincs ismétlés
+    # régi állapotfájl („jelezve” mező nélkül): a gond jelzetlennek számít
+    (tmp_path / "r.json").write_text('{"b": {"leiras": "B gond", "elso": "2026-12-01T03:00", "utolso": "x"}}')
+    e = riasztas.feldolgoz({"b": "B gond"}, most="2026-12-12T03:00")
+    assert e["jelzetlen"] == ["B gond"]
 
 
 # --- dokumentumok ellenőrzése ---------------------------------------------------------------------------------------

@@ -14,8 +14,19 @@ cd "$(dirname "$0")/.."
 export RESTIC_REPOSITORY="$MENTES_REPO" RESTIC_PASSWORD
 
 mkdir -p logs
-exec >>"logs/mentes-$(date +%F).log" 2>&1
+NAPLO="logs/mentes-$(date +%F).log"
+exec >>"$NAPLO" 2>&1
 echo "=== $(date -Is) mentés indul ==="
+
+# Ha a mentés bármiért megáll, e-mail-riasztás megy a napló végével (nincs csendes hiba).
+riaszt() {
+  kod=$?
+  if [ "$kod" -ne 0 ]; then
+    echo "=== $(date -Is) HIBA (kilépési kód: $kod) ==="
+    .venv/bin/python -m pipeline.riasztas "[szentendrei.hu] A napi mentés nem sikerült (kód: $kod)" "$NAPLO" || true
+  fi
+}
+trap riaszt EXIT
 
 restic cat config >/dev/null 2>&1 || restic init
 
@@ -29,7 +40,9 @@ done
 mkdir -p data/figyelo  # a forrásfigyelő állapota; az első futás előtt még nincs meg
 [ -f data/rejtett.json ] || echo "{}" > data/rejtett.json  # az elrejtett dokumentumok listája (pipeline/rejtes.py)
 restic backup "$TMP" data/adatigenyles data/archiv data/figyelo data/rejtett.json --exclude 'data/adatigenyles/allapot.sqlite' --tag napi
-restic forget --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
+# Csoportosítás gép és címke szerint (nem a mappák listája szerint), hogy egy új mappa felvétele után a régi mentések
+# is a megőrzési szabály alá essenek.
+restic forget --group-by host,tags --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
 rm -rf "$TMP"
 
 # Havonta egyszer ellenőrizzük, hogy a mentés vissza is olvasható.

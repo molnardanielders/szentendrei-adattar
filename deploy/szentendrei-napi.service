@@ -2,6 +2,9 @@
 Description=szentendrei.hu napi adatfrissites
 After=network-online.target
 Wants=network-online.target
+# A mentés a napi futás UTÁN indul (sikeres vagy sikertelen futás után is), hogy ne fusson egyszerre vele.
+OnSuccess=szentendrei-mentes.service
+OnFailure=szentendrei-mentes.service
 
 [Service]
 Type=oneshot

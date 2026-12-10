@@ -9,9 +9,12 @@ Beállítás (/etc/szentendrei/env):
   RIASZTAS_CIMZETT=…            kinek menjen (vesszővel több cím)
   RIASZTAS_KULDES=1             éles küldés; különben a levél a data/figyelo/kimeno/ mappába kerül (.eml)
   RIASZTAS_SMTP_HOST / _PORT / _USER / _PASS / RIASZTAS_FELADO – ha nincs megadva, az AI_SMTP_* (adatigénylés) értékei
+
+Futtatás kézzel (a mentés hibájánál ezt hívja a deploy/mentes.sh): python -m pipeline.riasztas "<tárgy>" <szövegfájl>
 """
 import datetime
 import os
+import sys
 import smtplib
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
@@ -36,36 +39,47 @@ def feldolgoz(aktiv: dict[str, str], esemenyek: list[str] | None = None, *, most
     most = most or datetime.datetime.now().astimezone().isoformat(timespec="minutes")
     regi = read_json(ALLAPOT, {})
     uj = {k: v for k, v in aktiv.items() if k not in regi}
+    # Ami már ismert, de még egyetlen elküldött levélben sem szerepelt (pl. a küldés bekapcsolása előtt rögzült, vagy a
+    # levél nem ment el), az addig jelez, amíg egy levél valóban el nem megy róla: így semmi nem marad ki csendben.
+    jelzetlen = {k: v for k, v in aktiv.items() if k in regi and not regi[k].get("jelezve")}
     helyreallt = {k: v["leiras"] for k, v in regi.items() if k not in aktiv}
-    allapot = {k: {"leiras": v, "elso": regi.get(k, {}).get("elso", most), "utolso": most} for k, v in aktiv.items()}
-    write_json(ALLAPOT, allapot)
+    allapot = {k: {"leiras": v, "elso": regi.get(k, {}).get("elso", most), "utolso": most,
+                   "jelezve": bool(regi.get(k, {}).get("jelezve"))} for k, v in aktiv.items()}
     kuldve = False
-    if uj or helyreallt or esemenyek:
+    if uj or jelzetlen or helyreallt or esemenyek:
         sorok = []
         if esemenyek:
             sorok += ["TÖRTÉNT", *[f"- {v}" for v in esemenyek], ""]
         if uj:
             sorok += ["ÚJ GOND", *[f"- {v}" for v in uj.values()], ""]
+        if jelzetlen:
+            sorok += ["KORÁBBAN RÖGZÍTETT, DE MÉG NEM JELZETT GOND",
+                      *[f"- {allapot[k]['leiras']} (első észlelés: {allapot[k]['elso'][:10]})" for k in jelzetlen], ""]
         if helyreallt:
             sorok += ["HELYREÁLLT", *[f"- {v}" for v in helyreallt.values()], ""]
-        regebbi = [f"- {v['leiras']} (első jelzés: {v['elso'][:10]})" for k, v in allapot.items() if k not in uj]
+        regebbi = [f"- {v['leiras']} (első jelzés: {v['elso'][:10]})" for k, v in allapot.items()
+                   if k not in uj and k not in jelzetlen]
         if regebbi:
             sorok += ["TOVÁBBRA IS FENNÁLL", *regebbi, ""]
         sorok.append("A napi futás naplója: <adattár>/futasok/; a figyelő állapota: data/figyelo/.")
-        kuldve = kuld(f"[szentendrei.hu] Forrásfigyelő: {len(uj) + len(esemenyek)} új, {len(helyreallt)} helyreállt",
-                      "\n".join(sorok))
-    for v in [*uj.values(), *esemenyek]:
+        kuldve = kuld(f"[szentendrei.hu] Forrásfigyelő: {len(uj) + len(jelzetlen) + len(esemenyek)} új, "
+                      f"{len(helyreallt)} helyreállt", "\n".join(sorok))
+    if kuldve:  # a levélben minden fennálló gond szerepelt
+        for v in allapot.values():
+            v["jelezve"] = True
+    write_json(ALLAPOT, allapot)
+    for v in [*uj.values(), *jelzetlen.values(), *esemenyek]:
         log.warning("Riasztás: %s", v)
-    return {"uj": list(uj.values()), "helyreallt": list(helyreallt.values()), "esemenyek": esemenyek,
+    return {"uj": list(uj.values()), "jelzetlen": list(jelzetlen.values()), "helyreallt": list(helyreallt.values()), "esemenyek": esemenyek,
             "fennall": len(aktiv), "kuldve": kuldve}
 
 
-def kuld(targy: str, szoveg: str) -> bool:
+def kuld(targy: str, szoveg: str, felado_nev: str = "szentendrei.hu forrásfigyelő") -> bool:
     """Elküldi a riasztást; ha az éles küldés nincs bekapcsolva vagy hiányzik a beállítás, elmenti. True: elküldve."""
     cimzett = os.environ.get("RIASZTAS_CIMZETT", "")
     felado = _env("FELADO") or os.environ.get("AI_EMAIL", "adatigenyles@szentendrei.hu")
     m = EmailMessage()
-    m["From"] = f"szentendrei.hu forrásfigyelő <{felado}>"
+    m["From"] = f"{felado_nev} <{felado}>"
     m["To"] = cimzett or "nincs-beallitva@invalid"
     m["Subject"] = targy
     m["Date"] = formatdate(localtime=True)
@@ -83,3 +97,10 @@ def kuld(targy: str, szoveg: str) -> bool:
     azon = m["Message-ID"].strip("<>").split("@")[0]  # egyedi: egy másodpercen belüli két levél sem írja felül egymást
     (KIMENO / f"{datetime.datetime.now():%Y-%m-%d_%H%M%S}_{azon}.eml").write_bytes(bytes(m))
     return False
+
+
+if __name__ == "__main__":
+    # python -m pipeline.riasztas "<tárgy>" <fájl, amelynek a végét a levélbe tesszük>
+    sorok = open(sys.argv[2], encoding="utf-8", errors="replace").read().splitlines()[-40:] if len(sys.argv) > 2 else []
+    elkuldve = kuld(sys.argv[1], "\n".join(sorok) or "(nincs részlet)", "szentendrei.hu szerver")
+    print("elküldve" if elkuldve else "nem ment el; elmentve a data/figyelo/kimeno/ mappába")

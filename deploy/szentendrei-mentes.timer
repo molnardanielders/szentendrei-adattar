@@ -1,8 +1,10 @@
 [Unit]
-Description=szentendrei.hu napi mentes - hajnalban, a napi frissites utan
+Description=szentendrei.hu napi mentes - tartalek: rendesen a napi futas vege inditja (OnSuccess/OnFailure)
 
 [Timer]
-OnCalendar=*-*-* 05:30:00 Europe/Budapest
+# Tartalék: ha a napi futás valamiért el sem indult, a mentés délelőtt akkor is lefut (a restic a változatlant nem
+# menti újra, így a napi második mentés olcsó).
+OnCalendar=*-*-* 11:30:00 Europe/Budapest
 RandomizedDelaySec=10m
 Persistent=true
 
