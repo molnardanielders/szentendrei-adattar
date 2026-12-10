@@ -188,3 +188,23 @@ def test_kimaradt_fajlok_riasztanak():
     assert {"letoltes:ulesanyagok", "futtathato:ulesanyagok", "kimaradt:ulesdokumentumok", "hibas:ulesdokumentumok",
             "szoveg:rendelet-hatarozat", "letoltes:mellekletek"} <= set(gondok)
     assert any("rajz.dwg" in e for e in esemenyek)
+
+
+def test_tartalomfigyelt_oldal_valtozasa_teendovel(monkeypatch):
+    """A Rendészet parkolási oldala: a tartalma változásáról jelzés megy, a saját teendővel."""
+    from types import SimpleNamespace
+
+    from pipeline import forrasfigyelo as ff
+    url = next(iter(ff.TARTALOM_FIGYELT))
+    szoveg = {"html": "<main>II. zóna 600 Ft/óra</main>"}
+    monkeypatch.setattr(ff, "figyelt_oldalak", lambda: {})
+    monkeypatch.setattr(ff, "read_json", lambda *a, **k: {})
+    monkeypatch.setattr(ff, "SZUNET", 0)
+    monkeypatch.setattr(ff.requests, "get", lambda u, **k: SimpleNamespace(status_code=200, text=szoveg["html"]))
+    allapot, gondok = {}, {}
+    ff.oldalak_ellenorzese(allapot, gondok)
+    assert not gondok and allapot["lenyomatok"][url]["nyugtazva"]
+    szoveg["html"] = "<main>II. zóna 700 Ft/óra</main>"
+    e = ff.oldalak_ellenorzese(allapot, gondok)
+    assert url in e["valtozott"] and "parkolási díjak és zónák oldala" in gondok[f"valtozas:{url}"]
+    assert "vesse össze a parkolási rendelettel" in gondok[f"valtozas:{url}"]

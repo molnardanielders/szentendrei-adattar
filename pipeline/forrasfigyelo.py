@@ -35,6 +35,12 @@ SZERVEZETEK = ROOT / "pipeline" / "forrasok" / "szervezetek-szentendre.json"
 MINTA = 500  # dokumentum naponta: kb. 15 000 archivált fájllal havonta egyszer kerül sorra mindegyik
 SZUNET = 1.0
 HIBA_KUSZOB = 2  # ennyi egymást követő hibás ellenőrzés után számít elérhetetlennek
+# Oldalak, amelyek tartalmának változásáról tudni akarunk (a látható szöveg lenyomata): {url: (mi ez, mi a teendő)}.
+TARTALOM_FIGYELT = {
+    "https://szentendreirendeszet.hu/parkolasi-dijak-zonak/": (
+        "a Szentendrei Rendészet parkolási díjak és zónák oldala",
+        "vesse össze a parkolási rendelettel és a zónatérképpel (óradíjak, díjfizetési idő, zónakódok)"),
+}
 
 
 def _ma() -> str:
@@ -108,7 +114,12 @@ def oldalak_ellenorzese(allapot: dict, gondok: dict[str, str]) -> dict:
     cel = figyelt_oldalak()
     for u, nev in honlapok.items():
         cel.setdefault(u, f"{nev} honlapja")
-    for u, nev in {**cel, **{u: f"szervezetlista forrása ({n})" for u, n in forras.items()}}.items():
+    teendo = {u: "nézze át a szervezetlistát" for u in forras}
+    for u, (leiras, mit) in TARTALOM_FIGYELT.items():
+        forras.setdefault(u, leiras)
+        teendo.setdefault(u, mit)
+    for u, nev in {**cel, **{u: (f"szervezetlista forrása ({n})" if u not in TARTALOM_FIGYELT else n)
+                             for u, n in forras.items()}}.items():
         eredmeny["oldalak"] += 1
         if u in forras:
             try:
@@ -138,8 +149,9 @@ def oldalak_ellenorzese(allapot: dict, gondok: dict[str, str]) -> dict:
         time.sleep(SZUNET)
     for u, l in lenyomatok.items():
         if not l.get("nyugtazva") and u in forras:
-            gondok[f"valtozas:{u}"] = (f"Megváltozott {l['valtozott']}-án/én: {forras[u]} forrásoldala – {u}. "
-                                       f"Nézze át a szervezetlistát, majd nyugtázza: python -m pipeline.forrasfigyelo --nyugtaz")
+            mi = forras[u] if u in TARTALOM_FIGYELT else f"{forras[u]} forrásoldala"
+            gondok[f"valtozas:{u}"] = (f"Megváltozott {l['valtozott']}-án/én: {mi} – {u}. "
+                                       f"Teendő: {teendo[u]}, majd nyugtázza: python -m pipeline.forrasfigyelo --nyugtaz")
     return eredmeny
 
 
