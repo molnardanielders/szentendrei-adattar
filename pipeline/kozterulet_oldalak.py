@@ -28,6 +28,10 @@ ALAP = "https://szentendrei.hu"
 MAX_DOK = 40  # dokumentum közterületenként (a legújabbak); a többi a kereső linkjén
 # Az OpenStreetMap névvel ellátott, de nem közterület útjai (sport- és terepösvények): ezeknek nem készül oldal.
 NEM_KOZTERULET = re.compile(r"^quad track|\bhajtás$", re.I)
+# A teljes térképhez a saját tárhelyről: Leaflet, a közös térképalap és az oldal szkriptje.
+FEJ = ('<link rel="stylesheet" href="/vendor/leaflet-1.9.4/leaflet.css">\n'
+       '<script src="/vendor/leaflet-1.9.4/leaflet.js" defer></script>\n'
+       '<script src="/terkep.js" defer></script>\n<script src="/kozterulet.js" defer></script>\n')
 TIPUS_NEV = {"rendelet": "rendelet", "hatarozat": "határozat", "hatalyos": "hatályos rendelet", "tervezet": "rendelettervezet",
              "ulesanyag": "ülésanyag", "cegdok": "városi cég dokumentuma", "szervezet": "intézmény"}
 e = html.escape
@@ -110,9 +114,13 @@ def mini_terkep(k: str, utcak: Utcak, szelesseg: int = 640, magassag: int = 300)
             if latszik(v):
                 kornyek.append(f'<polyline points="{" ".join(xy(p) for p in v)}"/>')
     vonalak = "".join(f'<polyline points="{" ".join(xy(p) for p in v)}"/>' for v in sajat)
-    return (f'<svg class="kt-terkep" viewBox="0 0 {szelesseg} {magassag}" role="img" '
+    # A böngészőben ennek a helyére a teljes alaptérkép kerül (kozterulet.js, terkep.js): épületek, víz, zöld, nevek,
+    # nagyítással. A rajz a tartalék (JavaScript nélkül, és a keresőknek); a vonal koordinátái a data-vonalak-ban.
+    koord = [[[round(p[1], 6), round(p[0], 6)] for p in v] for v in sajat]
+    return (f'<div class="kt-terkep-doboz" data-vonalak="{e(json.dumps(koord, separators=(",", ":")))}">'
+            f'<svg class="kt-terkep" viewBox="0 0 {szelesseg} {magassag}" role="img" '
             f'aria-label="{e(utcak.nevek[k])} és környéke a térképen">'
-            f'<g class="kt-kornyek">{"".join(kornyek)}</g><g class="kt-sajat">{vonalak}</g></svg>')
+            f'<g class="kt-kornyek">{"".join(kornyek)}</g><g class="kt-sajat">{vonalak}</g></svg></div>')
 
 
 # --- parkolás és hulladék ------------------------------------------------------------------------------------------
@@ -245,8 +253,7 @@ def run() -> dict:
             doks, osszes = emlitesek(con, nev)
             emlitett += bool(doks)
             cim, leiras, tartalom = oldal(nev, k, utcak, zonak, hulladek, doks, osszes)
-            szoveg = lap(cim, leiras, tartalom, f"/kozterulet/{s}", True,
-                         '<script src="/kozterulet.js" defer></script>\n')
+            szoveg = lap(cim, leiras, tartalom, f"/kozterulet/{s}", True, FEJ)
             ut = cel / f"{s}.html"
             if not ut.exists() or ut.read_text(encoding="utf-8") != szoveg:
                 ut.write_text(szoveg, encoding="utf-8")

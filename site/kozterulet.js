@@ -19,7 +19,33 @@
     ki.sort((a, b) => a[0] - b[0]);
     return ki.filter((x, i) => i === 0 || +x[0] !== +ki[i - 1][0]).slice(0, db);
   }
+  // A teljes térkép (alaptérkép az épületekkel, vízzel, zölddel és utcanevekkel) a statikus rajz helyére.
+  async function terkep() {
+    const doboz = document.querySelector(".kt-terkep-doboz[data-vonalak]");
+    if (!doboz || !window.L || !window.SzTerkep) return;
+    let vonalak;
+    try { vonalak = JSON.parse(doboz.dataset.vonalak); } catch { return; }
+    try {
+      const [ta] = await SzTerkep.json(["/api/v1/terkepalap.json"]);
+      const div = document.createElement("div");
+      div.className = "kt-terkep-elo";
+      div.id = "ktTerkep";
+      div.setAttribute("role", "region");
+      div.setAttribute("aria-label", doboz.querySelector("svg")?.getAttribute("aria-label") || "Térkép");
+      doboz.replaceChildren(div);
+      const t = SzTerkep.uj("ktTerkep");
+      SzTerkep.alap(t, ta);
+      const stilus = () => ({color: SzTerkep.css("--danube"), weight: 6, opacity: 0.9, lineCap: "round", lineJoin: "round"});
+      const reteg = L.geoJSON({type: "MultiLineString", coordinates: vonalak}, {style: stilus, interactive: false}).addTo(t);
+      t.fitBounds(reteg.getBounds(), {padding: [40, 40], maxZoom: 17});
+      SzTerkep.temaValtas(() => { SzTerkep.alap(t, ta); reteg.setStyle(stilus()); });
+    } catch {
+      // ha az alaptérkép nem tölthető be, marad a statikus rajz
+    }
+  }
+
   function indit() {
+    terkep();
     const el = document.querySelector(".kt-kovetkezo[data-hulladek]");
     if (!el) return;
     let adat;
