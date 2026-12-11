@@ -827,6 +827,8 @@ def test_dokumentumoldal(adattar, monkeypatch):
     assert 'name="robots" content="noindex"' not in h
     assert kliens.get("/dokumentum/nincs-ilyen-2026").status_code == 404
     assert kliens.get("/dokumentum/..%2Fetc").status_code == 404
+    assert kliens.head("/dokumentum/sitemap.xml").status_code == 200  # a robotok egy része HEAD-del kezd
+    assert kliens.head("/dokumentum/rendelet-2026-06").status_code == 200
     index = kliens.get("/dokumentum/sitemap.xml").text
     assert "/dokumentum/sitemap-rendelet-1.xml" in index
     t = kliens.get("/dokumentum/sitemap-rendelet-1.xml").text

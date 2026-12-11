@@ -166,14 +166,14 @@ def _nincs_oldal() -> HTMLResponse:
     return HTMLResponse(ut.read_text(encoding="utf-8") if ut.exists() else "Nincs ilyen oldal.", status_code=404)
 
 
-@app.get("/dokumentum/sitemap.xml", include_in_schema=False)
+@app.api_route("/dokumentum/sitemap.xml", methods=["GET", "HEAD"], include_in_schema=False)  # HEAD: robotok, ellenőrzők
 def dokumentum_sitemap_index():
     with db() as con:
         db_szam = dict(con.execute("SELECT tipus, count(*) FROM dokumentum GROUP BY tipus").fetchall())
     return Response(dokumentum_oldal.sitemap_index(db_szam), media_type="application/xml")
 
 
-@app.get("/dokumentum/sitemap-{tipus}-{lap}.xml", include_in_schema=False)
+@app.api_route("/dokumentum/sitemap-{tipus}-{lap}.xml", methods=["GET", "HEAD"], include_in_schema=False)  # HEAD: robotok, ellenőrzők
 def dokumentum_sitemap(tipus: str, lap: int):
     if tipus not in dokumentum_oldal.INDEXELHETO or lap < 1:
         return _nincs_oldal()
@@ -185,7 +185,7 @@ def dokumentum_sitemap(tipus: str, lap: int):
     return Response(dokumentum_oldal.sitemap([(r[0], r[1] or "") for r in sorok]), media_type="application/xml")
 
 
-@app.get("/dokumentum/{azon}", include_in_schema=False)
+@app.api_route("/dokumentum/{azon}", methods=["GET", "HEAD"], include_in_schema=False)  # HEAD: robotok, ellenőrzők
 def dokumentum_lap(azon: str):
     if not dokumentum_oldal.AZON_RE.match(azon):
         return _nincs_oldal()
