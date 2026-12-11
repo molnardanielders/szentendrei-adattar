@@ -71,6 +71,7 @@ LABLEC = """<footer><div class="wrap">
     <a href="/adatforrasok">Adatforrások</a>
     <a href="/nyilt-adat">Nyílt adat és API</a>
     <a href="/parkolas">Parkolás</a>
+    <a href="/hulladek">Hulladéknaptár</a>
     <a href="/javitas">Javítás</a>
     <a href="/celok">Célok</a>
     <a href="/adatkezeles">Adatkezelés</a>
@@ -92,6 +93,8 @@ PARKOLAS_FEJ = """<link rel="stylesheet" href="/vendor/leaflet-1.9.4/leaflet.css
 <script src="/parkolas.js" defer></script>
 """
 JAVITAS_FEJ = PARKOLAS_FEJ.replace("/parkolas.js", "/javitas.js")
+HULLADEK_FEJ = PARKOLAS_FEJ.replace('<script src="/parkolas.js" defer></script>',
+                                    '<script src="/terkep.js" defer></script>\n<script src="/hulladek.js" defer></script>')
 
 
 def lap(cim: str, leiras: str, tartalom: str, utvonal: str = "/", indexelheto: bool = True, fej: str = "") -> str:
@@ -208,7 +211,7 @@ OLDALAK = {
       <tr><td><a href="https://szentendre.hu/varoshaza/onkormanyzat/kepviselo-testulet"><strong>Képviselő-testület</strong></a><span class="src-what">Képviselők, bizottságok, tisztségviselők – a közfeladatot ellátók nyilvános adatai.</span></td><td><span class="pill terv">Tervezett</span></td><td>–</td></tr>
       <tr><td><strong>Testületi ülések videói</strong><span class="src-what">Leirat készül belőlük, a lakossági felszólalók neve nélkül.</span></td><td><span class="pill terv">Tervezett</span></td><td>–</td></tr>
       <tr><td><a href="https://njt.jog.gov.hu/"><strong>Nemzeti Jogszabálytár</strong></a><span class="src-what">A hatályos rendeletek egységes szerkezetű szövege, a módosításokat jelző lábjegyzetekkel; hetente frissítjük.</span></td><td><span class="pill be">Bekötve</span></td><td>–</td></tr>
-      <tr><td><a href="https://mohubudapest.hu/szentendre"><strong>Hulladéknaptár (MOHU Budapest Zrt.)</strong></a><span class="src-what">A házhoz menő szelektív és zöldhulladék-gyűjtés körzetei, napjai és utcái 2026-ra, valamint a lomtalanítás, a hulladékudvar és az ügyfélszolgálat adatai. A kommunális hulladék utcánkénti napja a korábbi szolgáltató (Városi Szolgáltató Zrt.) 2025. II. félévi naptárából származik, mert a MOHU szerint 2026-ban nem változott, és a 2026-os naptár csak térképen közli. Évente frissítjük; hogy megjelent-e új naptár, naponta nézzük.</span><span class="src-what" data-ellenorzes="hulladeknaptar"></span></td><td><span class="pill be">Bekötve</span></td><td>–</td></tr>
+      <tr><td><a href="https://mohubudapest.hu/szentendre"><strong>Hulladéknaptár (MOHU Budapest Zrt.)</strong></a><span class="src-what">A házhoz menő szelektív és zöldhulladék-gyűjtés körzetei, napjai és utcái 2026-ra, valamint a lomtalanítás, a hulladékudvar és az ügyfélszolgálat adatai. A kommunális hulladék utcánkénti napja a korábbi szolgáltató (Városi Szolgáltató Zrt.) 2025. II. félévi naptárából származik, mert a MOHU szerint 2026-ban nem változott, és a 2026-os naptár csak térképen közli. Évente frissítjük; hogy megjelent-e új naptár, naponta nézzük. Térképen, utcánként: <a href="/hulladek">Hulladéknaptár térképen</a>.</span><span class="src-what" data-ellenorzes="hulladeknaptar"></span></td><td><span class="pill be">Bekötve</span></td><td>–</td></tr>
       <tr><td><a href="https://www.vszzrt.hu/kozerdeku-adatok/"><strong>Városi Szolgáltató Nonprofit Zrt. – közérdekű adatok</strong></a><span class="src-what">A város cégének közzétett dokumentumai a törvényi közzétételi lista szerint: beszámolók, üzleti tervek, 5 millió Ft feletti szerződések, javadalmazás, közbeszerzés, távhő-adatok – szöveggel kereshetően, naponta frissítve. Az eredeti fájlokat saját archívumban is megőrizzük. A szerződések táblázata és a hírek később jönnek.</span><span class="src-what" data-ellenorzes="ceg-vsz"></span></td><td><span class="pill reszben">Részben</span></td><td><a href="/?q=VSZ">megnézem</a></td></tr>
       <tr><td><a href="https://www.openstreetmap.org/copyright"><strong>OpenStreetMap</strong></a><span class="src-what">Szentendre közterületei: utcanevek, csatlakozó utcák, egyirányúság. Az MI-kereső ebből tudja, hogy egy utca létezik-e, és melyik parkolási szabály vonatkozhat rá; kiegészíti a város saját közterület-jegyzéke. Hetente frissítjük. © OpenStreetMap-közreműködők, ODbL 1.0 licenccel: a <a href="/api/v1/kozteruletek.json">közterület-adat</a> is ezzel a licenccel használható.</span><span class="src-what" data-ellenorzes="kozteruletek"></span></td><td><span class="pill be">Bekötve</span></td><td>–</td></tr>
     </tbody>
@@ -397,6 +400,31 @@ OLDALAK["parkolas.html"] = ("Parkolási zónák", "Szentendre parkolási zónái
   <p class="p-forras">Térképadat: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-közreműködők</a> (ODbL). A zónák besorolása a rendelet 1. mellékletéből, gépi feldolgozással; a területeket a zóna utcáiból számoljuk. Letölthető: <a href="/api/v1/parkolasi-zonak.json">parkolasi-zonak.json</a>, <a href="/api/v1/terkepalap.json">terkepalap.json</a> (ODbL).</p>
 </div>""")
 
+OLDALAK["hulladek.html"] = ("Hulladéknaptár térképen", "Szentendre hulladéknaptára utcánként, térképen: melyik napon viszik a szelektív, a zöld és a kommunális hulladékot, a következő időpontokkal.", """<div class="wrap page hulladek">
+  <h1>Hulladéknaptár térképen</h1>
+  <p class="alcim" id="hAlcim">A térkép betöltése…</p>
+  <div class="p-vezerlo">
+    <div class="p-kapcsolo" id="hMod" role="group" aria-label="Melyik hulladék">
+      <button type="button" data-mod="korzet" aria-pressed="true">Szelektív és zöld</button>
+      <button type="button" data-mod="vegyes" aria-pressed="false">Kommunális</button>
+    </div>
+    <div class="p-kapcsolo" id="hEv" role="group" aria-label="Melyik év" hidden></div>
+    <form class="p-kereso" id="hKereso" role="search">
+      <label class="sr" for="hUtca">Utca</label>
+      <input id="hUtca" list="hUtcalista" placeholder="Utca keresése, pl. Bükkös part" autocomplete="off">
+      <datalist id="hUtcalista"></datalist>
+      <button class="btn masodlagos" type="submit">Keres</button>
+    </form>
+    <button class="btn masodlagos" id="hHol" type="button">Hol vagyok?</button>
+  </div>
+  <p class="p-uzenet" id="hUzenet" role="status" aria-live="polite" hidden></p>
+  <div id="hTerkep" class="p-terkep" role="region" aria-label="A hulladékgyűjtési körzetek térképe"></div>
+  <div class="p-jm" id="hJelmagyarazat"></div>
+  <div class="p-figy" id="hFigyelmeztetes"></div>
+  <details class="p-lista" id="hNemRajzolt"><summary></summary><ul></ul></details>
+  <p class="p-forras">Térképadat: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-közreműködők</a> (ODbL). A körzetek és a napok a szolgáltató hulladéknaptárából, gépi feldolgozással; a területeket a körzet utcáiból számoljuk. Letölthető: <a href="/api/v1/hulladek-terkep.json">hulladek-terkep.json</a> (ODbL). Az MI-kereső is tud válaszolni: „Mikor viszik a szelektívet a … utcában?”</p>
+</div>""")
+
 OLDALAK["javitas.html"] = ("Javítás", "Segítsen pontosítani a szentendrei.hu térképeit: a parkolási zónatérkép bizonytalan tételei, térképpel és javaslatküldéssel.", """<div class="wrap page javitas">
   <h1>Javítás</h1>
   <p>A térképeinket a város rendeleteiből gép rajzolja az OpenStreetMap utcáira. Ahol a rendelet és a térkép nem egyezik, vagy a hely nem egyértelmű, ott a helyismeretére van szükségünk.</p>
@@ -463,7 +491,7 @@ if __name__ == "__main__":
     for nev, (cim, leiras, tartalom) in OLDALAK.items():
         utvonal = UTVONAL.get(nev, "/" + nev.removesuffix(".html"))
         (SITE / nev).parent.mkdir(parents=True, exist_ok=True)
-        fej = {"parkolas.html": PARKOLAS_FEJ, "javitas.html": JAVITAS_FEJ}.get(nev, "")
+        fej = {"parkolas.html": PARKOLAS_FEJ, "javitas.html": JAVITAS_FEJ, "hulladek.html": HULLADEK_FEJ}.get(nev, "")
         (SITE / nev).write_text(lap(cim, leiras, tartalom, utvonal, nev != "404.html", fej), encoding="utf-8")
         if nev not in ("404.html", "adattar/index.html"):
             terkep.append(f"  <url><loc>{ALAP}{utvonal}</loc></url>")

@@ -391,3 +391,19 @@ i.p-jm-szagg{background:repeating-linear-gradient(90deg,var(--muted) 0 7px,trans
 .j-allapot{font-size:14.5px}
 .p-javitas{margin:16px 0}
 .p-javitas .btn{display:inline-block;text-decoration:none}
+
+/* --- Hulladéknaptár-térkép (/hulladek) ------------------------------------------------------------------------ */
+/* Körzet- és napszínek: egymástól jól elkülönülők; a térképen a körzet jele és a felugró ablak is megmondja. */
+:root{--h-0:#2E8B57;--h-1:#23408E;--h-2:#D9A400;--h-3:#7D3C98;--h-4:#C0392B;--h-5:#1B8A9A;
+  --n-1:#2E8B57;--n-2:#23408E;--n-3:#D9A400;--n-4:#7D3C98;--n-5:#C0392B}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--h-1:#5B7BD6;--n-2:#5B7BD6}}
+:root[data-theme="dark"]{--h-1:#5B7BD6;--n-2:#5B7BD6}
+.hulladek .alcim{color:var(--muted);margin:0 0 14px}
+.p-jm-elem i.h-0,.h-chip.h-0{background:var(--h-0)}.p-jm-elem i.h-1,.h-chip.h-1{background:var(--h-1)}
+.p-jm-elem i.h-2,.h-chip.h-2{background:var(--h-2)}.p-jm-elem i.h-3,.h-chip.h-3{background:var(--h-3)}
+.p-jm-elem i.h-4,.h-chip.h-4{background:var(--h-4)}.p-jm-elem i.h-5,.h-chip.h-5{background:var(--h-5)}
+.p-jm-elem i.n-1{background:var(--n-1)}.p-jm-elem i.n-2{background:var(--n-2)}.p-jm-elem i.n-3{background:var(--n-3)}
+.p-jm-elem i.n-4{background:var(--n-4)}.p-jm-elem i.n-5{background:var(--n-5)}
+.h-chip{display:inline-block;padding:1px 8px;border-radius:6px;color:#fff;margin:4px 0 2px;font-weight:600}
+.h-figy{display:block;background:var(--ochre-soft);border-radius:6px;padding:4px 8px;margin:4px 0;font-size:13.5px}
+.hulladek .leaflet-popup-content{font-size:14.5px;line-height:1.45}

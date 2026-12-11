@@ -76,6 +76,12 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("Hulladéknaptár-figyelő: %s", e)
             futas["lepesek"]["hulladeknaptar"] = {"hiba": str(e)}
+        try:  # a hulladéknaptár térképe (a naptár körzetei és utcái az OSM-utcákon); hibája ne állítsa meg a futást
+            from . import hulladek_terkep
+            futas["lepesek"]["hulladek_terkep"] = hulladek_terkep.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Hulladéknaptár-térkép: %s", e)
+            futas["lepesek"]["hulladek_terkep"] = {"hiba": str(e)}
         futas["siker"] = True
     except Exception as e:  # noqa: BLE001
         log.error("A napi futás megszakadt: %s", e)

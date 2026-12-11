@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: EUPL-1.2 – a tools/oldalak.py állítja elő, ne kézzel szerkeszd. -->
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hulladéknaptár térképen – szentendrei.hu</title>
+<meta name="description" content="Szentendre hulladéknaptára utcánként, térképen: melyik napon viszik a szelektív, a zöld és a kommunális hulladékot, a következő időpontokkal.">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://szentendrei.hu/hulladek">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="hu_HU">
+<meta property="og:site_name" content="szentendrei.hu">
+<meta property="og:title" content="Hulladéknaptár térképen – szentendrei.hu">
+<meta property="og:description" content="Szentendre hulladéknaptára utcánként, térképen: melyik napon viszik a szelektív, a zöld és a kommunális hulladékot, a következő időpontokkal.">
+<meta property="og:url" content="https://szentendrei.hu/hulladek">
+<meta property="og:image" content="https://szentendrei.hu/megosztas.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/public-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+<link rel="stylesheet" href="/vendor/leaflet-1.9.4/leaflet.css">
+<script src="/vendor/leaflet-1.9.4/leaflet.js" defer></script>
+<script src="/terkep.js" defer></script>
+<script src="/hulladek.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#tartalom">Ugrás a tartalomra</a>
+<div class="notofficial"><div class="wrap"><b>Nem az önkormányzat oldala.</b> Független, állampolgári kezdeményezés – a város nyilvános adatait teszi kereshetővé.</div></div>
+<header class="top">
+  <div class="wrap bar">
+    <a class="logo" href="/" aria-label="szentendrei.hu – kezdőlap">
+      <svg viewBox="0 0 89 72" aria-hidden="true"><path class="l1" d="M4 64 V41 L11 34 L18 41 V64 Z"/><rect class="lw" x="9" y="46" width="4" height="5"/><path class="l2" d="M21 64 V25 L28 18 L35 25 V64 Z"/><rect class="lw" x="26" y="30" width="4" height="5"/><path class="l3" d="M38 64 V35 L45 28 L52 35 V64 Z"/><rect class="lw" x="43" y="40" width="4" height="5"/><path class="l4" d="M55 64 V17 L62 10 L69 17 V64 Z"/><rect class="lw" x="60" y="22" width="4" height="5"/><path class="l5" d="M72 64 V31 L79 24 L86 31 V64 Z"/><rect class="lw" x="77" y="36" width="4" height="5"/><rect class="l3" x="2" y="67" width="85" height="3"/></svg>
+      <span><span class="word">szentendrei.hu</span><span class="slogan">Ami nyilvános, az kereshető.</span></span>
+    </a>
+    <div class="megjelenes">
+      <button type="button" class="megjelenes-gomb" id="megjelenesGomb" aria-expanded="false" aria-controls="megjelenesPanel">Megjelenés</button>
+      <div class="megjelenes-panel" id="megjelenesPanel" role="group" aria-label="Megjelenési beállítások" hidden>
+        <fieldset><legend>Téma</legend>
+          <div class="valaszto" data-beallitas="tema">
+            <button type="button" data-ertek="auto">Automatikus</button>
+            <button type="button" data-ertek="light">Világos</button>
+            <button type="button" data-ertek="dark">Sötét</button>
+            <button type="button" data-ertek="kontraszt">Nagy kontraszt</button>
+          </div>
+        </fieldset>
+        <fieldset><legend>Betűméret</legend>
+          <div class="valaszto" data-beallitas="betu">
+            <button type="button" data-ertek="normal" aria-label="Normál betűméret">A</button>
+            <button type="button" data-ertek="nagy" aria-label="Nagy betűméret"><span class="a-nagy">A</span></button>
+            <button type="button" data-ertek="nagyobb" aria-label="Még nagyobb betűméret, tágasabb elrendezés"><span class="a-nagyobb">A</span></button>
+          </div>
+        </fieldset>
+        <fieldset class="kiegeszitok"><legend>Kiegészítők</legend>
+          <label class="kapcsolo"><input type="checkbox" id="kockaMod"> <span><b>Kocka mód</b><br><small>Technikai részletek: API-hívás, nyers JSON, modell, tokenek</small></span></label>
+          <label class="kapcsolo"><input type="checkbox" id="jogaszMod"> <span><b>Jogász mód</b><br><small>Keresés dokumentumtípus szerint (rendelet, határozat, tervezet)</small></span></label>
+        </fieldset>
+      </div>
+    </div>
+  </div>
+</header>
+<main id="tartalom">
+<div class="wrap page hulladek">
+  <h1>Hulladéknaptár térképen</h1>
+  <p class="alcim" id="hAlcim">A térkép betöltése…</p>
+  <div class="p-vezerlo">
+    <div class="p-kapcsolo" id="hMod" role="group" aria-label="Melyik hulladék">
+      <button type="button" data-mod="korzet" aria-pressed="true">Szelektív és zöld</button>
+      <button type="button" data-mod="vegyes" aria-pressed="false">Kommunális</button>
+    </div>
+    <div class="p-kapcsolo" id="hEv" role="group" aria-label="Melyik év" hidden></div>
+    <form class="p-kereso" id="hKereso" role="search">
+      <label class="sr" for="hUtca">Utca</label>
+      <input id="hUtca" list="hUtcalista" placeholder="Utca keresése, pl. Bükkös part" autocomplete="off">
+      <datalist id="hUtcalista"></datalist>
+      <button class="btn masodlagos" type="submit">Keres</button>
+    </form>
+    <button class="btn masodlagos" id="hHol" type="button">Hol vagyok?</button>
+  </div>
+  <p class="p-uzenet" id="hUzenet" role="status" aria-live="polite" hidden></p>
+  <div id="hTerkep" class="p-terkep" role="region" aria-label="A hulladékgyűjtési körzetek térképe"></div>
+  <div class="p-jm" id="hJelmagyarazat"></div>
+  <div class="p-figy" id="hFigyelmeztetes"></div>
+  <details class="p-lista" id="hNemRajzolt"><summary></summary><ul></ul></details>
+  <p class="p-forras">Térképadat: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-közreműködők</a> (ODbL). A körzetek és a napok a szolgáltató hulladéknaptárából, gépi feldolgozással; a területeket a körzet utcáiból számoljuk. Letölthető: <a href="/api/v1/hulladek-terkep.json">hulladek-terkep.json</a> (ODbL). Az MI-kereső is tud válaszolni: „Mikor viszik a szelektívet a … utcában?”</p>
+</div>
+</main>
+<footer><div class="wrap">
+  <nav class="foot" aria-label="Oldalak">
+    <a href="/">Kereső</a>
+    <a href="/adattar/">Adattár</a>
+    <a href="/adatforrasok">Adatforrások</a>
+    <a href="/nyilt-adat">Nyílt adat és API</a>
+    <a href="/parkolas">Parkolás</a>
+    <a href="/hulladek">Hulladéknaptár</a>
+    <a href="/javitas">Javítás</a>
+    <a href="/celok">Célok</a>
+    <a href="/adatkezeles">Adatkezelés</a>
+    <a href="/impresszum">Impresszum</a>
+    <a href="https://github.com/molnardanielders/szentendrei-adattar">Forráskód</a>
+    <a href="#kiserleti" id="kiserletiBeallitas">Kísérleti beállítás</a>
+  </nav>
+  <div class="foot-meta">
+    <span>szentendrei.hu <span data-verzio></span>. Kód: <a href="https://github.com/molnardanielders/szentendrei-adattar/blob/main/LICENSE">EUPL-1.2</a>, adatok: <a href="https://creativecommons.org/licenses/by/4.0/deed.hu">CC BY 4.0</a>.</span>
+    <span>A hivatalos oldal: <a href="https://szentendre.hu/">szentendre.hu</a></span>
+  </div>
+</div></footer>
+<dialog class="kiserleti" id="kiserleti" data-kiserleti-verzio="1" aria-labelledby="kiserletiCim" aria-describedby="kiserletiSzoveg">
+  <h2 id="kiserletiCim">Kísérleti oldal</h2>
+  <div id="kiserletiSzoveg">
+    <p>A szentendrei.hu egy magánszemély önkéntes, <b>kísérleti</b> projektje, nem az önkormányzat oldala. Az adatokat gép gyűjti a város nyilvános oldalairól, ezért hiányosak vagy hibásak lehetnek. A hiteles forrás mindig az eredeti dokumentum: minden tételnél belinkeljük.</p>
+    <p>Az MI-kereső válaszait mesterséges intelligencia írja, és tévedhet. Az oldalt <b>saját felelősségére</b> használja: a válaszok és az adatok pontosságáért, teljességéért nem vállalunk felelősséget. Döntés előtt mindig nézze meg az eredeti dokumentumot.</p>
+    <p>Ahogy az interneten általában, itt is utat járnak be az adatok: az MI-keresőnek feltett kérdése a válasz elkészítéséhez a kiválasztott szolgáltatóhoz kerül (az Európai Unióba vagy az USA-ba). Mi a kérdéseket nem tároljuk, de ne írjon bele személyes adatot. Részletek: <a href="/adatkezeles">Adatkezelés</a>.</p>
+    <p><b>MI nélkül</b> is használhatja az oldalt: a kulcsszavas kereső és az Adattár működik, és a kérdései nem jutnak el külső szolgáltatóhoz.</p>
+  </div>
+  <div class="kiserleti-gombok">
+    <button type="button" class="btn" id="kiserletiIgen" autofocus>Elfogadom</button>
+    <button type="button" class="btn masodlagos" id="kiserletiMiNelkul">MI nélkül használom</button>
+  </div>
+  <p class="kiserleti-megj"><a id="kiserletiNem" href="https://szentendre.hu/">Kilépés a város hivatalos oldalára (szentendre.hu)</a></p>
+</dialog>
+</body>
+</html>

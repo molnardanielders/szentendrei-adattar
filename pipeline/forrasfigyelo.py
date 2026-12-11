@@ -280,7 +280,7 @@ def gyujtok_gondjai(futas: dict, gondok: dict[str, str], esemenyek: list[str]) -
             f"{hat['nincs_kozzeteve_db']} képviselő-testületi határozatnak a város közli a címét, de a szövegét legalább "
             f"{hatarozatok.KOZZETETEL_TURELEM} napja nem tette fel a fájlmegosztóra, pl. {', '.join(hat['nincs_kozzeteve'][:10])}. "
             f"Ezek a közérdekű adatigénylés jelöltjei; a teljes lista: a határozatok adatában a „nincs_kozzeteve_ota” mező.")
-    for lepes in ("hulladeknaptar", "parkolasi_zonak"):  # a lépések maguk fogalmazzák meg a gondjaikat
+    for lepes in ("hulladeknaptar", "parkolasi_zonak", "hulladek_terkep"):  # a lépések maguk fogalmazzák meg a gondjaikat
         e = (futas or {}).get("lepesek", {}).get(lepes)
         if isinstance(e, dict):
             gondok.update(e.get("gondok") or {})
