@@ -353,6 +353,11 @@ def szervezetek_szakasz() -> str:
 
     def sor(t: dict, tulajdon: bool) -> str:
         forras = " ".join(f'<a href="{e(u)}">[{i}]</a>' for i, u in enumerate(t["forras"], 1))
+        regi = t.get("korabbi_forras") or []
+        if regi:
+            forras += " Korábbi forrás, már nem elérhető: " + " ".join(
+                f'<a href="{e(k["url"])}" title="{e(k.get("megjegyzes", ""))}">[{i}]</a> (eltűnése észlelve: {e(k["eltunt_eszlelve"])})'
+                for i, k in enumerate(regi, len(t["forras"]) + 1))
         return (f'<tr><td><a href="{e(t["honlap"])}"><strong>{e(t["nev"])}</strong></a><span class="src-what">{e(t["feladatok"])}'
                 f'{" Tulajdonos: " + e(t["tulajdon"]) + "." if tulajdon else ""} Forrás: {forras}</span></td>'
                 f'<td><span class="pill terv">Tervezett</span></td><td>–</td></tr>')
@@ -364,7 +369,7 @@ def szervezetek_szakasz() -> str:
     return (f'<h2 id="szervezetek">Önkormányzati cégek és intézmények</h2>'
             f'<p>Ezek a szervezetek közfeladatot látnak el, ezért közérdekű adataikat maguk is közzéteszik (díjak, nyitvatartás, '
             f'szolgáltatási feltételek, beszámolók). Ezeket az adatokat a következő lépésekben kötjük be. A lista ellenőrizve: '
-            f'{e(adat["ellenorizve"])}; a forrásoldalait naponta figyeljük, és változás esetén átnézzük. A tulajdoni adatok a megjelölt forrás szerintiek, változás esetén a cégjegyzék az irányadó.</p>'
+            f'{e(adat["ellenorizve"])}; a forrásoldalait naponta figyeljük, és változás esetén átnézzük; a PDF-forrásokat el is mentjük, hogy akkor is megmaradjanak, ha a forrás leveszi őket. A tulajdoni adatok a megjelölt forrás szerintiek, változás esetén a cégjegyzék az irányadó.</p>'
             + tabla("Gazdasági társaságok", "".join(sor(t, True) for t in adat["gazdasagi_tarsasagok"]))
             + tabla("Költségvetési szervek", "".join(sor(t, False) for t in adat["koltsegvetesi_szervek"])))
 

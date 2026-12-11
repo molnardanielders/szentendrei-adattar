@@ -63,3 +63,44 @@ def test_letoltesi_url():
     assert szovegek.letoltesi_url("https://ph.szentendre.hu/nextcloud/public.php/dav/files/T/a.pdf").endswith("/T/a.pdf")
     assert szovegek.letoltesi_url("https://ph.szentendre.hu/nextcloud/index.php/s/T?x=1") == \
         "https://ph.szentendre.hu/nextcloud/index.php/s/T/download"
+
+
+# A honlap 2026 vége óta: a menü megosztásai (vagyonnyilatkozatok stb.) az oldal elején, az évfolyam mappája a
+# „teljes szövege” felirat mellett, a Nuxt-adatban.
+UJ_OLDAL = ('"https:\\u002F\\u002Fph.szentendre.hu\\u002Fnextcloud\\u002Findex.php\\u002Fs\\u002FMenuVagyon1",'
+            '"https:\\u002F\\u002Fph.szentendre.hu\\u002Fnextcloud\\u002Findex.php\\u002Fs\\u002FMenuMasik22",'
+            + "x" * 2000 +
+            '"download_file",{"custom_title":1,"url":2},"Előterjesztések és mellékletei",'
+            '"https:\\u002F\\u002Fph.szentendre.hu\\u002Fnextcloud\\u002Findex.php\\u002Fs\\u002FEvfolyam2026",'
+            '"A határozatok teljes szövege"')
+
+
+def test_mappa_token_a_menu_megosztasait_atlepi():
+    assert h.mappa_tokenek(UJ_OLDAL) == ["Evfolyam2026", "MenuMasik22", "MenuVagyon1"]
+    assert h.mappa_token(UJ_OLDAL) == "Evfolyam2026"
+
+
+def test_evfolyam_mappa_a_tartalom_alapjan_dont(monkeypatch):
+    mappak = {"Evfolyam2026": ["Boda_kivonva.pdf"],  # nem ez (pl. a felirat rossz helyen)
+              "MenuMasik22": ["028-2026-Hatarozat-Aquapalace-Kft-uzleti-terv-2026-02-26.pdf"],
+              "MenuVagyon1": ["Fulop_Zsolt_kivonva.pdf"]}
+    monkeypatch.setattr(h, "mappa_lista", lambda t: mappak[t])
+    assert h.evfolyam_mappa(UJ_OLDAL, 2026) == ("MenuMasik22", mappak["MenuMasik22"])
+    assert h.evfolyam_mappa(UJ_OLDAL, 2025) == (None, [])
+
+
+def test_mappa_nelkul_a_regi_linkek_megmaradnak(monkeypatch, tmp_path):
+    import json
+    monkeypatch.setattr(h, "ADATOK", tmp_path)
+    (tmp_path / "hatarozatok").mkdir()
+    regi = [{"id": "hatarozat-2026-028", "tipus": "hatarozat", "szam": "28/2026", "datum": "2026-02-26",
+             "cim": "28/2026. Kt. határozat – Aquapalace", "url": "https://x/028.pdf", "mellekletek": [],
+             "temak": [], "forras": h.INDEX, "ures_link": False}]
+    (tmp_path / "hatarozatok" / "2026.json").write_text(json.dumps(regi), encoding="utf-8")
+    oldal = '<a href="/varoshaza/onkormanyzat/hatarozatok/2026-os-hatarozatok">2026</a><p><strong>28/2026.</strong> – Aquapalace</p>'
+    monkeypatch.setattr(h, "http_get", lambda u: type("R", (), {"text": oldal})())
+    monkeypatch.setattr(h, "mappa_lista", lambda t: [])
+    monkeypatch.setattr(h, "ellenorzes_rogzit", lambda *a, **k: None)
+    e = h.run()
+    assert e["mappa_nincs"] == ["2026"]
+    assert json.loads((tmp_path / "hatarozatok" / "2026.json").read_text())[0]["url"] == "https://x/028.pdf"

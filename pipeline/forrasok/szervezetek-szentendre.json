@@ -22,7 +22,14 @@
    "honlap": "https://szentendreprogram.hu/",
    "forras": [
     "https://szentendre.hu/varoshaza/varosi-intezmenyek/gazdasagi-tarsasagok",
-    "https://szentendre.hu/wp-content/uploads/2026/02/30-hoz-melleklet-KULT-NKft-uzleti-Terve-2026_vegleges.pdf"
+    "https://ph.szentendre.hu/nextcloud/public.php/dav/files/Qqi7ijZBjaMYNss/030-2026-Melleklet-01-KULT-NKft-uzleti-Terve-2026-vegleges.pdf"
+   ],
+   "korabbi_forras": [
+    {
+     "url": "https://szentendre.hu/wp-content/uploads/2026/02/30-hoz-melleklet-KULT-NKft-uzleti-Terve-2026_vegleges.pdf",
+     "eltunt_eszlelve": "2026-12-11",
+     "megjegyzes": "A szentendre.hu a honlap átalakításakor levette; a dokumentum a határozat mellékleteként a város fájlmegosztóján érhető el."
+    }
    ]
   },
   {
@@ -46,7 +53,14 @@
    "honlap": "https://v-8.hu/",
    "forras": [
     "https://szentendre.hu/varoshaza/varosi-intezmenyek/gazdasagi-tarsasagok",
-    "https://szentendre.hu/wp-content/uploads/2026/02/28-hoz-melleklet-Aquapalace_Kft_2026_evi_uzleti_terv.pdf"
+    "https://ph.szentendre.hu/nextcloud/public.php/dav/files/Qqi7ijZBjaMYNss/028-2026-Melleklet-01-Aquapalace-Kft-2026-evi-uzleti-terv.pdf"
+   ],
+   "korabbi_forras": [
+    {
+     "url": "https://szentendre.hu/wp-content/uploads/2026/02/28-hoz-melleklet-Aquapalace_Kft_2026_evi_uzleti_terv.pdf",
+     "eltunt_eszlelve": "2026-12-11",
+     "megjegyzes": "A szentendre.hu a honlap átalakításakor levette; a dokumentum a határozat mellékleteként a város fájlmegosztóján érhető el."
+    }
    ]
   }
  ],

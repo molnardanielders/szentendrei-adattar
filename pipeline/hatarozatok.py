@@ -89,9 +89,41 @@ def cimek(oldal_html: str, ev: int) -> dict[int, str]:
     return ki
 
 
+def mappa_tokenek(oldal_html: str) -> list[str]:
+    """Az oldal Nextcloud-megosztásai, a legvalószínűbb évfolyam-mappával kezdve.
+
+    A honlap 2026 vége óta minden oldalon hoz menübeli megosztásokat is (pl. a vagyonnyilatkozatokét), ezek az oldal
+    elején állnak. Az évfolyam saját mappája a „teljes szövege” felirat mellett van; ha ilyen nincs, az oldal saját
+    megosztásai a menü után, tehát hátulról előre próbáljuk őket. Hogy melyik a jó, a mappa tartalma dönti el (run)."""
+    s = oldal_html.replace("\\u002F", "/")
+    talalt = [(m.group(1), m.start()) for m in re.finditer(r"nextcloud/index\.php/s/([A-Za-z0-9]+)", s)]
+    felirat = [m.start() for m in re.finditer(r"teljes szövege", s)]
+    kozeli = sorted(((min(abs(p - f) for f in felirat), t) for t, p in talalt if felirat and min(abs(p - f) for f in felirat) < 400))
+    sorrend = [t for _, t in kozeli] + [t for t, _ in reversed(talalt)]
+    return list(dict.fromkeys(sorrend))
+
+
 def mappa_token(oldal_html: str) -> str | None:
-    m = re.search(r"nextcloud/index\.php/s/([A-Za-z0-9]+)", oldal_html.replace("\\u002F", "/"))
-    return m.group(1) if m else None
+    """A legvalószínűbb évfolyam-mappa (ellenőrzés nélkül)."""
+    t = mappa_tokenek(oldal_html)
+    return t[0] if t else None
+
+
+MAPPA_PROBA = 4  # ennyi megosztást nézünk meg évfolyamonként, mire megtaláljuk a határozatok mappáját
+
+
+def evfolyam_mappa(oldal_html: str, ev: int) -> tuple[str | None, list[str]]:
+    """(token, fájlok): az első olyan megosztás, amelyben az évfolyam határozatai vannak („062-2026-Hatarozat-…”).
+    Ha egyikben sincs: (None, []) – ilyenkor a hívó megtartja a korábbi adatot és jelez."""
+    for token in mappa_tokenek(oldal_html)[:MAPPA_PROBA]:
+        try:
+            fajlok = mappa_lista(token)
+        except requests.RequestException as e:
+            log.warning("Határozatok: a(z) %s megosztás nem listázható (%s)", token, e)
+            continue
+        if any((m := FAJL_RE.match(n)) and int(m.group(2)) == ev for n in fajlok):
+            return token, fajlok
+    return None, []
 
 
 def mappa_lista(token: str) -> list[str]:
@@ -161,7 +193,8 @@ def osszefesul(egyedi: list[dict], mappabol: list[dict]) -> list[dict]:
 
 def run(minden: bool = False) -> dict:
     """minden: a lezárt évfolyamokat is most nézi meg (különben hetente)."""
-    osszesito = {"uj": [], "modositott": [], "osszes": 0, "link_nelkul": 0, "evfolyamok": 0, "kihagyva": 0, "eltunt": []}
+    osszesito = {"uj": [], "modositott": [], "osszes": 0, "link_nelkul": 0, "evfolyamok": 0, "kihagyva": 0, "eltunt": [],
+                 "mappa_nincs": []}
     allapot_ut = ADATOK / "hatarozatok" / "_allapot.json"
     allapot = read_json(allapot_ut, {})
     ma = datetime.date.today()
@@ -180,14 +213,19 @@ def run(minden: bool = False) -> dict:
         else:
             url = ALAP + slug
             oldal = index_html if url == INDEX else http_get(url).text
-            token = mappa_token(oldal)
-            fajlok = mappa_lista(token) if token else []
+            token, fajlok = evfolyam_mappa(oldal, ev)
             tetelek = mappa_tetelek(ev, vh, cimek(oldal, ev), fajlok, token, url)
             if ev in FORRASOK and not vh:
                 tetelek = osszefesul(parse(oldal, url, ev), tetelek)
+            regi_lista = read_json(path, [])
             if not tetelek:
                 log.warning("Határozatok: üres évfolyam (%s) – a korábbi adat marad.", url)
-                tetelek = read_json(path, [])
+                tetelek = regi_lista
+            elif not token and any(t.get("url") for t in regi_lista):
+                # Nincs csendes kihagyás: ha a mappát nem találjuk, a meglévő linkek nem vesznek el, és jelzünk.
+                log.warning("Határozatok: nem találom a(z) %s évfolyam mappáját (%s) – a korábbi adat marad.", kulcs, url)
+                osszesito["mappa_nincs"].append(kulcs)
+                tetelek = regi_lista
             allapot[kulcs] = {"ellenorizve": ma.isoformat(), "mappa": token or "", "fajlok": len(fajlok),
                               "tetelek": len(tetelek)}
             regi = {t["id"]: t for t in read_json(path, [])}
@@ -217,7 +255,7 @@ def run(minden: bool = False) -> dict:
 if __name__ == "__main__":
     setup_logging()
     try:
-        run()
+        print(run(minden="--minden" in sys.argv))
     except Exception as e:  # noqa: BLE001
         log.error("%s", e)
         sys.exit(1)

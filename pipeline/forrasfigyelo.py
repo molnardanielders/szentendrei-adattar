@@ -5,6 +5,9 @@
    honlap), a városi cégek honlapja, és a szervezetlista forrásoldalai. Ez utóbbiaknál a látható szöveg lenyomatát
    is megjegyezzük: ha változik, jelzünk, mert a szervezetlistát (pipeline/forrasok/szervezetek-szentendre.json)
    kézzel kell átnézni.
+1b. A szervezetlista PDF-forrásai (üzleti tervek stb., naponta egy-egy letöltés): elmentjük őket a saját archívumba,
+   így akkor is megmaradnak, ha a forrás leveszi őket. Ha egy ilyen PDF két egymást követő napon sem érhető el,
+   riasztunk (a szervezetlistában ki kell cserélni a linket); ha a tartalma megváltozik, jelezzük.
 2. Dokumentumok: az archívumban (data/archiv) meglévő dokumentumok forrás-URL-jei közül naponta MINTA darab, mindig a
    legrégebben ellenőrzöttek (egy könnyű HEAD-kérés, 1 mp szünettel). Ha egy URL két egymást követő ellenőrzésen sem
    érhető el, „elérhetetlen” lesz az első hiba napjától; ha újra elérhető, a jelzés lekerül.
@@ -94,6 +97,59 @@ def szervezet_oldalak(adat: dict) -> tuple[dict[str, str], dict[str, str]]:
                 if not urlparse(u).path.lower().endswith(".pdf"):
                     forras.setdefault(u, t["nev"])
     return forras, honlap
+
+
+def szervezet_pdfek(adat: dict) -> dict[str, str]:
+    """A szervezetlista PDF-forrásai: {url: szervezet}."""
+    ki = {}
+    for kulcs in ("gazdasagi_tarsasagok", "koltsegvetesi_szervek"):
+        for t in adat.get(kulcs, []):
+            for u in t.get("forras", []):
+                if urlparse(u).path.lower().endswith(".pdf"):
+                    ki.setdefault(u, t["nev"])
+    return ki
+
+
+def pdf_azonosito(url: str) -> str:
+    """Az archívumbeli azonosító egy szervezetlista-PDF-hez (az URL lenyomatából, hogy változatlan maradjon)."""
+    return "szervezetforras-" + hashlib.sha1(url.encode()).hexdigest()[:12]
+
+
+def pdf_forrasok_ellenorzese(allapot: dict, gondok: dict[str, str], esemenyek: list[str]) -> dict:
+    """A szervezetlista PDF-forrásainak letöltése és archiválása; eltűnésnél riasztás, változásnál jelzés."""
+    hibak = allapot.setdefault("pdf_hibak", {})
+    eredmeny = {"pdf": 0, "archivalt_uj": 0, "hibas": []}
+    for u, nev in szervezet_pdfek(read_json(SZERVEZETEK, {})).items():
+        eredmeny["pdf"] += 1
+        azon = pdf_azonosito(u)
+        try:
+            r = requests.get(u, headers={"User-Agent": UA}, timeout=120)
+            ok, kod = r.status_code < 400 and r.content.startswith(b"%PDF"), str(r.status_code)
+            if r.status_code < 400 and not ok:
+                kod = "nem PDF"  # pl. a honlap átirányít egy hibaoldalra
+        except requests.RequestException as e:
+            ok, kod = False, type(e).__name__
+        if ok:
+            hibak.pop(u, None)
+            volt = archiv.valtozatok(azon)
+            rekord = archiv.ment(r.content, azonosito=azon, url=u, forras=f"szervezetlista: {nev}")
+            if rekord["uj_valtozat"]:
+                eredmeny["archivalt_uj"] += 1
+                if volt:
+                    esemenyek.append(f"Megváltozott a szervezetlista egyik PDF-forrása ({nev}): {u} – a régi és az új "
+                                     f"változat is megvan az archívumban; nézd át, kell-e frissíteni a szervezetlistát.")
+        else:
+            h = hibak.setdefault(u, {"elso": _ma(), "db": 0})
+            h["db"] += 1
+            h["kod"] = kod
+            eredmeny["hibas"].append(u)
+            if h["db"] >= HIBA_KUSZOB:
+                masolat = "megvan" if archiv.valtozatok(azon) else "NINCS meg"
+                gondok[f"pdf:{u}"] = (f"Nem érhető el {h['elso']} óta a szervezetlista PDF-forrása ({nev}): {u} ({kod}). "
+                                      f"A saját archív másolatunk {masolat}. Teendő: keresd meg az új helyét, és a "
+                                      f"szervezetlistában tedd át a régit a korabbi_forras közé.")
+        time.sleep(SZUNET)
+    return eredmeny
 
 
 def dokumentumok() -> dict[str, str]:
@@ -214,6 +270,11 @@ def gyujtok_gondjai(futas: dict, gondok: dict[str, str], esemenyek: list[str]) -
         if db:
             esemenyek.append(f"{db} tétel eltűnt a(z) {lepes} forrásoldaláról (nálunk megmarad, „forrasbol_eltunt” "
                              f"jelzéssel), pl. {', '.join([*e.get('eltunt', []), *(e.get('archiv') or {}).get('eltunt', [])][:5])}")
+    hat = (futas or {}).get("lepesek", {}).get("hatarozatok", {})
+    if isinstance(hat, dict) and hat.get("mappa_nincs"):
+        gondok["mappa:hatarozatok"] = (f"Nem találom a határozatok teljes szövegének mappáját ezekben az évfolyamokban: "
+                                       f"{', '.join(hat['mappa_nincs'])} (a korábbi linkek megmaradtak). Megváltozott a "
+                                       f"szentendre.hu évfolyamoldala?")
     for lepes in ("hulladeknaptar", "parkolasi_zonak"):  # a lépések maguk fogalmazzák meg a gondjaikat
         e = (futas or {}).get("lepesek", {}).get(lepes)
         if isinstance(e, dict):
@@ -273,10 +334,11 @@ def gyujtok_gondjai(futas: dict, gondok: dict[str, str], esemenyek: list[str]) -
 def run(futas: dict | None = None, minta: int = MINTA) -> dict:
     allapot = read_json(ALLAPOT, {})
     gondok: dict[str, str] = {}
+    esemenyek: list[str] = []
     eredmeny = {"oldalak": oldalak_ellenorzese(allapot, gondok),
+                "pdf_forrasok": pdf_forrasok_ellenorzese(allapot, gondok, esemenyek),
                 "dokumentumok": dokumentumok_ellenorzese(allapot, gondok, minta)}
     write_json(ALLAPOT, allapot)
-    esemenyek: list[str] = []
     gyujtok_gondjai(futas, gondok, esemenyek)
     eredmeny["riasztas"] = riasztas.feldolgoz(gondok, esemenyek)
     ellenorzes_rogzit("forrasfigyelo", {"oldalak": eredmeny["oldalak"]["oldalak"],

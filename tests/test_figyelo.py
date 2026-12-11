@@ -208,3 +208,37 @@ def test_tartalomfigyelt_oldal_valtozasa_teendovel(monkeypatch):
     e = ff.oldalak_ellenorzese(allapot, gondok)
     assert url in e["valtozott"] and "parkolási díjak és zónák oldala" in gondok[f"valtozas:{url}"]
     assert "vesse össze a parkolási rendelettel" in gondok[f"valtozas:{url}"]
+
+
+def test_szervezetlista_pdf_archivalas_eltunes_es_valtozas(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from pipeline import archiv
+    monkeypatch.setattr(archiv, "ARCHIV", tmp_path / "archiv")
+    monkeypatch.setattr(ff, "SZUNET", 0)
+    url = "https://ph.szentendre.hu/nextcloud/terv.pdf"
+    monkeypatch.setattr(ff, "read_json", lambda *a, **k: {"gazdasagi_tarsasagok": [
+        {"nev": "Cég", "honlap": "https://c.hu", "forras": ["https://szentendre.hu/oldal", url]}]})
+    valasz = {"r": SimpleNamespace(status_code=200, content=b"%PDF-1 v1")}
+    monkeypatch.setattr(ff.requests, "get", lambda u, **k: valasz["r"])
+    allapot, gondok, esem = {}, {}, []
+    e = ff.pdf_forrasok_ellenorzese(allapot, gondok, esem)
+    assert e == {"pdf": 1, "archivalt_uj": 1, "hibas": []} and not gondok and not esem
+    assert archiv.legutobbi(ff.pdf_azonosito(url)) == b"%PDF-1 v1"
+    valasz["r"] = SimpleNamespace(status_code=200, content=b"%PDF-1 v2")  # a forrás kicserélte
+    ff.pdf_forrasok_ellenorzese(allapot, gondok, esem)
+    assert len(esem) == 1 and "Megváltozott" in esem[0] and len(archiv.valtozatok(ff.pdf_azonosito(url))) == 2
+    valasz["r"] = SimpleNamespace(status_code=404, content=b"{}")  # eltűnt: két hiba után riaszt
+    ff.pdf_forrasok_ellenorzese(allapot, gondok, esem)
+    assert not gondok
+    ff.pdf_forrasok_ellenorzese(allapot, gondok, esem)
+    assert list(gondok) == [f"pdf:{url}"] and "archív másolatunk megvan" in gondok[f"pdf:{url}"]
+    valasz["r"] = SimpleNamespace(status_code=200, content=b"<html>hiba</html>")  # nem PDF: az is hiba
+    g2 = {}
+    ff.pdf_forrasok_ellenorzese(allapot, g2, esem)
+    assert g2 and "nem PDF" in g2[f"pdf:{url}"]
+
+
+def test_hatarozat_mappa_hianya_riaszt():
+    gondok, esem = {}, []
+    ff.gyujtok_gondjai({"lepesek": {"hatarozatok": {"mappa_nincs": ["2026"]}}}, gondok, esem)
+    assert "mappa:hatarozatok" in gondok and "2026" in gondok["mappa:hatarozatok"]
