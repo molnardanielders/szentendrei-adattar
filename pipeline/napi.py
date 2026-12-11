@@ -82,6 +82,12 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("Hulladéknaptár-térkép: %s", e)
             futas["lepesek"]["hulladek_terkep"] = {"hiba": str(e)}
+        try:  # közterületenként egy statikus oldal (a térképek és az adattár után, mert azokból dolgozik)
+            from . import kozterulet_oldalak
+            futas["lepesek"]["kozterulet_oldalak"] = kozterulet_oldalak.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Közterület-oldalak: %s", e)
+            futas["lepesek"]["kozterulet_oldalak"] = {"hiba": str(e)}
         futas["siker"] = True
     except Exception as e:  # noqa: BLE001
         log.error("A napi futás megszakadt: %s", e)

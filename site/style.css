@@ -407,3 +407,23 @@ i.p-jm-szagg{background:repeating-linear-gradient(90deg,var(--muted) 0 7px,trans
 .h-chip{display:inline-block;padding:1px 8px;border-radius:6px;color:#fff;margin:4px 0 2px;font-weight:600}
 .h-figy{display:block;background:var(--ochre-soft);border-radius:6px;padding:4px 8px;margin:4px 0;font-size:13.5px}
 .hulladek .leaflet-popup-content{font-size:14.5px;line-height:1.45}
+
+/* --- Közterület-oldalak (/kozterulet/…) ------------------------------------------------------------------------- */
+.kozterulet .alcim{color:var(--muted);margin:0 0 14px}
+.kt-utvonal{font-size:14px;color:var(--muted);margin:0 0 6px}
+.kt-terkep{display:block;width:100%;height:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:0 0 18px}
+.kt-kornyek polyline{fill:none;stroke:var(--t-utca);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.kt-sajat polyline{fill:none;stroke:var(--danube);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.kt-resz{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 18px 10px;margin:0 0 14px}
+.kt-resz h2{font-size:20px;margin:12px 0 6px}
+.kt-resz h3{font-size:16px;margin:12px 0 4px}
+.kt-resz ul{padding-left:20px;margin:6px 0}
+.kt-kovetkezo{color:var(--ink)}
+.kt-doklista{list-style:none;padding:0!important}
+.kt-doklista li{padding:10px 0;border-top:1px solid var(--line)}
+.kt-doklista li:first-child{border-top:0}
+.kt-meta{display:block;color:var(--muted);font-size:13.5px}
+.kt-idezet{display:block;font-size:14.5px;margin-top:3px}
+.kt-betuk{display:flex;flex-wrap:wrap;gap:6px 10px;font-weight:600}
+.kt-index{columns:3 200px;padding-left:18px}
+.kt-index li{break-inside:avoid;margin:2px 0}

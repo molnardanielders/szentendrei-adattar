@@ -3,3 +3,4 @@ User-agent: *
 Disallow: /api/v1/kereses
 Disallow: /*?q=
 Sitemap: https://szentendrei.hu/sitemap.xml
+Sitemap: https://szentendrei.hu/kozterulet/sitemap.xml

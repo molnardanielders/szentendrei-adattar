@@ -36,6 +36,16 @@ szentendrei.hu {
 		file_server
 	}
 
+	# Közterület-oldalak: a napi futás generálja őket az adattárolóba (pipeline/kozterulet_oldalak.py), statikus HTML.
+	redir /kozterulet /kozterulet/ 301
+	handle /kozterulet/* {
+		header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		header Cache-Control "no-cache"
+		root * /srv/szentendrei/adatok
+		try_files {path} {path}.html {path}index.html
+		file_server
+	}
+
 	# Weboldal (a kódtároló site/ mappája). Szigorú tartalombiztonsági szabály: csak saját fájlok.
 	handle {
 		header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"

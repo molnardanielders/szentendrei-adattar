@@ -193,6 +193,8 @@
       rajzol();
       // téma váltásakor (Megjelenés menü) újraszínezés
       new MutationObserver(() => { alapterkep(ta); rajzol(); }).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+      const q = new URLSearchParams(location.search).get("utca");  // közvetlen link: /parkolas?utca=Bükkös part
+      if (q) { $("pUtca").value = q; mutat(q); }
     } catch (e) {
       $("pAlcim").textContent = "A térkép adatai most nem tölthetők be. Kérjük, próbálja újra később.";
     }
