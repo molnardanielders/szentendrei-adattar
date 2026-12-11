@@ -7,6 +7,7 @@ Az adat napi változásai nem verziók: azok a git-történetben látszanak („
 a futások gépi naplója pedig a `futasok/` mappában – mindkettő a külön [szentendrei-adatok](https://github.com/molnardanielders/szentendrei-adatok) tárolóban.
 
 ## 0.4.0 – fejlesztés alatt (adatigénylés)
+- Kereső: ha egy határozatnak csak a mellékletei vannak fent (pl. több interpelláció), a jelzés ezt mondja, nem azt, hogy nincs hozzá fájl.
 - Javítva (határozatok): a fájlmegosztón az interpellációs határozatok fájlja nem „…-Hatarozat-…”, hanem pl. „198-2026-Interpellacio-elfogadasa-….pdf” néven van, ezért ezeket nem találtuk meg, és szöveg nélkülinek látszottak. Mostantól ami nem melléklet, az a határozat fájlja (ha „Hatarozat-” nevű is van, az az elsődleges, a másik mellékletként megmarad).
 - Határozatok: ha a város közli egy határozat címét, de a szövegét nem tette fel a fájlmegosztóra, ezt rögzítjük az első észlelés napjával (`nincs_kozzeteve_ota`), és a kereső így mutatja: „a város nem tette közzé a szövegét”. 30 nap után (a friss döntések feltöltési késése miatt; a korábbi évfolyamokban azonnal) a riasztás felsorolja őket: ezek a közérdekű adatigénylés jelöltjei. Ha a fájl megjelenik, a jelzés lekerül.
 - Adatforrások: az ülésanyagok sorában kétszer állt „Utoljára ellenőrizve” (a fájlmegosztó figyelése és a szövegfeldolgozás napja); most mindkettő megmondja, mire vonatkozik.

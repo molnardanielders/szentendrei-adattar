@@ -232,7 +232,9 @@
   const nincsLink = (t) => {
     if (t.tipus !== "hatarozat") return "Az eredeti dokumentum linkje még nincs a város oldalán";
     const nap = ellenorzes?.hatarozatok;
-    return `A város nem tette közzé ennek a határozatnak a szövegét: a címét közli, de a fájlmegosztón nincs hozzá fájl` +
+    const mell = (t.mellekletek || []).length;
+    return `A város nem tette közzé ennek a határozatnak a szövegét: a címét közli, de a fájlmegosztón ` +
+      (mell ? `a határozat szövege nincs, csak ${mell === 1 ? "a melléklete" : "a mellékletei"}` : "nincs hozzá fájl") +
       (t.nincs_kozzeteve_ota ? ` (${esc(huDate(t.nincs_kozzeteve_ota))} óta észleljük` + (nap ? `, utoljára ellenőrizve: ${esc(huDate(nap))})` : ")")
         : nap ? ` (ellenőrizve: ${esc(huDate(nap))})` : "") +
       ` · <a href="${esc(safeUrl(t.forras))}" rel="noopener">a város oldala</a>`;
