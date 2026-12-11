@@ -216,7 +216,7 @@
       // Adatforrások oldal: forrásonként a legutóbbi ellenőrzés napja.
       document.querySelectorAll("[data-ellenorzes]").forEach((el) => {
         const f = e?.forrasok?.[el.dataset.ellenorzes];
-        if (f?.ellenorizve) el.textContent = `Utoljára ellenőrizve: ${huDate(f.ellenorizve)}`;
+        if (f?.ellenorizve) el.textContent = `${el.dataset.cimke || "Utoljára ellenőrizve"}: ${huDate(f.ellenorizve)}`;
       });
     }).catch(() => {});
   // Ha a forrás eltűnt: a dokumentum szövege a saját archivált másolatunkból elérhető marad (forrasfigyelo.py).

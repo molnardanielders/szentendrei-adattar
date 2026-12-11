@@ -7,6 +7,7 @@ Az adat napi változásai nem verziók: azok a git-történetben látszanak („
 a futások gépi naplója pedig a `futasok/` mappában – mindkettő a külön [szentendrei-adatok](https://github.com/molnardanielders/szentendrei-adatok) tárolóban.
 
 ## 0.4.0 – fejlesztés alatt (adatigénylés)
+- Adatforrások: az ülésanyagok sorában kétszer állt „Utoljára ellenőrizve” (a fájlmegosztó figyelése és a szövegfeldolgozás napja); most mindkettő megmondja, mire vonatkozik.
 - Javítva (szövegkinyerés): a régi Excel-táblákat (.xls) Word-fájlnak nézte, mert a régi Office-fájlok ugyanúgy kezdődnek, és „nincs átalakító (antiword)” hibával kihagyta őket (pl. árazott költségvetések). A fajtát most a fájl belső szerkezete dönti el; az .xls-t az xlrd olvassa (új függőség, BSD), a régi PowerPointra (.ppt) pontos ok kerül. A korábban emiatt kimaradt fájlokat a következő futás egyszer, csak őket dolgozza fel újra.
 - Forrásnál hiányzó fájlok: ha a forrás maga hivatkozik nem létező fájlra (404; pl. a régi honlapon a 19/2017. rendelet és egy 2017-es melléklet), azt nem naponta, hanem hetente próbáljuk újra, és a riasztás külön, okkal jelzi (eddig „nem tölthető le, a következő futás újrapróbálja”).
 - Riasztólevél: a tárgy a levél tagolását követi („1 esemény, 4 gond”, eddig minden „új” volt); ha a felsorolás csonka, „pl.” és a teljes lista parancsa áll mellette; a végén a napló és az állapotfájlok valódi útvonala.
