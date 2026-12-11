@@ -242,3 +242,40 @@ def test_hatarozat_mappa_hianya_riaszt():
     gondok, esem = {}, []
     ff.gyujtok_gondjai({"lepesek": {"hatarozatok": {"mappa_nincs": ["2026"]}}}, gondok, esem)
     assert "mappa:hatarozatok" in gondok and "2026" in gondok["mappa:hatarozatok"]
+
+
+def test_forrasnal_nem_letezo_fajl_hetente_es_kulon_okkal(tmp_path, monkeypatch):
+    """A régi honlap nem létező fájlra hivatkozik (404): nem napi „hibás”, hanem külön jelzés, és hetente próbáljuk."""
+    import requests as rq
+    from types import SimpleNamespace
+    from pipeline import archiv, szovegek
+    adatok = tmp_path / "adatok"
+    (adatok / "rendeletek").mkdir(parents=True)
+    url = "https://archiv.szentendre.hu/wp-content/uploads/2017/08/19.-rossz-nevE.doc"
+    mell = "https://archiv.szentendre.hu/wp-content/uploads/2017/08/29-Melleklet.pdf"
+    (adatok / "rendeletek" / "2017.json").write_text(json.dumps(
+        [{"id": "rendelet-2017-019", "szam": "19/2017", "url": url, "mellekletek": [mell]}]), encoding="utf-8")
+    monkeypatch.setattr(szovegek, "ADATOK", adatok)
+    monkeypatch.setattr(szovegek, "ALLAPOT", adatok / "szoveg" / "_allapot.json")
+    monkeypatch.setattr(szovegek, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(archiv, "ARCHIV", tmp_path / "archiv")
+    hivasok = []
+
+    def nincs(u, **k):
+        hivasok.append(u)
+        raise rq.HTTPError("404 Client Error", response=SimpleNamespace(status_code=404))
+    monkeypatch.setattr(szovegek, "http_get", nincs)
+    e = szovegek.run()
+    assert e["hibas"] == [] and e["forrasnal_hianyzik"] == ["19/2017"]
+    assert e["mellekletek"]["hibas"] == 0 and e["mellekletek"]["forrasnal_hianyzik"] == [mell]
+    gondok, esem = {}, []
+    ff.gyujtok_gondjai({"lepesek": {"szovegek": e}}, gondok, esem)
+    assert list(gondok) == ["hianyzik:forras"] and "404" in gondok["hianyzik:forras"]
+    hivasok.clear()
+    e = szovegek.run()  # másnap: nem kérjük le újra, de továbbra is jelezzük
+    assert hivasok == [] and e["forrasnal_hianyzik"] == ["19/2017"]
+
+
+def test_level_targya_a_tagolast_koveti():
+    assert riasztas.targy_osszegzes(1, 4, 0) == "1 esemény, 4 gond"
+    assert riasztas.targy_osszegzes(0, 0, 2) == "2 helyreállt"

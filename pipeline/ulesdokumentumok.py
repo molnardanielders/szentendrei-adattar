@@ -40,6 +40,10 @@ OCR_OLDAL = 300  # szkennelt oldal futásonként
 # lemez tartalékát (archiv.lemez_engedi). Ami ezen elakad, nem marad ki csendben: dokumentum lesz a címével, és a
 # kimaradtak listáján a forrásfigyelő riaszt róla.
 MAX_KIBONTOTT = int(float(os.environ.get("ULESANYAG_MAX_KIBONTOTT_GB", "2")) * 1e9)
+# A szövegkinyerő változata. Ha nő, a korábban kimaradt belső fájlok közül azokat, amelyekre a kinyerő azóta
+# javult, egyszer újra feldolgozzuk (a fájl többi része érintetlen marad). 2: a régi Excel (.xls) már nem Wordként megy.
+KINYERO_VERZIO = 2
+UJRAPROBALANDO = ("régi Word (.doc)",)  # ezekkel az okokkal kimaradt fájlokat az új kinyerő újrapróbálja
 RENDSZERFAJLOK = {".ds_store", "thumbs.db", "desktop.ini"}  # az operációs rendszer szemétfájljai, nem dokumentumok
 
 
@@ -141,7 +145,7 @@ def szoveg_fajlbol(ut: Path, ocr_keret: list[int], elso: int = 1,
     Minden formátumot a lemezről, darabonként olvas, így a fájl mérete nem számít:
       PDF – a szövegréteg (pdftotext); ha nincs (szkennelt), szövegfelismerés az elso. oldaltól, amíg a futás
             OCR-kerete (ocr_keret, egyelemű lista) engedi; a következő futás onnan folytatja (korabbi: az eddigi szöveg);
-      DOCX, XLSX, PPTX, ODT/ODS – az XML darabonként; DOC – antiword; kép – szövegfelismerés; RTF, TXT.
+      DOCX, XLSX, PPTX, ODT/ODS – az XML darabonként; DOC – antiword; XLS – xlrd; kép – szövegfelismerés; RTF, TXT.
     Ha a szöveg nem nyerhető ki, vagy üres, a hiba okát adja vissza: a hívó rögzíti, és a forrásfigyelő riaszt.
     Kihagyott fájl így nincs: ami nem dolgozható fel, az név szerint, okkal együtt nyilván van tartva."""
     fajta = szovegek.fajl_fajta(ut)
@@ -172,7 +176,15 @@ def szoveg_fajlbol(ut: Path, ocr_keret: list[int], elso: int = 1,
         elif fajta == "doc":
             szoveg = szovegek.kinyer_doc_fajlbol(ut)
             if szoveg is None:
-                return "", None, "régi Word (.doc): nincs átalakító (antiword) a szerveren"
+                ok = ("nincs átalakító (antiword) a szerveren" if not szovegek.doc_atalakito()
+                      else "az átalakító (antiword) nem tudta olvasni: sérült vagy nem Word-fájl")
+                return "", None, f"régi Word (.doc): {ok}"
+        elif fajta == "xls":
+            szoveg = szovegek.kinyer_xls(ut.read_bytes())
+            if szoveg is None:
+                return "", None, "régi Excel (.xls): nem olvasható (sérült fájl, vagy nincs telepítve az xlrd)"
+        elif fajta == "ppt":
+            return "", None, "régi PowerPoint (.ppt): nincs hozzá átalakító (a címével kereshető, az eredeti archiválva)"
         elif fajta == "kep":
             if not szovegek.ocr_elerheto() or ocr_keret[0] <= 0:
                 return "", 1, None  # OCR-re vár
@@ -321,7 +333,11 @@ def run(korlat: int = KORLAT, ocr_oldal: int = OCR_OLDAL) -> dict:
                 a["ocr_var"] = {b: 1 for b in a["ocr_var"]}
             uj_valtozat = a.get("sha256") != sha
             ocr_potlas = not uj_valtozat and a.get("ocr_var") and ocr_keret[0] > 0 and szovegek.ocr_elerheto()
-            if not uj_valtozat and not ocr_potlas:
+            ujraprobal = {} if uj_valtozat or a.get("kinyero", 1) >= KINYERO_VERZIO else {
+                b: 1 for b, ok in (a.get("hibak") or {}).items() if ok.startswith(UJRAPROBALANDO)}
+            if a and not uj_valtozat and not ujraprobal and a.get("kinyero", 1) < KINYERO_VERZIO:
+                a["kinyero"] = KINYERO_VERZIO  # nincs mit újrapróbálni
+            if not uj_valtozat and not ocr_potlas and not ujraprobal:
                 for d in dokok.values():  # a forrásból eltűnt fájl jelzése a dokumentumokra is
                     if d.get("fajl_id") == f["id"]:
                         if f.get("forrasbol_eltunt"):
@@ -338,8 +354,8 @@ def run(korlat: int = KORLAT, ocr_oldal: int = OCR_OLDAL) -> dict:
                 e["hibas_fajlok"].append(f"{f['ut']}: az archívumban nincs meg a fájl")
                 continue
             try:
-                uj, var, hibak = feldolgoz(f, gyujtemeny, utvonal, ocr_keret,
-                                           folytat=a["ocr_var"] if ocr_potlas else None)
+                folytat = None if uj_valtozat else {**ujraprobal, **(a["ocr_var"] if ocr_potlas else {})}
+                uj, var, hibak = feldolgoz(f, gyujtemeny, utvonal, ocr_keret, folytat=folytat)
             except Exception as ex:  # noqa: BLE001 – a fájl a következő futásban újra sorra kerül
                 log.warning("Ülésanyag nem dolgozható fel: %s (%s)", f["ut"], ex)
                 e["hibas"] += 1
@@ -356,11 +372,12 @@ def run(korlat: int = KORLAT, ocr_oldal: int = OCR_OLDAL) -> dict:
                     dokok.pop(regi_id)
                     if regi_id not in {d["id"] for d in uj}:
                         (ADATOK / "szoveg" / f"{regi_id}.txt").unlink(missing_ok=True)
-            var_most = var
+            var_most = var if uj_valtozat else {**{b: o for b, o in (a.get("ocr_var") or {}).items()
+                                                   if b not in {d["belso_ut"] for d in uj}}, **var}
             for d in uj:
                 dokok[d["id"]] = d
             allapot[f["id"]] = {"sha256": sha, "dokumentumok": sum(1 for d in dokok.values() if d["fajl_id"] == f["id"]),
-                                "ocr_var": var_most, "hibak": hibak, "ut": f["ut"],
+                                "ocr_var": var_most, "hibak": hibak, "ut": f["ut"], "kinyero": KINYERO_VERZIO,
                                 "feldolgozva": datetime.date.today().isoformat()}
             e["feldolgozva"] += 1
             write_json(KIMENET / "_allapot.json", allapot)

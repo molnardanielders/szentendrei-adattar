@@ -8,6 +8,7 @@ megjegyzi, hogy ne töltsük le minden éjjel újra.
 Kimenet: <adattár>/szoveg/<id>.txt (gitben verziózva). Az eredeti fájl a saját archívumba kerül (data/archiv/,
 nem kerül gitbe, de mentjük; lásd archiv.py): egy kicserélt dokumentum minden változata megmarad.
 """
+import datetime
 import hashlib
 import io
 import re
@@ -54,6 +55,7 @@ def kinyer_docx(tartalom: bytes) -> str | None:
     return "\n".join(b for b in bekezdesek).strip()
 
 
+KINYERO_VERZIO = 2  # ha nő, a régi Office-fájlként (DOC_FEJ) kimaradt dokumentumokat egyszer újrapróbáljuk (2: .xls)
 DOC_FEJ = "d0cf11e0"  # a régi Word (.doc) fájlok első négy bájtja
 
 
@@ -115,6 +117,53 @@ def kinyer_xlsx(tartalom: bytes) -> str | None:
         return "\f".join(lapok).strip()
     except (zipfile.BadZipFile, KeyError, ValueError):
         return None
+
+
+# A régi Office-fájlok (Word, Excel, PowerPoint) ugyanazzal a tárolóformátummal (OLE) kezdődnek; hogy melyik melyik,
+# a belső adatfolyam neve dönti el (UTF-16 kódolással szerepel a fájl könyvtárában).
+OLE_FOLYAMOK = (("doc", "WordDocument".encode("utf-16-le")), ("xls", "Workbook".encode("utf-16-le")),
+                ("xls", "Book".encode("utf-16-le") + b"\x00\x00"), ("ppt", "PowerPoint Document".encode("utf-16-le")))
+
+
+def ole_tipus(adat) -> str:
+    """Régi Office-fájl fajtája: doc, xls, ppt, vagy „ole”, ha nem derül ki. adat: bytes vagy mmap."""
+    for tipus, nev in OLE_FOLYAMOK:
+        if adat.find(nev) >= 0:
+            return tipus
+    return "ole"
+
+
+def _xls_cella(c) -> str:
+    import xlrd
+    if c.ctype in (xlrd.XL_CELL_EMPTY, xlrd.XL_CELL_BLANK, xlrd.XL_CELL_ERROR):
+        return ""
+    if c.ctype == xlrd.XL_CELL_NUMBER:
+        return str(int(c.value)) if float(c.value).is_integer() else repr(c.value)
+    if c.ctype == xlrd.XL_CELL_BOOLEAN:
+        return "IGAZ" if c.value else "HAMIS"
+    return str(c.value).strip()
+
+
+def kinyer_xls(tartalom: bytes) -> str | None:
+    """Régi Excel-tábla (.xls) → szöveg, munkalaponként (lapdobással elválasztva), soronként tabulátorral.
+    None, ha nem olvasható (vagy nincs telepítve az xlrd)."""
+    try:
+        import xlrd
+    except ImportError:
+        return None
+    try:
+        wb = xlrd.open_workbook(file_contents=tartalom)
+    except Exception:  # noqa: BLE001 – sérült vagy nem Excel-fájl
+        return None
+    lapok = []
+    for lap in wb.sheets():
+        sorok = []
+        for r in range(lap.nrows):
+            cellak = [_xls_cella(c) for c in lap.row(r)]
+            if any(cellak):
+                sorok.append("\t".join(cellak).rstrip("\t"))
+        lapok.append("\n".join(sorok))
+    return "\f".join(lapok).strip()
 
 
 OCR_ESZKOZOK = ("pdftoppm", "tesseract")
@@ -294,7 +343,7 @@ def kinyer_kep_ocr(ut: Path) -> str | None:
 
 
 def fajl_fajta(ut: Path) -> str:
-    """A fájl tartalom szerinti fajtája: pdf, office, doc, kep, rtf, szoveg vagy ismeretlen."""
+    """A fájl tartalom szerinti fajtája: pdf, office, doc, xls, ppt, kep, rtf, szoveg vagy ismeretlen."""
     with open(ut, "rb") as f:
         eleje = f.read(8)
     if eleje.startswith(b"%PDF"):
@@ -302,7 +351,10 @@ def fajl_fajta(ut: Path) -> str:
     if eleje.startswith(b"PK"):
         return "office"
     if eleje.startswith(b"\xd0\xcf\x11\xe0"):
-        return "doc"
+        import mmap
+        with open(ut, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
+            tipus = ole_tipus(m)
+        return {"xls": "xls", "ppt": "ppt"}.get(tipus, "doc")
     if eleje.startswith(KEP_FEJEK):
         return "kep"
     if eleje.startswith(b"{\\rtf"):
@@ -320,6 +372,11 @@ def kinyer_barmi(tartalom: bytes) -> str | None:
         szoveg = kinyer_docx(tartalom)
         return szoveg if szoveg is not None else kinyer_xlsx(tartalom)
     if tartalom.startswith(b"\xd0\xcf\x11\xe0"):
+        tipus = ole_tipus(tartalom)
+        if tipus == "xls":
+            return kinyer_xls(tartalom)
+        if tipus == "ppt":
+            return None
         return kinyer_doc(tartalom)
     return None
 
@@ -337,19 +394,43 @@ def letoltesi_url(url: str) -> str:
     return url.split("?")[0].rstrip("/") + "/download"
 
 
+HIANYZO_UJRAPROBA_NAP = 7  # a forrásnál nem létező (404) fájlt ennyi naponta próbáljuk újra, nem minden nap
+
+
+def _nem_letezik(hiba: Exception) -> bool:
+    """A forrás szerint a fájl nem létezik (404/410): nem átmeneti hiba, a forrás linkje rossz."""
+    valasz = getattr(hiba, "response", None)
+    return valasz is not None and getattr(valasz, "status_code", None) in (404, 410)
+
+
+def _hianyzo_proba_esedekes(bejegyzes: dict | None) -> bool:
+    if not bejegyzes:
+        return True
+    utolso = datetime.date.fromisoformat(bejegyzes["utolso_proba"])
+    return (datetime.date.today() - utolso).days >= HIANYZO_UJRAPROBA_NAP
+
+
+def _hianyzo_rogzit(tar: dict, kulcs: str, url: str) -> dict:
+    ma = datetime.date.today().isoformat()
+    b = tar.setdefault(kulcs, {"url": url, "ota": ma})
+    b["utolso_proba"] = ma
+    return b
+
+
 def mellekletek_archivalasa(listak: list, allapot: dict, korlat: int = MELLEKLET_KORLAT) -> dict:
     """A rendeletek és határozatok mellékletei az archívumba (szöveg nélkül; a kereshetővé tétel külön lépés).
 
     Egy mellékletet egyszer töltünk le (az állapotfájl „_mellekletek” kulcsa: URL → lenyomat); a lemezvédelem
     (archiv.lemez_engedi) megállítja, ha fogy a hely."""
     kesz = allapot.setdefault("_mellekletek", {})
+    hianyzo = allapot.setdefault("_hianyzo_mellekletek", {})  # URL → {ota, utolso_proba}: a forrásnál 404
     e = {"letoltve": 0, "hibas": 0, "hatravan": 0, "lemez_megallitotta": False}
     for path in listak:
         if path.name.startswith("_"):
             continue
         for t in read_json(path, []):
             for i, url in enumerate(t.get("mellekletek") or [], 1):
-                if url in kesz or not letoltheto(url):
+                if url in kesz or not letoltheto(url) or not _hianyzo_proba_esedekes(hianyzo.get(url)):
                     continue
                 if e["letoltve"] >= korlat:
                     e["hatravan"] += 1
@@ -364,10 +445,15 @@ def mellekletek_archivalasa(listak: list, allapot: dict, korlat: int = MELLEKLET
                                       forras="városi fájlmegosztó" if "nextcloud" in url else "archiv.szentendre.hu")
                 except Exception as ex:  # noqa: BLE001
                     log.warning("Melléklet nem tölthető le: %s (%s)", url, ex)
-                    e["hibas"] += 1
+                    if _nem_letezik(ex):
+                        _hianyzo_rogzit(hianyzo, url, url)
+                    else:
+                        e["hibas"] += 1
                     continue
                 kesz[url] = rek["sha256"]
+                hianyzo.pop(url, None)
                 e["letoltve"] += 1
+    e["forrasnal_hianyzik"] = sorted(hianyzo)
     if e["lemez_megallitotta"]:
         log.warning("Mellékletek: a lemezvédelem megállította a letöltést (hátravan %s).", e["hatravan"])
     return e
@@ -377,7 +463,9 @@ def run(force: bool = False, oldalak: bool = False, korlat: int = LETOLTES_KORLA
     """force: mindent újratölt; oldalak: a régi (oldalhatár nélküli) szövegeket újra kinyeri, lehetőleg az archívumból."""
     (ADATOK / "szoveg").mkdir(parents=True, exist_ok=True)
     allapot = read_json(ALLAPOT, {})
-    eredmeny = {"frissitett": [], "hibas": [], "szkennelt": [], "uj_valtozat": [], "hatravan": 0}
+    eredmeny = {"frissitett": [], "hibas": [], "szkennelt": [], "uj_valtozat": [], "hatravan": 0,
+                "forrasnal_hianyzik": []}
+    hianyzo = allapot.setdefault("_hianyzo", {})  # dokumentum-azonosító → {url, ota, utolso_proba}: a forrásnál 404
     # A legújabb évfolyamok elöl: a korlát miatt a friss dokumentumok mindig sorra kerülnek.
     listak = [p for mappa in ("rendeletek", "hatarozatok", "tervezetek", "hatalyos")
               for p in sorted((ADATOK / mappa).glob("*.json"), reverse=True)]
@@ -394,7 +482,8 @@ def run(force: bool = False, oldalak: bool = False, korlat: int = LETOLTES_KORLA
             if txt.exists() and not force and not oldalak:
                 continue  # a kihirdetett rendelet/határozat szövege nem változik; --force újratölti
             nincs = allapot.get(t["id"], {}).get("nincs_szoveg")
-            ujraprobal = nincs == DOC_FEJ and doc_atalakito() and not allapot[t["id"]].get("atalakito_probalva")
+            ujraprobal = nincs == DOC_FEJ and ((doc_atalakito() and not allapot[t["id"]].get("atalakito_probalva"))
+                                               or allapot[t["id"]].get("kinyero", 1) < KINYERO_VERZIO)
             if nincs and not force and not ujraprobal:
                 continue  # már letöltöttük (archívumban van), de nem alakítható szöveggé
             if oldalak and txt.exists() and "\f" in txt.read_text(encoding="utf-8"):
@@ -403,6 +492,10 @@ def run(force: bool = False, oldalak: bool = False, korlat: int = LETOLTES_KORLA
             if meglevo is not None:
                 tartalom = meglevo  # --oldalak: újrafeldolgozás az archivált fájlból, letöltés nélkül
             else:
+                h = hianyzo.get(t["id"])
+                if h and h.get("url") == t["url"] and not _hianyzo_proba_esedekes(h) and not force:
+                    eredmeny["forrasnal_hianyzik"].append(t["szam"])
+                    continue
                 if letoltve >= korlat:
                     eredmeny["hatravan"] += 1
                     continue
@@ -411,8 +504,15 @@ def run(force: bool = False, oldalak: bool = False, korlat: int = LETOLTES_KORLA
                     tartalom = http_get(letoltesi_url(t["url"]), timeout=120).content
                 except Exception as e:  # noqa: BLE001
                     log.warning("Nem tölthető le: %s (%s)", t["szam"], e)
-                    eredmeny["hibas"].append(t["szam"])
+                    if _nem_letezik(e):
+                        if h and h.get("url") != t["url"]:
+                            hianyzo.pop(t["id"], None)  # új link, az is rossz: újrakezdjük a számlálást
+                        _hianyzo_rogzit(hianyzo, t["id"], t["url"])
+                        eredmeny["forrasnal_hianyzik"].append(t["szam"])
+                    else:
+                        eredmeny["hibas"].append(t["szam"])
                     continue
+                hianyzo.pop(t["id"], None)
             lenyomat = hashlib.sha256(tartalom).hexdigest()
             forras = "városi fájlmegosztó" if "nextcloud" in t["url"] else "archiv.szentendre.hu"
             if archiv.ment(tartalom, azonosito=t["id"], url=t["url"], forras=forras)["uj_valtozat"] \
@@ -423,7 +523,7 @@ def run(force: bool = False, oldalak: bool = False, korlat: int = LETOLTES_KORLA
                 log.warning("Nem alakítható szöveggé (formátum vagy hiányzó átalakító): %s", t["szam"])
                 eredmeny["hibas"].append(t["szam"])
                 allapot[t["id"]] = {"sha256": lenyomat, "karakter": 0, "nincs_szoveg": tartalom[:4].hex(),
-                                    "atalakito_probalva": doc_atalakito()}  # ha később lesz antiword, újrapróbáljuk
+                                    "atalakito_probalva": doc_atalakito(), "kinyero": KINYERO_VERZIO}  # ha később lesz antiword, újrapróbáljuk
                 continue
             if len(szoveg) < 200:
                 # Szkennelt PDF: OCR kell hozzá (következő verzió).

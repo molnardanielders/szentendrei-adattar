@@ -228,3 +228,57 @@ def test_zip_bomba_nem_bontodik_ki_de_nem_marad_ki(tmp_path):
     assert szerint["rendes.txt"] == (True, None)
     assert szerint["belso.zip"][0] is False and "sérült" in szerint["belso.zip"][1]
     assert list(tmp_path.iterdir()) == []  # az ideiglenes fájlok sem maradnak ott
+
+
+# --- régi Excel (.xls) ------------------------------------------------------------------------------------------
+
+MINTA_XLS = __import__("pathlib").Path(__file__).resolve().parent / "adat" / "minta.xls"  # xlwt-vel készült, 2 munkalap
+
+
+def test_regi_excel_nem_word_hanem_tablazat(tmp_path):
+    from pipeline import szovegek
+    adat = MINTA_XLS.read_bytes()
+    assert szovegek.ole_tipus(adat) == "xls" and szovegek.fajl_fajta(MINTA_XLS) == "xls"
+    szoveg = szovegek.kinyer_xls(adat)
+    assert "Kábel NYM-J 3x2,5\t120\t450.5" in szoveg and "Elosztó\t2\t38000" in szoveg
+    assert szovegek.kinyer_barmi(adat) == szoveg  # rendelet/határozat mellékleteként is
+    ut = tmp_path / "Villamos_kv_I_arazott.xls"
+    ut.write_bytes(adat)
+    kinyert, kov, hiba = ud.szoveg_fajlbol(ut, [0])
+    assert hiba is None and "Egységár" in kinyert
+
+
+def test_ole_tipus_word_es_powerpoint():
+    from pipeline import szovegek
+    fej = b"\xd0\xcf\x11\xe0" + b"\x00" * 100
+    assert szovegek.ole_tipus(fej + "WordDocument".encode("utf-16-le")) == "doc"
+    assert szovegek.ole_tipus(fej + "PowerPoint Document".encode("utf-16-le")) == "ppt"
+    assert szovegek.ole_tipus(fej) == "ole"
+
+
+def test_regi_kinyeroval_kimaradt_xls_egyszer_ujraprobal(tmp_path, monkeypatch):
+    """A régi kinyerő az .xls-t Wordként kezelte („régi Word (.doc)” hibával): az új egyszer, csak azt dolgozza fel újra."""
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("01_eloterjesztes.docx", docx("Az előterjesztés"))
+        z.writestr("arazott/Villamos_kv_I_arazott.xls", MINTA_XLS.read_bytes())
+        z.writestr("rajz.dwg", b"AC1027")
+    adatok = _kornyezet(tmp_path, monkeypatch, [FAJL], b.getvalue())
+    ud.run()
+    allapot_ut = adatok / "ulesdokumentumok" / "_allapot.json"
+    allapot = json.loads(allapot_ut.read_text())
+    a = allapot[FAJL["id"]]
+    a.pop("kinyero")  # a régi futás állapota: kinyerő-változat nélkül, az .xls Word-hibával
+    a["hibak"]["arazott/Villamos_kv_I_arazott.xls"] = "régi Word (.doc): nincs átalakító (antiword) a szerveren"
+    allapot_ut.write_text(json.dumps(allapot), encoding="utf-8")
+    dokok = {d["belso_ut"]: d for d in json.loads((adatok / "ulesdokumentumok" / "testuleti.json").read_text())}
+    (adatok / "szoveg" / f"{dokok['arazott/Villamos_kv_I_arazott.xls']['id']}.txt").write_text("\n")
+    elo_txt = adatok / "szoveg" / f"{dokok['01_eloterjesztes.docx']['id']}.txt"
+    elo_txt.write_text("KÉZI JELÖLŐ\n")  # ha a fájl többi részét is újrafeldolgozná, ez eltűnne
+    e = ud.run()
+    a = json.loads(allapot_ut.read_text())[FAJL["id"]]
+    assert e["feldolgozva"] == 1 and set(a["hibak"]) == {"rajz.dwg"} and a["kinyero"] == ud.KINYERO_VERZIO
+    assert "Egységár" in (adatok / "szoveg" / f"{dokok['arazott/Villamos_kv_I_arazott.xls']['id']}.txt").read_text()
+    assert elo_txt.read_text() == "KÉZI JELÖLŐ\n" and e["uj_kimaradt_db"] == 0
+    assert len(json.loads((adatok / "ulesdokumentumok" / "testuleti.json").read_text())) == 3
+    assert ud.run()["feldolgozva"] == 0  # egyszer próbálja újra

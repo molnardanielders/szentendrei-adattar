@@ -19,7 +19,7 @@ import smtplib
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 
-from .common import DATA, log, read_json, write_json
+from .common import ADATOK, DATA, ROOT, log, read_json, write_json
 
 MAPPA = DATA / "figyelo"
 ALLAPOT = MAPPA / "riasztasok.json"
@@ -28,6 +28,12 @@ KIMENO = MAPPA / "kimeno"
 
 def _env(nev: str, alap: str = "") -> str:
     return os.environ.get(f"RIASZTAS_{nev}") or os.environ.get(f"AI_{nev}") or alap
+
+
+def targy_osszegzes(esemeny: int, gond: int, helyreallt: int) -> str:
+    """A levél tárgyának összegzése, úgy, ahogy a levél tagolja: „1 esemény, 4 gond, 1 helyreállt” (a nullák nélkül)."""
+    reszek = [f"{n} {nev}" for n, nev in ((esemeny, "esemény"), (gond, "gond"), (helyreallt, "helyreállt")) if n]
+    return ", ".join(reszek) or "nincs változás"
 
 
 def feldolgoz(aktiv: dict[str, str], esemenyek: list[str] | None = None, *, most: str | None = None) -> dict:
@@ -61,9 +67,10 @@ def feldolgoz(aktiv: dict[str, str], esemenyek: list[str] | None = None, *, most
                    if k not in uj and k not in jelzetlen]
         if regebbi:
             sorok += ["TOVÁBBRA IS FENNÁLL", *regebbi, ""]
-        sorok.append("A napi futás naplója: <adattár>/futasok/; a figyelő állapota: data/figyelo/.")
-        kuldve = kuld(f"[szentendrei.hu] Forrásfigyelő: {len(uj) + len(jelzetlen) + len(esemenyek)} új, "
-                      f"{len(helyreallt)} helyreállt", "\n".join(sorok))
+        sorok += [f"Napi napló: {ROOT / 'logs'}/<dátum>.log", f"A futások gépi naplója: {ADATOK / 'futasok'}/",
+                  f"A figyelő állapota: {DATA / 'figyelo'}/"]
+        kuldve = kuld(f"[szentendrei.hu] Forrásfigyelő: {targy_osszegzes(len(esemenyek), len(uj) + len(jelzetlen), len(helyreallt))}",
+                      "\n".join(sorok))
     if kuldve:  # a levélben minden fennálló gond szerepelt
         for v in allapot.values():
             v["jelezve"] = True

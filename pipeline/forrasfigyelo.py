@@ -310,8 +310,10 @@ def gyujtok_gondjai(futas: dict, gondok: dict[str, str], esemenyek: list[str]) -
             f"{ud['kimaradt']} ülésanyag-dokumentum szövege nem nyerhető ki (a dokumentum a címével kereshető, az eredeti "
             f"archiválva). A teljes lista okkal: python -m pipeline.ulesdokumentumok --kimaradt")
     if ud.get("uj_kimaradt"):
-        esemenyek.append(f"{ud.get('uj_kimaradt_db', len(ud['uj_kimaradt']))} új ülésanyag-dokumentum szövege nem nyerhető "
-                         f"ki: {'; '.join(ud['uj_kimaradt'][:5])}")
+        db = ud.get("uj_kimaradt_db", len(ud["uj_kimaradt"]))
+        esemenyek.append(f"{db} új ülésanyag-dokumentum szövege nem nyerhető ki{', pl.' if db > 5 else ':'} "
+                         f"{'; '.join(ud['uj_kimaradt'][:5])}"
+                         + (f" (a teljes lista okkal: python -m pipeline.ulesdokumentumok --kimaradt)" if db > 5 else ""))
     if ud.get("hibas_fajlok"):
         gondok["hibas:ulesdokumentumok"] = (f"{ud.get('hibas', len(ud['hibas_fajlok']))} ülésanyag-fájl feldolgozása hibával "
                                             f"állt le (a következő futás újrapróbálja): {'; '.join(ud['hibas_fajlok'][:3])}")
@@ -322,6 +324,12 @@ def gyujtok_gondjai(futas: dict, gondok: dict[str, str], esemenyek: list[str]) -
     mell = sz.get("mellekletek") or {}
     if mell.get("hibas"):
         gondok["letoltes:mellekletek"] = f"{mell['hibas']} melléklet nem tölthető le (a következő futás újrapróbálja)."
+    hianyzik = [*sz.get("forrasnal_hianyzik", []), *mell.get("forrasnal_hianyzik", [])]
+    if hianyzik:
+        # A forrás maga hivatkozik nem létező fájlra (404): ezen mi nem tudunk javítani, hetente újrapróbáljuk.
+        gondok["hianyzik:forras"] = (f"{len(hianyzik)} dokumentumra a forrás nem létező fájllal hivatkozik (404), "
+                                     f"ezért nincs meg nálunk: {'; '.join(hianyzik[:5])}. Hetente újrapróbáljuk; "
+                                     f"ha máshol (pl. a Jogszabálytárban) megvan, kézzel pótolható.")
     ceg = (futas or {}).get("lepesek", {}).get("cegdokumentumok", {})
     if isinstance(ceg, dict):
         for azon, e in ceg.items():
