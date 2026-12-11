@@ -30,7 +30,10 @@ NEXTCLOUD = "https://ph.szentendre.hu/nextcloud"
 FORRASOK = {2026: INDEX}  # az egyedi linkes (régi) feldolgozás; a többi évfolyam a mappából jön
 REGI_EVFOLYAM_NAP = 7  # a lezárt évfolyamokat ennyi naponta nézzük meg újra
 SLUG_RE = re.compile(r"/varoshaza/onkormanyzat/hatarozatok/((\d{4})-[a-z]+-(?:veszelyhelyzettel-kapcsolatos-)?hatarozatok)")
-FAJL_RE = re.compile(r"^(\d{3})-(\d{4})-(Hatarozat|Melleklet)(?:-(\d+))?-(.*?)(?:-(\d{4}-\d{2}-\d{2}))?\.(pdf|docx?|xlsx?|odt)$", re.I)
+# „062-2026-Hatarozat-….pdf”, mellékletei „062-2026-Melleklet-01-….pdf”. Van, ahol a határozat fájlja más szóval
+# kezdődik („198-2026-Interpellacio-elfogadasa-….pdf”): ami nem melléklet, az a határozat szövege (3. csoport üres).
+FAJL_RE = re.compile(r"^(\d{3})-(\d{4})-(Hatarozat|Melleklet|(?=[^\W\d_]))(?:-?(\d+))?-?(.*?)(?:-(\d{4}-\d{2}-\d{2}))?"
+                     r"\.(pdf|docx?|xlsx?|odt)$", re.I)
 CIM_RE = re.compile(r"^(\d+)/(\d{4})\.\s*(.+)$", re.S)
 
 
@@ -173,10 +176,14 @@ def mappa_tetelek(ev: int, vh: bool, cim: dict[int, str], fajlok: list[str], tok
         if not m or int(m.group(2)) != ev:
             continue
         sorszam = int(m.group(1))
-        if m.group(3).lower() == "hatarozat":
-            fo.setdefault(sorszam, (nev, m.group(6) or ""))
-        else:
+        if m.group(3).lower() == "melleklet":
             mell.setdefault(sorszam, []).append(nev)
+        elif m.group(3).lower() == "hatarozat" or sorszam not in fo:
+            if sorszam in fo:  # a „Hatarozat-” nevű az elsődleges; az előbb talált másik fő fájl mellékletként marad
+                mell.setdefault(sorszam, []).append(fo[sorszam][0])
+            fo[sorszam] = (nev, m.group(6) or "")
+        else:
+            mell.setdefault(sorszam, []).append(nev)  # egy második, nem „Hatarozat-” nevű fő fájl: mellékletként
     tetelek = []
     for sorszam in sorted(set(cim) | set(fo)):
         nev, datum = fo.get(sorszam, ("", ""))

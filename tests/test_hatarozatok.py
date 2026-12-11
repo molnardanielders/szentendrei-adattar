@@ -130,3 +130,18 @@ def test_nem_kozzetettek_riasztasa():
     ff.gyujtok_gondjai({"lepesek": {"hatarozatok": {"nincs_kozzeteve_db": 2, "nincs_kozzeteve": ["12/2026", "5/2025"]}}},
                        gondok, esem)
     assert "12/2026, 5/2025" in gondok["kozzetetel:hatarozatok"] and "adatigénylés" in gondok["kozzetetel:hatarozatok"]
+
+
+def test_mas_szoval_kezdodo_hatarozatfajl():
+    """Az interpellációs határozatok fájlja „198-2026-Interpellacio-…” néven van a mappában, nem „…-Hatarozat-…”."""
+    fajlok = ["198-2026-Interpellacio-elfogadasa-Kun-Cs-2026-10-29.pdf",
+              "198-2026-Melleklet-interpellacio_valasz_Kun_csaba.pdf",
+              "015-2026-Ertesites-2026-01-29.pdf", "015-2026-Hatarozat-Interpellacio-2026-01-29.pdf"]
+    t = {x["id"]: x for x in h.mappa_tetelek(2026, False, {198: "Interpelláció elfogadása", 15: "Interpelláció"},
+                                              fajlok, "TOK", "szentendre.hu")}
+    egy = t["hatarozat-2026-198"]
+    assert egy["url"].endswith("198-2026-Interpellacio-elfogadasa-Kun-Cs-2026-10-29.pdf") and egy["datum"] == "2026-10-29"
+    assert len(egy["mellekletek"]) == 1 and not egy["ures_link"]
+    tizenot = t["hatarozat-2026-015"]  # ha „Hatarozat-” nevű is van, az a fő fájl, a másik nem vész el
+    assert tizenot["url"].endswith("015-2026-Hatarozat-Interpellacio-2026-01-29.pdf")
+    assert tizenot["mellekletek"][0].endswith("015-2026-Ertesites-2026-01-29.pdf")
