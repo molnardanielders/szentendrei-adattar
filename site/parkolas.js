@@ -166,7 +166,19 @@
     terkep.attributionControl.setPrefix(false).addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>');
     terkep.createPane("alap").style.zIndex = 250;
     terkep.on("zoomend", nagyitas);
-    terkep.on("locationfound", (e) => { hely?.remove(); hely = L.circleMarker(e.latlng, {radius: 8, color: "#fff", weight: 3, fillColor: css("--danube"), fillOpacity: 1}).addTo(terkep); });
+    terkep.on("locationfound", (e) => {
+      // A város határán kívül a térkép üres lenne: ilyenkor a városon maradunk, és szólunk.
+      const keret = terkep.options.maxBounds;
+      if (keret && !keret.contains(e.latlng)) {
+        const km = Math.round(terkep.getCenter().distanceTo(e.latlng) / 1000);
+        uzenet(`Ön most nem Szentendrén van (kb. ${km.toLocaleString("hu-HU")} km-re), ezért a térkép a várost mutatja tovább. Utcát a keresővel is kereshet.`);
+        return;
+      }
+      uzenet("");
+      hely?.remove();
+      hely = L.circleMarker(e.latlng, {radius: 8, color: "#fff", weight: 3, fillColor: css("--danube"), fillOpacity: 1}).addTo(terkep);
+      terkep.setView(e.latlng, Math.max(terkep.getZoom(), 17));
+    });
     terkep.on("locationerror", () => uzenet("A helyzetét nem sikerült lekérni (a böngésző engedélye kell hozzá)."));
     try {
       const [z, ta] = await Promise.all(["/api/v1/parkolasi-zonak.json", "/api/v1/terkepalap.json"].map((u) => fetch(u, {cache: "no-cache"}).then((r) => { if (!r.ok) throw new Error(u); return r.json(); })));
@@ -186,7 +198,7 @@
     }
     $("pKereso").addEventListener("submit", (e) => { e.preventDefault(); mutat($("pUtca").value.trim()); });
     $("pValtozas").addEventListener("click", (e) => { const a = e.target.closest("a[data-utca]"); if (a) { e.preventDefault(); mutat(a.dataset.utca); } });
-    $("pHol").addEventListener("click", () => terkep.locate({setView: true, maxZoom: 18}));
+    $("pHol").addEventListener("click", () => terkep.locate({setView: false, maxZoom: 18}));
   }
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", indit) : indit();
 })();

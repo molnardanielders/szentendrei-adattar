@@ -64,12 +64,24 @@
     if (n) terkep.getZoom() >= 17 ? n.addTo(terkep) : n.remove();
   }
 
-  /** „Hol vagyok?”: a böngésző helymeghatározása, kék ponttal. hiba(): üzenet, ha nem sikerült. */
-  function helymeghatarozas(terkep, hiba) {
+  /** „Hol vagyok?”: a böngésző helymeghatározása, kék ponttal. uzenet(): tájékoztatás, ha nem sikerült, vagy ha a
+   *  látogató nem Szentendrén van – ilyenkor a térkép a városon marad (a város határán kívül üres lenne). */
+  function helymeghatarozas(terkep, uzenet) {
     let pont = null;
-    terkep.on("locationfound", (e) => { pont?.remove(); pont = L.circleMarker(e.latlng, {radius: 8, color: "#fff", weight: 3, fillColor: css("--danube"), fillOpacity: 1}).addTo(terkep); });
-    terkep.on("locationerror", () => hiba("A helyzetét nem sikerült lekérni (a böngésző engedélye kell hozzá)."));
-    return () => terkep.locate({setView: true, maxZoom: 18});
+    terkep.on("locationfound", (e) => {
+      const keret = terkep.options.maxBounds;
+      if (keret && !keret.contains(e.latlng)) {
+        const km = Math.round(terkep.getCenter().distanceTo(e.latlng) / 1000);
+        uzenet(`Ön most nem Szentendrén van (kb. ${km.toLocaleString("hu-HU")} km-re), ezért a térkép a várost mutatja tovább. Utcát a keresővel is kereshet.`);
+        return;
+      }
+      uzenet("");
+      pont?.remove();
+      pont = L.circleMarker(e.latlng, {radius: 8, color: "#fff", weight: 3, fillColor: css("--danube"), fillOpacity: 1}).addTo(terkep);
+      terkep.setView(e.latlng, Math.max(terkep.getZoom(), 17));
+    });
+    terkep.on("locationerror", () => uzenet("A helyzetét nem sikerült lekérni (a böngésző engedélye kell hozzá)."));
+    return () => terkep.locate({setView: false, maxZoom: 18});
   }
 
   /** Téma váltásakor (Megjelenés menü) újraszínezés. */
