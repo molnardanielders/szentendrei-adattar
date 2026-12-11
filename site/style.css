@@ -320,7 +320,7 @@ main:has(.csevego){display:flex;flex-direction:column}
 /* --- Parkolási zónák térképe (/parkolas) --------------------------------------------------------------------- */
 /* Zónaszínek: színtévesztőknek is megkülönböztethetők (piros, sárga, kék, lila), és a térképen jel is mutatja őket. */
 :root{--z-vedett:#C0392B;--z-vedett2:#E8907F;--z-1:#2E8B57;--z-2:#D9A400;--z-3:#23408E;--z-4:#7D3C98;--z-x:#666;
-  --t-viz:#C9DAEC;--t-zold:#DDE8D3;--t-epulet:#E3E1DA;--t-epulet-vonal:#D2CFC6;--t-vasut:#9A9A94;--t-parkolo:#EDEAF4;--t-parkolo-vonal:#4F5B93;--t-utca:#C9C9C2;--t-szoveg:#4A4A46}
+  --t-viz:#C9DAEC;--t-zold:#DDE8D3;--t-epulet:#E3E1DA;--t-epulet-vonal:#D2CFC6;--t-vasut:#9A9A94;--t-parkolo:#EDEAF4;--t-parkolo-vonal:#4F5B93;--t-utca:#C9C9C2;--t-szoveg:#4A4A46;--t-hatar:#9A8F7A}
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){--z-3:#5B7BD6;--t-viz:#1E2D44;--t-zold:#1F2A22;--t-epulet:#2A2C33;--t-epulet-vonal:#33363F;--t-vasut:#6C6C68;--t-parkolo:#2B2838;--t-utca:#3D4049;--t-szoveg:#C9C9C2}
 }

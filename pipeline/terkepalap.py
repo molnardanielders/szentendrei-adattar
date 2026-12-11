@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: EUPL-1.2
-"""Alaptérkép a szentendrei.hu térképeihez, külső térképszolgáltató nélkül: a belváros és környéke
-vízfelületei (Duna), épületei, zöldterületei és vasútja, valamint a parkolók és a parkolójegy-automaták az
+"""Alaptérkép a szentendrei.hu térképeihez, külső térképszolgáltató nélkül: az egész város (a közigazgatási
+határon belül) vízfelületei (Duna), épületei, zöldterületei és vasútja, valamint a parkolók és a parkolójegy-automaták az
 OpenStreetMapből, egyetlen GeoJSON-fájlban, amelyet a saját szerverünk szolgál ki.
 
 Miért nem csempés térkép (tile): a külső csempeszolgáltató minden látogatót látna, a saját csempeszerver pedig
-külön szolgáltatás. A belváros egy-két MB-os vektoradat; a böngésző rajzolja ki (Leaflet), világos és sötét
+külön szolgáltatás. Az egész város néhány MB vektoradat (tömörítve kb. egy MB); a böngésző rajzolja ki (Leaflet), világos és sötét
 színekkel, és az utcarétegünkkel (kozteruletek) együtt teljes alaptérképet ad.
 
 Az OpenStreetMapet kímélve hetente legfeljebb egyszer kérdezzük le (Overpass API), egyetlen kéréssel.
@@ -23,28 +23,35 @@ from shapely.ops import linemerge, polygonize, unary_union
 from .common import ADATOK, SITE_API, ellenorzes_rogzit, log, read_json, setup_logging, write_json
 from .kozteruletek import osm_letolt
 
-DEL, NYUGAT, ESZAK, KELET = 47.650, 19.055, 47.683, 19.098  # a belváros és a parkolási zónák környéke
+# Az egész város (a közigazgatási határon belül), és a Duna a város mentén. A keret csak a határon átnyúló
+# sokszögeket (a Duna, nagy erdők) vágja le; a határt magát is kirajzoljuk.
+DEL, NYUGAT, ESZAK, KELET = 47.600, 18.920, 47.745, 19.125
 KERET = box(NYUGAT, DEL, KELET, ESZAK)
-LEKERDEZES = f"""[out:json][timeout:240][bbox:{DEL},{NYUGAT},{ESZAK},{KELET}];
+LEKERDEZES = f"""[out:json][timeout:300];
+area["boundary"="administrative"]["admin_level"="8"]["name"="Szentendre"]->.a;
 (
-  way["building"]; relation["building"];
-  way["natural"="water"]; relation["natural"="water"];
-  way["waterway"="riverbank"]; relation["waterway"="riverbank"];
-  way["landuse"~"^(grass|forest|meadow|recreation_ground|cemetery|allotments|vineyard|orchard)$"];
-  way["leisure"~"^(park|garden|pitch|playground)$"];
-  way["natural"~"^(wood|scrub|grassland)$"];
-  way["railway"~"^(rail|light_rail)$"];
-  way["amenity"="parking"]; relation["amenity"="parking"];
-  node["vending"="parking_tickets"];
+  way(area.a)["building"]; relation(area.a)["building"];
+  way(area.a)["natural"="water"]; relation(area.a)["natural"="water"];
+  way(area.a)["waterway"="riverbank"]; relation(area.a)["waterway"="riverbank"];
+  way(area.a)["landuse"~"^(grass|forest|meadow|recreation_ground|cemetery|allotments|vineyard|orchard)$"];
+  way(area.a)["leisure"~"^(park|garden|pitch|playground)$"];
+  way(area.a)["natural"~"^(wood|scrub|grassland)$"];
+  way(area.a)["railway"~"^(rail|light_rail)$"];
+  way(area.a)["amenity"="parking"]; relation(area.a)["amenity"="parking"];
+  node(area.a)["vending"="parking_tickets"];
+  relation["boundary"="administrative"]["admin_level"="8"]["name"="Szentendre"];
 );
 out geom;"""
 NYERS = ADATOK / "terkepalap" / "osm.json"
 KIMENET = SITE_API / "terkepalap.json"
 FRISSITES_NAP = 7
 EGYSZERUSITES = 0.000008  # kb. 0,6–0,9 m: a képernyőn nem látszik, a fájlt harmadára csökkenti
+HATAR_EGYSZERUSITES = 0.00005  # a városhatár vonala: kb. 4–5 m elég
 
 
 def fajta(t: dict) -> str | None:
+    if t.get("boundary") == "administrative":
+        return "hatar"
     if "building" in t:
         return "epulet"
     if t.get("natural") == "water" or t.get("waterway") == "riverbank":
@@ -85,7 +92,7 @@ def _sokszog(e: dict) -> Polygon | MultiPolygon | None:
 def feldolgoz(osm: dict, utcak: dict | None = None) -> dict:
     """osm: az alaptérkép nyers Overpass-válasza; utcak: a közterület-lépés OSM-adata (pipeline.kozteruletek), ebből
     lesznek az utcavonalak névvel (külön lekérdezés nélkül)."""
-    jellemzok = []
+    jellemzok, varos_keret = [], None
     for w in (utcak or {}).get("elements", []):
         g = w.get("geometry") or []
         if len(g) < 2 or not (w.get("tags") or {}).get("name"):
@@ -110,7 +117,10 @@ def feldolgoz(osm: dict, utcak: dict | None = None) -> dict:
         g = g.intersection(KERET)
         if g.is_empty:
             continue
-        if f != "automata":
+        if f == "hatar":  # a város határa vonalként (a térkép kerete és a kitekintés korlátja ebből)
+            varos_keret = list(g.bounds)
+            g = g.boundary.simplify(HATAR_EGYSZERUSITES)
+        elif f != "automata":
             g = g.simplify(EGYSZERUSITES, preserve_topology=True)
         tul = {"f": f}
         if f == "parkolo":
@@ -118,11 +128,12 @@ def feldolgoz(osm: dict, utcak: dict | None = None) -> dict:
             tul["osm"] = f"{e['type']}/{e['id']}"
         jellemzok.append({"type": "Feature", "properties": tul, "geometry": _kerekit(mapping(g))})
     # rajzolási sorrend: víz, zöld, vasút, épület, parkoló, automata
-    sorrend = {"viz": 0, "zold": 1, "vasut": 2, "epulet": 3, "utca": 4, "parkolo": 5, "automata": 6}
+    sorrend = {"hatar": 0, "viz": 1, "zold": 2, "vasut": 3, "epulet": 4, "utca": 5, "parkolo": 6, "automata": 7}
     jellemzok.sort(key=lambda j: sorrend[j["properties"]["f"]])
     return {"type": "FeatureCollection", "licenc": "ODbL-1.0",
             "forras": "© OpenStreetMap-közreműködők (https://www.openstreetmap.org/copyright)",
-            "keret": [NYUGAT, DEL, KELET, ESZAK], "features": jellemzok}
+            "keret": [round(x, 5) for x in varos_keret] if varos_keret else [NYUGAT, DEL, KELET, ESZAK],
+            "features": jellemzok}
 
 
 def _kerekit(g: dict) -> dict:

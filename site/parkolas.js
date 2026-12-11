@@ -25,7 +25,11 @@
   function alapterkep(ta) {
     alap.forEach((r) => r.remove());
     const pane = "alap";
+    // Az alaptérkép vásznon (canvas) rajzolódik, a látható rész körül még két képernyőnyi ráhagyással: húzás közben
+    // így a szomszédos részek is látszanak, és a város sok ezer épülete sem lassítja a böngészőt.
+    const vaszon = L.canvas({pane, padding: 2});
     const stilus = {
+      hatar: () => ({color: css("--t-hatar"), weight: 2, dashArray: "8 5", fill: false}),
       viz: () => ({stroke: false, fillColor: css("--t-viz"), fillOpacity: 1}),
       zold: () => ({stroke: false, fillColor: css("--t-zold"), fillOpacity: 1}),
       vasut: () => ({color: css("--t-vasut"), weight: 2, dashArray: "6 4"}),
@@ -35,9 +39,9 @@
     const fv = (f) => ta.features.filter((x) => f(x.properties.f));
     const fo = (h) => ["primary", "secondary", "tertiary", "trunk"].includes(h);
     alap = [
-      L.geoJSON({type: "FeatureCollection", features: fv((f) => stilus[f])}, {pane, interactive: false, style: (x) => stilus[x.properties.f]()}),
-      L.geoJSON({type: "FeatureCollection", features: fv((f) => f === "utca")}, {pane, interactive: false, style: (x) => ({color: css("--surface"), weight: fo(x.properties.h) ? 7 : 4})}),
-      L.geoJSON({type: "FeatureCollection", features: fv((f) => f === "utca")}, {pane, interactive: false, style: (x) => ({color: css("--t-utca"), weight: fo(x.properties.h) ? 1.2 : 0.8})})
+      L.geoJSON({type: "FeatureCollection", features: fv((f) => stilus[f])}, {pane, renderer: vaszon, interactive: false, style: (x) => stilus[x.properties.f]()}),
+      L.geoJSON({type: "FeatureCollection", features: fv((f) => f === "utca")}, {pane, renderer: vaszon, interactive: false, style: (x) => ({color: css("--surface"), weight: fo(x.properties.h) ? 7 : 4})}),
+      L.geoJSON({type: "FeatureCollection", features: fv((f) => f === "utca")}, {pane, renderer: vaszon, interactive: false, style: (x) => ({color: css("--t-utca"), weight: fo(x.properties.h) ? 1.2 : 0.8})})
     ];
     alap.forEach((r) => r.addTo(terkep));
     // utcanevek: névenként a leghosszabb darab közepén, nagyobb nagyításnál
@@ -155,7 +159,8 @@
     if (!window.L || !$("pTerkep")) return;
     // Görgetéskor az oldal görögjön, ne a térkép nagyítson: az egérgörgős nagyítás csak a térképre kattintás után él,
     // és kikapcsol, ha az egér elhagyja a térképet.
-    terkep = L.map("pTerkep", {zoomControl: true, scrollWheelZoom: false}).setView([47.6655, 19.077], 16);
+    terkep = L.map("pTerkep", {zoomControl: true, scrollWheelZoom: false, minZoom: 12,
+                               renderer: L.svg({padding: 1})}).setView([47.6655, 19.077], 16);
     terkep.on("click focus", () => terkep.scrollWheelZoom.enable());
     terkep.on("mouseout blur", () => terkep.scrollWheelZoom.disable());
     terkep.attributionControl.setPrefix(false).addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>');
@@ -167,6 +172,10 @@
       const [z, ta] = await Promise.all(["/api/v1/parkolasi-zonak.json", "/api/v1/terkepalap.json"].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); })));
       adat = z;
       aktiv = adat.rendeletek.length - 1;  // alapból a legújabb (a kihirdetett új rendelet)
+      if (ta.keret) {  // a város határán túlra ne lehessen elkalandozni (egy kis ráhagyással)
+        const [ny, d, k, e] = ta.keret;
+        terkep.setMaxBounds(L.latLngBounds([d, ny], [e, k]).pad(0.15));
+      }
       alapterkep(ta);
       kapcsolo();
       rajzol();

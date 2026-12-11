@@ -7,6 +7,7 @@ Az adat napi változásai nem verziók: azok a git-történetben látszanak („
 a futások gépi naplója pedig a `futasok/` mappában – mindkettő a külön [szentendrei-adatok](https://github.com/molnardanielders/szentendrei-adatok) tárolóban.
 
 ## 0.4.0 – fejlesztés alatt (adatigénylés)
+- Parkolás, térkép: az alaptérkép az egész várost lefedi (a közigazgatási határon belül, a határvonallal), nem csak a belvárost; a térkép a város határán túlra nem engedi elkalandozni. Húzás közben a térkép szomszédos részei is látszanak (az alaptérkép vásznon, a látható rész körül két képernyőnyi ráhagyással rajzolódik), és a sok ezer épület sem lassítja a böngészőt.
 - Javítva (Parkolás): görgetéskor a térkép rétegei a ragadós fejléc fölé kerültek; a térkép mostantól saját rétegrendben van. Az egérgörgő az oldalt görgeti, a térképet csak rákattintás után nagyítja (eddig az oldal görgetése helyett a térkép kicsinyedett).
 - Új: saját alaptérkép (`pipeline/terkepalap.py`, `api/v1/terkepalap.json`, ODbL): a belváros vize (Duna, szigetekkel), épületei, zöldterületei, vasútja, parkolói és parkolójegy-automatái az OpenStreetMapből, hetente frissítve, külső térképszolgáltató nélkül. Új függőség: shapely, a NumPy 2.2.6-ra rögzítve (a szerver virtuális processzorán az újabb NumPy nem fut). Az alaptérkép tömör JSON (1,5 MB a behúzott 4,6 MB helyett).
 - Forrásfigyelő: tartalomfigyelés tetszőleges oldalra, saját teendővel (`TARTALOM_FIGYELT`); elsőként a Szentendrei Rendészet parkolási díjak és zónák oldala, amely várhatóan januárban frissül a 31/2026. rendelethez.
