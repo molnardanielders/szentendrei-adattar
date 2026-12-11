@@ -275,6 +275,11 @@ def gyujtok_gondjai(futas: dict, gondok: dict[str, str], esemenyek: list[str]) -
         gondok["mappa:hatarozatok"] = (f"Nem találom a határozatok teljes szövegének mappáját ezekben az évfolyamokban: "
                                        f"{', '.join(hat['mappa_nincs'])} (a korábbi linkek megmaradtak). Megváltozott a "
                                        f"szentendre.hu évfolyamoldala?")
+    if isinstance(hat, dict) and hat.get("nincs_kozzeteve_db"):
+        gondok["kozzetetel:hatarozatok"] = (
+            f"{hat['nincs_kozzeteve_db']} képviselő-testületi határozatnak a város közli a címét, de a szövegét legalább "
+            f"{hatarozatok.KOZZETETEL_TURELEM} napja nem tette fel a fájlmegosztóra, pl. {', '.join(hat['nincs_kozzeteve'][:10])}. "
+            f"Ezek a közérdekű adatigénylés jelöltjei; a teljes lista: a határozatok adatában a „nincs_kozzeteve_ota” mező.")
     for lepes in ("hulladeknaptar", "parkolasi_zonak"):  # a lépések maguk fogalmazzák meg a gondjaikat
         e = (futas or {}).get("lepesek", {}).get(lepes)
         if isinstance(e, dict):

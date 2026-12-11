@@ -104,3 +104,29 @@ def test_mappa_nelkul_a_regi_linkek_megmaradnak(monkeypatch, tmp_path):
     e = h.run()
     assert e["mappa_nincs"] == ["2026"]
     assert json.loads((tmp_path / "hatarozatok" / "2026.json").read_text())[0]["url"] == "https://x/028.pdf"
+
+
+def test_nem_kozzetett_hatarozat_elso_eszlelese_megmarad():
+    import datetime
+    regi = {"hatarozat-2026-012": {"nincs_kozzeteve_ota": "2026-10-01"}}
+    tetelek = [{"id": "hatarozat-2026-012", "szam": "12/2026", "url": ""},
+               {"id": "hatarozat-2026-190", "szam": "190/2026", "url": ""},
+               {"id": "hatarozat-2026-028", "szam": "28/2026", "url": "https://x/028.pdf", "nincs_kozzeteve_ota": "2026-12-01"}]
+    h.kozzetetel_jelol(tetelek, regi, "2026-12-11")
+    assert tetelek[0]["nincs_kozzeteve_ota"] == "2026-10-01"  # a korábbi első észlelés marad
+    assert tetelek[1]["nincs_kozzeteve_ota"] == "2026-12-11"  # most láttuk először fájl nélkül
+    assert "nincs_kozzeteve_ota" not in tetelek[2]  # feltöltötték: a jelzés lekerül
+    # Csak a türelmi idő után számít nem közzétettnek (a friss döntéseket később töltik fel).
+    assert h.nem_kozzetettek(tetelek, datetime.date(2026, 12, 11)) == ["12/2026"]
+    assert h.nem_kozzetettek(tetelek, datetime.date(2027, 1, 10)) == ["12/2026", "190/2026"]
+    # Egy régi évfolyam fájl nélküli határozata az első észlelés napján is számít (nem feltöltési késés).
+    regi_ev = [{"id": "hatarozat-2017-003", "szam": "3/2017", "url": "", "nincs_kozzeteve_ota": "2026-12-11"}]
+    assert h.nem_kozzetettek(regi_ev, datetime.date(2026, 12, 11)) == ["3/2017"]
+
+
+def test_nem_kozzetettek_riasztasa():
+    from pipeline import forrasfigyelo as ff
+    gondok, esem = {}, []
+    ff.gyujtok_gondjai({"lepesek": {"hatarozatok": {"nincs_kozzeteve_db": 2, "nincs_kozzeteve": ["12/2026", "5/2025"]}}},
+                       gondok, esem)
+    assert "12/2026, 5/2025" in gondok["kozzetetel:hatarozatok"] and "adatigénylés" in gondok["kozzetetel:hatarozatok"]
