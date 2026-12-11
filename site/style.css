@@ -363,3 +363,31 @@ i.p-jm-szagg{background:repeating-linear-gradient(90deg,var(--muted) 0 7px,trans
 .leaflet-tooltip.p-unev{background:transparent;border:0;box-shadow:none;color:var(--t-szoveg);font:600 11px/1 "Public Sans",system-ui,sans-serif;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg);padding:0;white-space:nowrap}
 .leaflet-tooltip.p-unev::before{display:none}
 .parkolas .leaflet-popup-content{font-size:14.5px;line-height:1.45}
+
+/* --- Javítás (/javitas) -------------------------------------------------------------------------------------- */
+:root{--j-fo:#C0392B;--j-alt:#7D3C98;--j-hatar:#D9A400;--j-pont:#23408E}
+.j-adatvedelem{font-size:14.5px;color:var(--muted)}
+.j-tetel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:18px 0}
+.j-tetel h2{font-size:19px;margin:0 0 4px;display:flex;gap:8px;align-items:center}
+.j-szam{display:inline-grid;place-items:center;flex:0 0 28px;height:28px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:14px}
+.j-sor{color:var(--muted);font-size:14px;margin:0 0 6px}
+.j-terkep{position:relative;z-index:0;isolation:isolate;height:340px;border:1px solid var(--line);border-radius:10px;margin:10px 0;background:var(--bg)}
+.j-terkep.leaflet-container{background:var(--bg);font:inherit}
+.j-jelmagy{list-style:none;padding:0;margin:6px 0 12px;font-size:14.5px}
+.j-jelmagy li{display:flex;gap:8px;align-items:flex-start;margin:4px 0}
+.j-jelmagy i{flex:0 0 22px;height:10px;border-radius:3px;margin-top:7px}
+.j-jelmagy i.j-fo{background:var(--j-fo)}
+.j-jelmagy i.j-alt{background:repeating-linear-gradient(90deg,var(--j-alt) 0 6px,transparent 6px 9px)}
+.j-jelmagy i.j-hatar{background:var(--j-hatar)}
+.j-jelmagy i.j-pont{flex:0 0 12px;height:12px;border-radius:50%;background:var(--j-pont);margin:5px 5px 0}
+.j-urlap fieldset{border:0;padding:0;margin:0 0 10px}
+.j-urlap legend{font-weight:600;margin-bottom:4px}
+.j-urlap fieldset label{display:block;margin:3px 0}
+.j-blokk{display:block;margin:8px 0;font-size:14.5px}
+.j-blokk textarea,.j-blokk input{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:8px 10px;font:inherit}
+.j-hozza{display:block;font-size:14px;margin:6px 0 10px}
+.j-csapda{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.j-gombok{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.j-allapot{font-size:14.5px}
+.p-javitas{margin:16px 0}
+.p-javitas .btn{display:inline-block;text-decoration:none}

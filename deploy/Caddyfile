@@ -6,15 +6,20 @@ szentendrei.hu {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
-		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# helymeghatározás csak a saját oldalnak (a parkolási térkép „Hol vagyok?” gombja), kamera és mikrofon semminek
+		Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
 	}
 
 	# API: az élő végpontok a Python-alkalmazáshoz mennek, a statikus JSON a külön adattárolóból
 	# (szentendrei-adatok klónja: /srv/szentendrei/adatok/api/v1/...).
 	handle /api/* {
 		header Access-Control-Allow-Origin *
-		@elo path /api/v1/kereses* /api/v1/kerdes /api/v1/kerdes/* /api/v1/szakerto /api/v1/docs* /api/v1/openapi.json
+		@elo path /api/v1/kereses* /api/v1/kerdes /api/v1/kerdes/* /api/v1/szakerto /api/v1/javaslat /api/v1/docs* /api/v1/openapi.json
 		handle @elo {
+			# a kérdés, a jelentkezés és a javaslat kis szöveg: nagyobb kérést el sem fogadunk
+			request_body {
+				max_size 64KB
+			}
 			reverse_proxy 127.0.0.1:8000
 		}
 		handle {

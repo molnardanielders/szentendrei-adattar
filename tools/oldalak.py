@@ -71,6 +71,7 @@ LABLEC = """<footer><div class="wrap">
     <a href="/adatforrasok">Adatforrások</a>
     <a href="/nyilt-adat">Nyílt adat és API</a>
     <a href="/parkolas">Parkolás</a>
+    <a href="/javitas">Javítás</a>
     <a href="/celok">Célok</a>
     <a href="/adatkezeles">Adatkezelés</a>
     <a href="/impresszum">Impresszum</a>
@@ -90,6 +91,7 @@ PARKOLAS_FEJ = """<link rel="stylesheet" href="/vendor/leaflet-1.9.4/leaflet.css
 <script src="/vendor/leaflet-1.9.4/leaflet.js" defer></script>
 <script src="/parkolas.js" defer></script>
 """
+JAVITAS_FEJ = PARKOLAS_FEJ.replace("/parkolas.js", "/javitas.js")
 
 
 def lap(cim: str, leiras: str, tartalom: str, utvonal: str = "/", indexelheto: bool = True, fej: str = "") -> str:
@@ -264,6 +266,7 @@ OLDALAK = {
       <tr><td>A „Kísérleti oldal” ablakban hozott döntése (mindent elfogadott, vagy MI nélkül használja), a saját böngészőjében</td><td>Hogy ne kérdezzük meg minden oldalon újra, és MI nélküli módban ne jelenjen meg az MI-kereső; a szerverre nem jut el</td><td>Amíg a böngészőben nem törli</td></tr>
       <tr><td>A választott MI-modell, a saját böngészőjében</td><td>Az Ön kérésére jegyezzük meg, hogy legközelebb is az legyen kiválasztva; a szerverre csak a kérdéssel együtt jut el</td><td>Amíg a böngészőben nem törli</td></tr>
       <tr><td>Az MI-kereső napi költsége (összeg és a kérdések száma naponta)</td><td>A költségkeret betartása; személyes adatot nem tartalmaz</td><td>Az elszámoláshoz szükséges ideig</td></tr>
+      <tr><td>Javítási javaslat a <a href="/javitas">Javítás</a> oldalon: a választott lehetőség, a megjegyzés, a térképen jelölt pont, és ha választ kér, az e-mail-címe</td><td>A térképek pontosítása; a szerver a javaslatot e-mailben továbbítja nekünk, és nem tárolja. Az e-mail-címet csak a válaszhoz használjuk, az Ön hozzájárulásával (GDPR 6. cikk (1) a), amelyet bármikor visszavonhat. A visszaélések kivédésére az IP-címét csak a memóriában számoljuk (hány javaslat érkezett), sehová nem írjuk</td><td>A levél a postafiókunkban a javaslat feldolgozása után legfeljebb egy évig; az IP-alapú számláló legfeljebb egy napig, a memóriában</td></tr>
       <tr><td>A választott megjelenés (téma, betűméret, kocka és jogász mód), a saját böngészőjében</td><td>A kérésére jegyezzük meg; a szerverre nem jut el</td><td>Amíg a böngészőben nem törli</td></tr>
     </tbody>
   </table></div>
@@ -385,7 +388,17 @@ OLDALAK["parkolas.html"] = ("Parkolási zónák", "Szentendre parkolási zónái
   <div class="p-figy" id="pFigyelmeztetes"></div>
   <details class="p-lista" id="pValtozas" hidden><summary></summary><ul></ul></details>
   <details class="p-lista" id="pKezi"><summary></summary><ul></ul></details>
+  <p class="p-javitas"><a class="btn masodlagos" href="/javitas">Hibát lát, vagy tudja, hol van egy hiányzó tétel? Segítsen javítani</a></p>
   <p class="p-forras">Térképadat: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-közreműködők</a> (ODbL). A zónák besorolása a rendelet 1. mellékletéből, gépi feldolgozással; a területeket a zóna utcáiból számoljuk. Letölthető: <a href="/api/v1/parkolasi-zonak.json">parkolasi-zonak.json</a>, <a href="/api/v1/terkepalap.json">terkepalap.json</a> (ODbL).</p>
+</div>""")
+
+OLDALAK["javitas.html"] = ("Javítás", "Segítsen pontosítani a szentendrei.hu térképeit: a parkolási zónatérkép bizonytalan tételei, térképpel és javaslatküldéssel.", """<div class="wrap page javitas">
+  <h1>Javítás</h1>
+  <p>A térképeinket a város rendeleteiből gép rajzolja az OpenStreetMap utcáira. Ahol a rendelet és a térkép nem egyezik, vagy a hely nem egyértelmű, ott a helyismeretére van szükségünk.</p>
+  <p class="alcim" id="jOsszegzes">A tételek betöltése…</p>
+  <p class="j-adatvedelem">A javaslatot e-mailben kapjuk meg; a szerver nem tárolja. E-mail-címet csak akkor adjon meg, ha választ kér. Részletek: <a href="/adatkezeles">adatkezelés</a>.</p>
+  <div id="jTetelek"></div>
+  <p class="p-forras">Térképadat: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-közreműködők</a> (ODbL). Ha valami az OpenStreetMapben hiányzik vagy hibás, azt ott is javíthatja: <a href="https://www.openstreetmap.org/">openstreetmap.org</a>.</p>
 </div>""")
 
 _c, _l, _t = OLDALAK["adatforrasok.html"]
@@ -445,7 +458,7 @@ if __name__ == "__main__":
     for nev, (cim, leiras, tartalom) in OLDALAK.items():
         utvonal = UTVONAL.get(nev, "/" + nev.removesuffix(".html"))
         (SITE / nev).parent.mkdir(parents=True, exist_ok=True)
-        fej = PARKOLAS_FEJ if nev == "parkolas.html" else ""
+        fej = {"parkolas.html": PARKOLAS_FEJ, "javitas.html": JAVITAS_FEJ}.get(nev, "")
         (SITE / nev).write_text(lap(cim, leiras, tartalom, utvonal, nev != "404.html", fej), encoding="utf-8")
         if nev not in ("404.html", "adattar/index.html"):
             terkep.append(f"  <url><loc>{ALAP}{utvonal}</loc></url>")

@@ -18,6 +18,7 @@ Licenc: a vonalak OpenStreetMap-adatból készülnek (ODbL), a besorolás a rend
 import difflib
 import heapq
 import math
+import pathlib
 import re
 from collections import defaultdict
 
@@ -306,6 +307,60 @@ def _kerekit(g: dict) -> dict:
     return {"type": g["type"], "coordinates": r(g["coordinates"])}
 
 
+JAVITAS_FORRAS = "parkolasi-zonak-javitas.json"
+
+
+def jelolt_geometria(j: dict, utcak: Utcak, parkolok: dict) -> dict | None:
+    """Egy jelölt (OSM-parkoló, egész utca vagy utcaszakasz) GeoJSON-geometriája, vagy None, ha nincs a térképen."""
+    if "osm" in j:
+        f = parkolok.get(j["osm"])
+        return f["geometry"] if f else None
+    if "utca" in j and j["utca"] in utcak.utak:
+        return {"type": "MultiLineString", "coordinates": [[[round(lo, 6), round(la, 6)] for la, lo in v]
+                                                           for v in utcak.vonalak(j["utca"])]}
+    if "szakasz" in j and all(k in utcak.utak for k in j["szakasz"]):
+        v = utcak.szakasz(*j["szakasz"])
+        return {"type": "MultiLineString", "coordinates": [[[round(lo, 6), round(la, 6)] for la, lo in v]]} if v else None
+    return None
+
+
+def javitas(rendeletek: list[dict], utcak: Utcak, parkolok: dict, kezi_forras: dict) -> list[dict]:
+    """A /javitas oldal tételei: a kézzel összegyűjtött bizonytalan tételek a jelöltjeikkel, és a legújabb rendelet
+    minden további, gépileg nem rajzolható sora („Hol van? Jelölje a térképen.”). Az elfogadott jelölteket
+    (elfogadva: a jelölt sorszáma) a zónatérképbe is berajzoljuk, és a sor kikerül a kézi tételek közül."""
+    tetelek, lefedett = [], set()
+    for t in kezi_forras.get("tetelek", []):
+        jeloltek = []
+        for j in t.get("jeloltek", []):
+            g = jelolt_geometria(j, utcak, parkolok)
+            if g:
+                jeloltek.append({"type": "Feature", "properties": {"cim": j.get("cim", ""), "tipus": j.get("tipus", "alt")},
+                                 "geometry": g})
+        lefedett.update((t["rendelet"], s) for s in t.get("sorok", []))
+        r = next((r for r in rendeletek if r["rendelet"] == t["rendelet"]), None)
+        if r is not None and isinstance(t.get("elfogadva"), int) and t["elfogadva"] < len(t.get("jeloltek", [])):
+            g = jelolt_geometria(t["jeloltek"][t["elfogadva"]], utcak, parkolok)
+            for k in [k for k in r["kezi"] if k["sor"] in t.get("sorok", [])]:
+                r["kezi"].remove(k)
+                if g:
+                    r["features"].append({"type": "Feature", "geometry": g, "properties": {
+                        **{x: k[x] for x in ("sor", "zona", "szoveg", "megjegyzes")}, "hely": t["cim"],
+                        "allapot": "kezi_elfogadva", "egyeztetes": "kézzel azonosítva"}})
+            continue  # tisztázva: nem kérünk hozzá segítséget
+        tetelek.append({"id": t["id"], "rendelet": t["rendelet"], "sorok": t.get("sorok", []), "cim": t["cim"],
+                        "kerdes": t["kerdes"], "jeloltek": jeloltek})
+    if rendeletek:
+        r = rendeletek[-1]  # a legújabb (a kihirdetett új) rendelet többi kézi sora
+        for k in r["kezi"]:
+            if (r["rendelet"], k["sor"]) in lefedett:
+                continue
+            tetelek.append({"id": f"sor-{r['rendelet'].split('/')[0]}-{k['sor'].split('.')[0]}", "rendelet": r["rendelet"],
+                            "sorok": [k["sor"]], "cim": k.get("hely") or k["szoveg"],
+                            "kerdes": f"A rendelet szövege: „{k['szoveg']}”. A gép nem tudta a térképre tenni ({k['ok']}). "
+                                      "Hol van? Jelölje a térképen, és írja le röviden.", "jeloltek": []})
+    return tetelek
+
+
 def run(ma: str | None = None) -> dict:
     """A figyelembe veendő parkolási rendelet(ek) zónái (a régi és a kihirdetett új, a hatálybalépés napjáig mindkettő)
     → <adattár>/api/v1/parkolasi-zonak.json. A melléklet sorai az adatbázisból, az utcák a heti OSM-letöltésből."""
@@ -338,7 +393,14 @@ def run(ma: str | None = None) -> dict:
         if szam not in ZONA_INFO:
             gondok[f"parkolasi_zonak:info:{szam}"] = (f"A {szam} parkolási rendelethez nincs díj- és időleírás a "
                                                       "zónatérképen (pipeline/parkolasi_zonak.py, ZONA_INFO).")
-    valtozott = write_json(SITE_API / KIMENET, {"rendeletek": rendeletek,
+    parkolok = {f["properties"].get("osm"): f for f in (read_json(SITE_API / "terkepalap.json") or {}).get("features", [])
+                if f["properties"].get("f") == "parkolo"}
+    kezi_forras = read_json(pathlib.Path(__file__).parent / "forrasok" / JAVITAS_FORRAS) or {}
+    javitando = javitas(rendeletek, utcak, parkolok, kezi_forras)
+    for gj in rendeletek:  # az elfogadott kézi tételek után frissítjük a területeket is
+        gj["teruletek"] = teruletek(gj)
+        osszesites[gj["rendelet"]] = {"rajzolt": len(gj["features"]), "kezi": len(gj["kezi"])}
+    valtozott = write_json(SITE_API / KIMENET, {"rendeletek": rendeletek, "javitas": javitando,
                                                "licenc": "Vonalak és területek: ODbL-1.0 (© OpenStreetMap-közreműködők); "
                                                          "besorolás: a rendelet 1. melléklete"}, tomor=True)
     ellenorzes_rogzit("parkolasi_zonak", {"forras": "parkolási rendelet 1. melléklete + OpenStreetMap", **{

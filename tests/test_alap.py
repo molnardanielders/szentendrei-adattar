@@ -769,3 +769,42 @@ def test_overpass_hibauzenet_kiolvasasa():
                                         "/opt/osm/db//osm3s_osm_base Unix_Socket::7")
     assert overpass_hiba(502, "# 502 Gateway Timeout\nThis Overpass API server is currently at capacity.").startswith(
         "HTTP 502: # 502 Gateway Timeout This Overpass API server is currently at capacity.")
+
+
+def test_javaslat_vegpont(tmp_path, monkeypatch):
+    """Javítási javaslat: ellenőrzés, csapda, korlát; a levél a projektnek megy, tárolás nincs."""
+    import api.app as a
+    from pipeline import common
+    (tmp_path / "parkolasi-zonak.json").write_text(json.dumps({"javitas": [
+        {"id": "postas", "rendelet": "31/2026.", "sorok": ["86. sor"], "cim": "Postás parkoló", "kerdes": "?", "jeloltek": []}]}),
+        encoding="utf-8")
+    monkeypatch.setattr(common, "SITE_API", tmp_path)
+    elkuldott = []
+    monkeypatch.setattr(a, "javaslat_kuld", lambda targy, szoveg, valaszcim="": elkuldott.append((targy, szoveg, valaszcim)) or True)
+    monkeypatch.setattr(a, "_javaslatok", __import__("collections").defaultdict(__import__("collections").deque))
+    monkeypatch.setattr(a, "_javaslat_nap", ["", 0])
+    c = TestClient(a.app)
+    alap = {"tetel": "postas", "valasz": "Fizetős parkoló a Duna korzó déli részén", "kitoltve_mp": 20}
+    r = c.post("/api/v1/javaslat", json=alap | {"pont": [47.6608, 19.0792], "szoveg": "Ez az,\x07 a strand mellett."})
+    assert r.status_code == 200 and len(elkuldott) == 1
+    targy, szoveg, valaszcim = elkuldott[0]
+    assert targy == "[szentendrei.hu javítás] Postás parkoló" and valaszcim == ""
+    assert "Ez az, a strand mellett." in szoveg and "openstreetmap.org/?mlat=47.660800" in szoveg and "\x07" not in szoveg
+    assert c.post("/api/v1/javaslat", json=alap | {"tetel": "nincs-ilyen"}).status_code == 422
+    assert c.post("/api/v1/javaslat", json=alap | {"email": "valaki@pelda.hu"}).status_code == 422  # hozzájárulás nélkül
+    assert c.post("/api/v1/javaslat", json=alap | {"pont": [48.5, 19.0]}).status_code == 422  # Szentendrén kívül
+    assert c.post("/api/v1/javaslat", json={"tetel": "postas", "kitoltve_mp": 20}).status_code == 422  # üres
+    assert c.post("/api/v1/javaslat", json=alap).status_code == 429  # a hibás kérések is számítanak a korlátba
+    monkeypatch.setattr(a, "_javaslatok", __import__("collections").defaultdict(__import__("collections").deque))
+    r = c.post("/api/v1/javaslat", json=alap | {"email": "valaki@pelda.hu", "hozzajarulas": True})
+    assert r.status_code == 200 and elkuldott[-1][2] == "valaki@pelda.hu"
+    n = len(elkuldott)
+    assert c.post("/api/v1/javaslat", json=alap | {"weboldal": "spam"}).json()["ok"] and len(elkuldott) == n  # csapda
+    assert c.post("/api/v1/javaslat", json=alap | {"kitoltve_mp": 1}).json()["ok"] and len(elkuldott) == n  # túl gyors
+    for _ in range(2):
+        assert c.post("/api/v1/javaslat", json=alap).status_code == 200
+    assert c.post("/api/v1/javaslat", json=alap).status_code == 429  # óránként legfeljebb öt
+    monkeypatch.setattr(a, "_javaslatok", __import__("collections").defaultdict(__import__("collections").deque))
+    monkeypatch.setattr(a, "javaslat_kuld", lambda *x, **k: False)
+    r = c.post("/api/v1/javaslat", json=alap)
+    assert r.status_code == 503 and "johogy@szentendrei.hu" in r.json()["detail"]  # nem ment el: nem mondjuk, hogy igen

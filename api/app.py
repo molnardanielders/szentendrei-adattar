@@ -667,3 +667,123 @@ def szakerto(j: Jelentkezes, request: Request):
     con.commit()
     con.close()
     return {"ok": True, "uzenet": "Köszönjük a jelentkezést! Jóváhagyás után e-mailben jelentkezünk."}
+
+
+# --- javítási javaslat a térképekhez (/javitas) ------------------------------------------------------------------
+# Egy beküldés = egy e-mail a projektnek (JAVASLAT_CIMZETT, alapból johogy@szentendrei.hu). A szerver semmit nem tárol:
+# se a javaslatot, se az IP-címet (a korlát csak a memóriában számol). Külső szolgáltató (captcha) nincs; a robotok ellen
+# rejtett csapdamező, a kitöltés idejének ellenőrzése, látogatónkénti és napi összesített korlát.
+
+JAVASLAT_PER_ORA, JAVASLAT_PER_NAP, JAVASLAT_OSSZES_NAP = 5, 20, 300
+_javaslatok: dict[str, deque] = defaultdict(deque)
+_javaslat_nap: list = ["", 0]
+_VEZERLO = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+
+class Javaslat(BaseModel):
+    tetel: str = Field(min_length=1, max_length=80, pattern=r"^[a-z0-9-]+$")
+    valasz: str = Field(default="", max_length=300)
+    szoveg: str = Field(default="", max_length=1500)
+    pont: list[float] | None = Field(default=None, min_length=2, max_length=2)
+    email: str = Field(default="", max_length=200)
+    hozzajarulas: bool = False
+    kitoltve_mp: int = Field(default=0, ge=0, le=86400 * 7)
+    weboldal: str = ""  # csapda a robotoknak: ember nem tölti ki (rejtett mező)
+
+
+def javaslat_korlat(ip: str) -> None:
+    most = time.monotonic()
+    q = _javaslatok[ip]
+    while q and most - q[0] > 3600:
+        q.popleft()
+    if len(q) >= JAVASLAT_PER_ORA:
+        raise HTTPException(429, "Egy órán belül legfeljebb öt javaslatot küldhet. Kérjük, próbálja később.")
+    nap = time.strftime("%Y-%m-%d")
+    if _javaslat_nap[0] != nap:
+        _javaslat_nap[:] = [nap, 0]
+        if len(_javaslatok) > 50000:
+            _javaslatok.clear()
+    if _javaslat_nap[1] >= JAVASLAT_OSSZES_NAP:
+        raise HTTPException(429, "Ma már nagyon sok javaslat érkezett; kérjük, holnap küldje el.")
+    if sum(1 for t in q if most - t < 86400) >= JAVASLAT_PER_NAP:
+        raise HTTPException(429, "Mára elérte a javaslatok számának korlátját.")
+    q.append(most)
+    _javaslat_nap[1] += 1
+
+
+def _tiszta(s: str) -> str:
+    return _VEZERLO.sub("", s or "").strip()
+
+
+def javaslat_level(j: Javaslat, tetel: dict) -> tuple[str, str]:
+    """A levél tárgya és szövege (sima szöveg; a beküldött tartalmat nem értelmezzük, csak továbbítjuk)."""
+    sorok = [f"Tétel: {tetel.get('cim', j.tetel)} ({tetel.get('rendelet', '')} {', '.join(tetel.get('sorok', []))})",
+             f"Azonosító: {j.tetel}", "", f"Válasz: {_tiszta(j.valasz) or '(nincs kiválasztva)'}", "",
+             "Megjegyzés:", _tiszta(j.szoveg) or "(nincs)", ""]
+    if j.pont:
+        lat, lon = j.pont
+        sorok += [f"Jelölt pont: {lat:.6f}, {lon:.6f}",
+                  f"  OpenStreetMap: https://www.openstreetmap.org/?mlat={lat:.6f}&mlon={lon:.6f}#map=19/{lat:.6f}/{lon:.6f}",
+                  f"  Google műholdkép: https://www.google.com/maps/@{lat:.6f},{lon:.6f},19z/data=!3m1!1e3", ""]
+    sorok += [f"Válaszcím: {_tiszta(j.email)}" if j.email else "Válaszcím: nincs (névtelen beküldés)", "",
+              "A szentendrei.hu /javitas oldaláról küldve. A szerver a javaslatot nem tárolja.",
+              "Ha a javaslat helyes: pipeline/forrasok/parkolasi-zonak-javitas.json, „elfogadva” mező."]
+    targy = " ".join(f"[szentendrei.hu javítás] {tetel.get('cim', j.tetel)}".split())[:180]
+    return targy, "\n".join(sorok)
+
+
+def javaslat_kuld(targy: str, szoveg: str, valaszcim: str = "") -> bool:
+    """SMTP-n elküldi a levelet; True: elküldve. A beállítás a riasztásé (/etc/szentendrei/env)."""
+    import smtplib
+    from email.message import EmailMessage
+    from email.utils import formatdate, make_msgid
+
+    from pipeline.riasztas import _env
+    cimzett = os.environ.get("JAVASLAT_CIMZETT", "johogy@szentendrei.hu")
+    felado = _env("FELADO") or os.environ.get("AI_EMAIL", "")
+    if os.environ.get("RIASZTAS_KULDES") != "1" or not felado or not _env("SMTP_HOST"):
+        return False
+    m = EmailMessage()
+    m["From"] = f"szentendrei.hu javítás <{felado}>"
+    m["To"] = cimzett
+    if valaszcim:
+        m["Reply-To"] = valaszcim
+    m["Subject"] = targy
+    m["Date"] = formatdate(localtime=True)
+    m["Message-ID"] = make_msgid(domain=felado.split("@")[-1])
+    m.set_content(szoveg)
+    try:
+        with smtplib.SMTP_SSL(_env("SMTP_HOST"), int(_env("SMTP_PORT", "465")), timeout=30) as s:
+            s.login(_env("SMTP_USER", felado), _env("SMTP_PASS"))
+            s.send_message(m)
+        return True
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger("szentendrei").error("A javaslat levele nem ment el: %s", e)
+        return False
+
+
+@app.post("/api/v1/javaslat")
+def javaslat(j: Javaslat, request: Request):
+    """Javítási javaslat a parkolási zónatérkép egy bizonytalan tételéhez; e-mailben megy a projektnek."""
+    from pipeline.common import SITE_API, read_json
+    javaslat_korlat(kliens_ip(request))
+    if j.weboldal or j.kitoltve_mp < 3:  # robot: úgy teszünk, mintha sikerült volna
+        return {"ok": True, "uzenet": "Köszönjük a javaslatot!"}
+    tetelek = {t["id"]: t for t in (read_json(SITE_API / "parkolasi-zonak.json") or {}).get("javitas", [])}
+    if j.tetel not in tetelek:
+        raise HTTPException(422, "Ismeretlen tétel. Kérjük, frissítse az oldalt.")
+    if not (_tiszta(j.valasz) or _tiszta(j.szoveg) or j.pont):
+        raise HTTPException(422, "Kérjük, válasszon egy lehetőséget, jelöljön a térképen, vagy írjon megjegyzést.")
+    if j.pont and not (47.55 <= j.pont[0] <= 47.80 and 18.85 <= j.pont[1] <= 19.20):
+        raise HTTPException(422, "A jelölt pont Szentendrén kívül esik.")
+    email = _tiszta(j.email)
+    if email:
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            raise HTTPException(422, "Az e-mail-cím formátuma nem jó.")
+        if not j.hozzajarulas:
+            raise HTTPException(422, "Ha választ kér, kérjük, járuljon hozzá, hogy az e-mail-címét erre használjuk.")
+    targy, szoveg = javaslat_level(j.model_copy(update={"email": email}), tetelek[j.tetel])
+    if not javaslat_kuld(targy, szoveg, email):
+        raise HTTPException(503, "A javaslatot most nem sikerült elküldeni. Kérjük, próbálja újra később, vagy írjon a "
+                                 "johogy@szentendrei.hu címre.")
+    return {"ok": True, "uzenet": "Köszönjük a javaslatot! Megkaptuk, és átnézzük."}
