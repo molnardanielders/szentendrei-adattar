@@ -757,3 +757,15 @@ def test_parkolasi_zonak_sorai_a_terkepen():
                     u, "29/2018.", "")
     t = pz.teruletek(gj)
     assert t["features"][0]["properties"]["zona"] == "II. parkolózóna" and t["features"][0]["geometry"]["type"] == "Polygon"
+
+
+def test_overpass_hibauzenet_kiolvasasa():
+    from pipeline.kozteruletek import overpass_hiba
+    html = ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN">\n<html><body>\n'
+            '<p>The data included in this document is from www.openstreetmap.org.</p>\n'
+            '<p><strong style="color:#FF0000">Error</strong>: runtime error: open64: 2 No such file or directory '
+            '/opt/osm/db//osm3s_osm_base Unix_Socket::7 </p>\n</body></html>')
+    assert overpass_hiba(200, html) == ("HTTP 200: Error : runtime error: open64: 2 No such file or directory "
+                                        "/opt/osm/db//osm3s_osm_base Unix_Socket::7")
+    assert overpass_hiba(502, "# 502 Gateway Timeout\nThis Overpass API server is currently at capacity.").startswith(
+        "HTTP 502: # 502 Gateway Timeout This Overpass API server is currently at capacity.")

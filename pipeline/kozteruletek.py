@@ -22,10 +22,12 @@ import requests
 
 from .common import ADATOK, DB_PATH, SITE_API, UA, ellenorzes_rogzit, log, read_json, setup_logging, write_json
 
-# Több nyilvános Overpass-szerver: ha az egyik telített vagy hibás, a következővel próbálkozunk.
+# Több nyilvános Overpass-szerver: ha az egyik telített vagy hibás, a következővel próbálkozunk. Az első kettő EU-s
+# és egymástól független üzemeltetésű (német, francia); a másik kettő közös háttérrel fut, egyszerre szokott kiesni.
 OVERPASS_URLOK = [u.strip() for u in os.environ.get(
-    "OVERPASS_URL", "https://overpass-api.de/api/interpreter,https://overpass.private.coffee/api/interpreter,"
-                    "https://overpass.kumi.systems/api/interpreter").split(",") if u.strip()]
+    "OVERPASS_URL", "https://overpass-api.de/api/interpreter,https://overpass.openstreetmap.fr/api/interpreter,"
+                    "https://overpass.private.coffee/api/interpreter,https://overpass.kumi.systems/api/interpreter"
+).split(",") if u.strip()]
 VARAKOZAS = [0, 60, 180]  # mp: fokozatosan növekvő várakozás körönként (a szerverek ezt kérik telítettségnél)
 FRISSITES_NAP = 7
 OSM_CACHE = ADATOK / "kozteruletek" / "osm.json"
@@ -123,6 +125,13 @@ def egyesit(osm: dict[str, dict], jegyzek: list[str]) -> list[dict]:
     return tetelek
 
 
+def overpass_hiba(status: int, szoveg: str) -> str:
+    """Az Overpass hibaválaszából a lényeg: a HTML-hibaoldal „Error: …” sora, vagy a szöveg eleje."""
+    tiszta = re.sub(r"<[^>]+>", " ", szoveg or "")
+    hibasor = next((" ".join(s.split()) for s in tiszta.splitlines() if re.search(r"\berror\b", s, re.I)), "")
+    return f"HTTP {status}: {hibasor or ' '.join(tiszta.split())[:200]}"
+
+
 def osm_letolt(lekerdezes: str = LEKERDEZES, mit: str = "a közterületek") -> dict:
     """Egyetlen lekérdezés; telítettség vagy hibás szerver esetén másik szerver, majd várakozás és újra."""
     hibak = []
@@ -135,7 +144,7 @@ def osm_letolt(lekerdezes: str = LEKERDEZES, mit: str = "a közterületek") -> d
             try:
                 r = requests.post(url, data={"data": lekerdezes}, headers={"User-Agent": UA}, timeout=300)
                 if r.status_code != 200 or "json" not in r.headers.get("Content-Type", ""):
-                    raise RuntimeError(f"HTTP {r.status_code}: {' '.join(r.text[:160].split())}")
+                    raise RuntimeError(overpass_hiba(r.status_code, r.text))
                 adat = r.json()
                 if not adat.get("elements"):
                     raise RuntimeError("üres válasz – a lekérdezés vagy a terület neve hibás lehet")

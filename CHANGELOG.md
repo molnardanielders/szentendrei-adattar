@@ -7,6 +7,7 @@ Az adat napi változásai nem verziók: azok a git-történetben látszanak („
 a futások gépi naplója pedig a `futasok/` mappában – mindkettő a külön [szentendrei-adatok](https://github.com/molnardanielders/szentendrei-adatok) tárolóban.
 
 ## 0.4.0 – fejlesztés alatt (adatigénylés)
+- OpenStreetMap-letöltés: új, független EU-s tartalékszerver (overpass.openstreetmap.fr) a német után; a két korábbi tartalék közös háttérrel fut, és 2026. december 11-én egyszerre esett ki. Hiba esetén a naplóba az Overpass tényleges hibaüzenete kerül (eddig a HTML-hibaoldal eleje).
 - Alaptérkép: ha a lekérdezés megváltozott, a régi letöltés nem számít frissnek; a napi futás minden éjjel újrapróbálja, amíg az új letöltés sikerül (eddig csak egy hét múlva próbálta volna). A naplóban az Overpass-letöltés már azt írja, mit tölt le (eddig mindig „közterületek”-et).
 - Parkolás, térkép: az alaptérkép az egész várost lefedi (a közigazgatási határon belül, a határvonallal), nem csak a belvárost; a térkép a város határán túlra nem engedi elkalandozni. Húzás közben a térkép szomszédos részei is látszanak (az alaptérkép vásznon, a látható rész körül két képernyőnyi ráhagyással rajzolódik), és a sok ezer épület sem lassítja a böngészőt.
 - Javítva (Parkolás): görgetéskor a térkép rétegei a ragadós fejléc fölé kerültek; a térkép mostantól saját rétegrendben van. Az egérgörgő az oldalt görgeti, a térképet csak rákattintás után nagyítja (eddig az oldal görgetése helyett a térkép kicsinyedett).
