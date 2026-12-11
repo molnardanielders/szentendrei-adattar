@@ -180,7 +180,7 @@ def dokumentum_resz(nev: str, doks: list[dict], osszes: int) -> str:
         return (f'<section class="kt-resz"><h2>A város dokumentumaiban</h2><p>A feldolgozott dokumentumok egyike sem '
                 f'említi ezen a néven.</p></section>')
     elemek = "".join(
-        f'<li><a href="{e(d["url"] or "/?q=" + nev)}">{e(d["cim"])}</a><span class="kt-meta">'
+        f'<li><a href="/dokumentum/{e(d["id"])}">{e(d["cim"])}</a><span class="kt-meta">'
         f'{e(TIPUS_NEV.get(d["tipus"], d["tipus"]))}{" · " + e(d["datum"]) if d["datum"] else ""}</span>'
         f'<span class="kt-idezet">{e(d["idezet"])}</span></li>' for d in doks)
     tobb = (f'<p>Összesen {osszes} dokumentum említi; itt a {len(doks)} legújabb. '

@@ -36,6 +36,12 @@ szentendrei.hu {
 		file_server
 	}
 
+	# Dokumentumoldalak: az API állítja elő őket az adatbázisból (api/dokumentum_oldal.py), HTML-ként.
+	handle /dokumentum/* {
+		header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		reverse_proxy 127.0.0.1:8000
+	}
+
 	# Közterület-oldalak: a napi futás generálja őket az adattárolóba (pipeline/kozterulet_oldalak.py), statikus HTML.
 	redir /kozterulet /kozterulet/ 301
 	handle /kozterulet/* {

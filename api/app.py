@@ -15,10 +15,11 @@ from collections import defaultdict, deque
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
-from api import hulladek, keret, kozterulet
-from pipeline.common import DB_PATH, VERSION
+from api import dokumentum_oldal, hulladek, keret, kozterulet
+from pipeline.common import ADATOK, DB_PATH, ROOT, VERSION
 
 log = logging.getLogger("szentendrei.api")
 
@@ -137,6 +138,65 @@ def dokumentum_metaadat(azon: str) -> dict | None:
                        length(szoveg) > 0 AS van_szoveg
                 FROM dokumentum WHERE id = ?""", (azon,)).fetchone()
     return _talalat(sor) if sor else None
+
+
+# --- dokumentumoldalak (/dokumentum/<azonosító>): szerver által előállított HTML a keresőknek és az olvasóknak ----
+
+def dokumentum_teljes(azon: str) -> dict | None:
+    """Egy dokumentum minden adatával és szövegével (az elrejtettek nincsenek az adatbázisban)."""
+    with db() as con:
+        oszlopok = {r[1] for r in con.execute("PRAGMA table_info(dokumentum)")}
+        extra = "extra" if "extra" in oszlopok else "''"
+        sor = con.execute(f"""SELECT id, tipus, szam, datum, cim, url, mellekletek, temak, forras, szoveg,
+                                     {extra} AS extra FROM dokumentum WHERE id = ?""", (azon,)).fetchone()
+    if not sor:
+        return None
+    t = {k: sor[k] for k in sor.keys() if k != "extra"}
+    t["mellekletek"] = [m for m in (sor["mellekletek"] or "").split("\n") if m]
+    return t | (json.loads(sor["extra"]) if sor["extra"] else {})
+
+
+def _html_lap(cim: str, leiras: str, tartalom: str, utvonal: str, indexelheto: bool) -> str:
+    from tools.oldalak import lap  # a weboldal közös fejléce és lábléce (egyszer töltődik be)
+    return lap(cim, leiras, tartalom, utvonal, indexelheto)
+
+
+def _nincs_oldal() -> HTMLResponse:
+    ut = ROOT / "site" / "404.html"
+    return HTMLResponse(ut.read_text(encoding="utf-8") if ut.exists() else "Nincs ilyen oldal.", status_code=404)
+
+
+@app.get("/dokumentum/sitemap.xml", include_in_schema=False)
+def dokumentum_sitemap_index():
+    with db() as con:
+        db_szam = dict(con.execute("SELECT tipus, count(*) FROM dokumentum GROUP BY tipus").fetchall())
+    return Response(dokumentum_oldal.sitemap_index(db_szam), media_type="application/xml")
+
+
+@app.get("/dokumentum/sitemap-{tipus}-{lap}.xml", include_in_schema=False)
+def dokumentum_sitemap(tipus: str, lap: int):
+    if tipus not in dokumentum_oldal.INDEXELHETO or lap < 1:
+        return _nincs_oldal()
+    with db() as con:
+        sorok = con.execute("SELECT id, datum FROM dokumentum WHERE tipus = ? ORDER BY id LIMIT ? OFFSET ?",
+                            (tipus, dokumentum_oldal.SITEMAP_MERET, (lap - 1) * dokumentum_oldal.SITEMAP_MERET)).fetchall()
+    if not sorok:
+        return _nincs_oldal()
+    return Response(dokumentum_oldal.sitemap([(r[0], r[1] or "") for r in sorok]), media_type="application/xml")
+
+
+@app.get("/dokumentum/{azon}", include_in_schema=False)
+def dokumentum_lap(azon: str):
+    if not dokumentum_oldal.AZON_RE.match(azon):
+        return _nincs_oldal()
+    t = dokumentum_teljes(azon)
+    if not t:
+        return _nincs_oldal()
+    kapcsolodo = dokumentum_metaadat(t["helyebe_id"]) if t.get("helyebe_id") else None
+    kozteruletek = dokumentum_oldal.emlitett_kozteruletek(t.get("szoveg") or "", ADATOK / "kozterulet")
+    cim, leiras, tartalom, index = dokumentum_oldal.oldal(t, regi_jelzes(t), kozteruletek, kapcsolodo)
+    return HTMLResponse(_html_lap(cim, leiras, tartalom, f"/dokumentum/{azon}", index),
+                        headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/v1/kereses")

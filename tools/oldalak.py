@@ -452,6 +452,7 @@ Disallow: /api/v1/kereses
 Disallow: /*?q=
 Sitemap: {ALAP}/sitemap.xml
 Sitemap: {ALAP}/kozterulet/sitemap.xml
+Sitemap: {ALAP}/dokumentum/sitemap.xml
 """
 
 FULEK = [('rendeletek', 'rendelet', 'Rendeletek', 'A 2026-ban kihirdetett önkormányzati rendeletek, a város rendeletlistája szerint.'), ('hatarozatok', 'hatarozat', 'Határozatok', 'A képviselő-testület 2026-os határozatai. A 62/2026-tól a város oldalán a határozatok linkje üres: ezeknek egyelőre csak a tárgya ismert.'), ('hatalyos', 'hatalyos', 'Hatályos rendeletek', 'A ma érvényes rendeletek, 2001-ig visszamenőleg. A szöveg a Nemzeti Jogszabálytárból egységes szerkezetben (minden módosítással), ahol a város oda linkel; máshol a város fájlmegosztójáról.'), ('tervezetek', 'tervezet', 'Tervezetek', 'A társadalmi vitára bocsátott rendelettervezetek, a véleményezési határidővel. A város oldaláról lekerülteket is megőrizzük.')]

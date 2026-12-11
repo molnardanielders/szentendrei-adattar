@@ -229,6 +229,9 @@
         : "";
     return sima || !s ? s : `<span class="src-what forras-jelzes">⚠ ${esc(s)}</span>`;
   };
+  // Saját oldala (/dokumentum/<azonosító>) az adattár dokumentumainak van; a közterület és a hulladéknaptár nem dokumentum.
+  const sajatOldal = (t) => t.id && !["kozterulet", "hulladek"].includes(t.tipus);
+
   const nincsLink = (t) => {
     if (t.tipus !== "hatarozat") return "Az eredeti dokumentum linkje még nincs a város oldalán";
     const nap = ellenorzes?.hatarozatok;
@@ -284,7 +287,7 @@
         const mell = (t.mellekletek || []).map((m, i) => `<a href="${esc(safeUrl(m))}" rel="noopener">Melléklet${t.mellekletek.length > 1 ? " " + (i + 1) : ""}</a>`).join("");
         const tip = (TIPUS[t.tipus] || TIPUS.rendelet).nev;
         return `<article class="hit">
-          <h2>${esc(t.cim)}</h2>
+          <h2>${sajatOldal(t) ? `<a href="/dokumentum/${encodeURIComponent(t.id)}">${esc(t.cim)}</a>` : esc(t.cim)}</h2>
           <div class="meta">${t.tipus === "tervezet"
             ? `${esc(tip)} · ülés: ${esc(huDate(t.datum))}`
             : t.tipus === "hatalyos"
@@ -613,9 +616,8 @@
     const LAP = 25;
     let mind = [], szurt = [], lathato = LAP;
     const norm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const cimCella = (t) => t.url
-      ? `<a href="${esc(safeUrl(t.url))}" rel="noopener">${esc(t.cim)}</a>`
-      : `${esc(t.cim)} <span class="pill terv">nincs link</span>`;
+    const cimCella = (t) => `<a href="/dokumentum/${encodeURIComponent(t.id)}">${esc(t.cim)}</a>` +
+      (t.url ? "" : ` <span class="pill terv">nincs eredeti</span>`);
     const sor = (t) => tipus === "tervezet"
       ? `<tr><td>${esc(huDate(t.datum))}</td><td>${esc(hataridoSzoveg(t.hatarido))} ${nyitott(t) ? `<span class="pill be">nyitott</span>` : `<span class="pill terv">lezárult</span>`}</td><td>${cimCella(t)}</td><td>${letoltoLinkek(t, true)}</td></tr>`
       : `<tr><td>${esc(t.szam || "–")}</td><td>${t.datum ? esc(t.datum.replace(/-/g, ". ") + ".") : "–"}</td><td>${cimCella(t)}${t.idoallapot ? `<span class="src-what">Egységes szerkezet, időállapot: ${esc(huDate(t.idoallapot))}</span>` : ""}${forrasJelzes(t)}</td><td>${letoltoLinkek(t, true)}</td></tr>`;

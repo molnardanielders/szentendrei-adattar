@@ -430,3 +430,12 @@ i.p-jm-szagg{background:repeating-linear-gradient(90deg,var(--muted) 0 7px,trans
 .kt-betuk{display:flex;flex-wrap:wrap;gap:6px 10px;font-weight:600}
 .kt-index{columns:3 200px;padding-left:18px}
 .kt-index li{break-inside:avoid;margin:2px 0}
+
+/* --- Dokumentumoldalak (/dokumentum/…) -------------------------------------------------------------------------- */
+.dokumentum .alcim{color:var(--muted);margin:0 0 12px}
+.dok-linkek{display:flex;flex-wrap:wrap;gap:4px 10px;margin:0 0 16px}
+.dok-resz{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 18px 12px;margin:0 0 14px}
+.dok-resz h2{font-size:20px;margin:12px 0 8px}
+.dok-kt{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0}
+.dok-szoveg p{margin:0 0 .8em;white-space:pre-line;overflow-wrap:anywhere}
+.dok-oldalszam{color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:8px;margin-top:14px!important}

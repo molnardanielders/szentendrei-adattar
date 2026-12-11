@@ -808,3 +808,27 @@ def test_javaslat_vegpont(tmp_path, monkeypatch):
     monkeypatch.setattr(a, "javaslat_kuld", lambda *x, **k: False)
     r = c.post("/api/v1/javaslat", json=alap)
     assert r.status_code == 503 and "johogy@szentendrei.hu" in r.json()["detail"]  # nem ment el: nem mondjuk, hogy igen
+
+
+def test_dokumentumoldal(adattar, monkeypatch):
+    (adattar / "kozterulet").mkdir()
+    (adattar / "kozterulet" / "bukkos-part.html").write_text("<h1>Bükkös part</h1>", encoding="utf-8")
+    (adattar / "szoveg" / "rendelet-2026-06.txt").write_text(
+        "A távhőszolgáltató a díjat havonta számlázza.\n\nA Bükkös parton <b>új</b> vezeték épül.\fMásodik oldal.", encoding="utf-8")
+    epites.run()
+    monkeypatch.setattr(api_app, "ADATOK", adattar)
+    kliens = TestClient(api_app.app)
+    r = kliens.get("/dokumentum/rendelet-2026-06")
+    assert r.status_code == 200 and "text/html" in r.headers["content-type"]
+    h = r.text
+    assert "<h1>" in h and "havonta számlázza" in h and "&lt;b&gt;új&lt;/b&gt;" in h  # a szöveg escape-elve
+    assert 'href="/kozterulet/bukkos-part"' in h and "2. oldal" in h
+    assert '"@type": "Legislation"' in h and 'rel="canonical" href="https://szentendrei.hu/dokumentum/rendelet-2026-06"' in h
+    assert 'name="robots" content="noindex"' not in h
+    assert kliens.get("/dokumentum/nincs-ilyen-2026").status_code == 404
+    assert kliens.get("/dokumentum/..%2Fetc").status_code == 404
+    index = kliens.get("/dokumentum/sitemap.xml").text
+    assert "/dokumentum/sitemap-rendelet-1.xml" in index
+    t = kliens.get("/dokumentum/sitemap-rendelet-1.xml").text
+    assert "https://szentendrei.hu/dokumentum/rendelet-2026-06" in t and "rendelet-2026-25" in t
+    assert kliens.get("/dokumentum/sitemap-ulesanyag-1.xml").status_code == 404  # az ülésanyag nem indexelt
