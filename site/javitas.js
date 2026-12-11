@@ -114,7 +114,7 @@
   async function indit() {
     if (!window.L || !$("jTetelek")) return;
     try {
-      const [z, ta] = await Promise.all(["/api/v1/parkolasi-zonak.json", "/api/v1/terkepalap.json"].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); })));
+      const [z, ta] = await Promise.all(["/api/v1/parkolasi-zonak.json", "/api/v1/terkepalap.json"].map((u) => fetch(u, {cache: "no-cache"}).then((r) => { if (!r.ok) throw new Error(u); return r.json(); })));
       const tetelek = z.javitas || [];
       $("jOsszegzes").textContent = tetelek.length
         ? `${tetelek.length} tételben kérünk segítséget. Mindegyiknél egy térkép mutatja, hova tettük volna; válassza ki a jót, jelöljön a térképen, vagy írja meg, mit lát a helyszínen.`

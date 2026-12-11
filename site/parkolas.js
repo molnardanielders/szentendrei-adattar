@@ -169,7 +169,7 @@
     terkep.on("locationfound", (e) => { hely?.remove(); hely = L.circleMarker(e.latlng, {radius: 8, color: "#fff", weight: 3, fillColor: css("--danube"), fillOpacity: 1}).addTo(terkep); });
     terkep.on("locationerror", () => uzenet("A helyzetét nem sikerült lekérni (a böngésző engedélye kell hozzá)."));
     try {
-      const [z, ta] = await Promise.all(["/api/v1/parkolasi-zonak.json", "/api/v1/terkepalap.json"].map((u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); })));
+      const [z, ta] = await Promise.all(["/api/v1/parkolasi-zonak.json", "/api/v1/terkepalap.json"].map((u) => fetch(u, {cache: "no-cache"}).then((r) => { if (!r.ok) throw new Error(u); return r.json(); })));
       adat = z;
       aktiv = adat.rendeletek.length - 1;  // alapból a legújabb (a kihirdetett új rendelet)
       if (ta.keret) {  // a város határán túlra ne lehessen elkalandozni (egy kis ráhagyással)

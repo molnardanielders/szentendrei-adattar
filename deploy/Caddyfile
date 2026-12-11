@@ -23,6 +23,8 @@ szentendrei.hu {
 			reverse_proxy 127.0.0.1:8000
 		}
 		handle {
+			# a statikus API naponta változik: a böngésző mindig rákérdez, van-e újabb (különben napokig a régit mutatja)
+			header Cache-Control "no-cache"
 			root * /srv/szentendrei/adatok
 			file_server
 		}
