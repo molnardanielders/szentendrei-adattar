@@ -153,7 +153,11 @@
 
   async function indit() {
     if (!window.L || !$("pTerkep")) return;
-    terkep = L.map("pTerkep", {zoomControl: true}).setView([47.6655, 19.077], 16);
+    // Görgetéskor az oldal görögjön, ne a térkép nagyítson: az egérgörgős nagyítás csak a térképre kattintás után él,
+    // és kikapcsol, ha az egér elhagyja a térképet.
+    terkep = L.map("pTerkep", {zoomControl: true, scrollWheelZoom: false}).setView([47.6655, 19.077], 16);
+    terkep.on("click focus", () => terkep.scrollWheelZoom.enable());
+    terkep.on("mouseout blur", () => terkep.scrollWheelZoom.disable());
     terkep.attributionControl.setPrefix(false).addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>');
     terkep.createPane("alap").style.zIndex = 250;
     terkep.on("zoomend", nagyitas);

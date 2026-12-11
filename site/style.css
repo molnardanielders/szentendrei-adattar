@@ -335,7 +335,8 @@ main:has(.csevego){display:flex;flex-direction:column}
 .p-kereso{flex:1;min-width:220px;display:flex;gap:6px}
 .p-kereso input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:9px 12px;font:inherit}
 .p-uzenet{background:var(--ochre-soft);border-radius:8px;padding:8px 12px;margin:0 0 10px;font-size:15px}
-.p-terkep{height:68vh;min-height:420px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+/* A térkép saját rétegrendet kap (isolation): a Leaflet belső rétegei (z-index 400–1000) így nem kerülnek a ragadós fejléc (z-index 30) fölé. */
+.p-terkep{position:relative;z-index:0;isolation:isolate;height:68vh;min-height:420px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .p-terkep.leaflet-container{background:var(--bg);font:inherit}
 .p-jm{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin:14px 0}
 .p-jm-elem{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;gap:10px}
