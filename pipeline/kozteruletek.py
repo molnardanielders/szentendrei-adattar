@@ -123,7 +123,7 @@ def egyesit(osm: dict[str, dict], jegyzek: list[str]) -> list[dict]:
     return tetelek
 
 
-def osm_letolt(lekerdezes: str = LEKERDEZES) -> dict:
+def osm_letolt(lekerdezes: str = LEKERDEZES, mit: str = "a közterületek") -> dict:
     """Egyetlen lekérdezés; telítettség vagy hibás szerver esetén másik szerver, majd várakozás és újra."""
     hibak = []
     for kor, varj in enumerate(VARAKOZAS, 1):
@@ -131,7 +131,7 @@ def osm_letolt(lekerdezes: str = LEKERDEZES) -> dict:
             log.info("Overpass: %s mp várakozás az újrapróbálás előtt…", varj)
             time.sleep(varj)
         for url in OVERPASS_URLOK:
-            log.info("Közterületek letöltése az OpenStreetMapből (%s, %s. kör)…", url, kor)
+            log.info("Az OpenStreetMapből %s letöltése (%s, %s. kör)…", mit, url, kor)
             try:
                 r = requests.post(url, data={"data": lekerdezes}, headers={"User-Agent": UA}, timeout=300)
                 if r.status_code != 200 or "json" not in r.headers.get("Content-Type", ""):

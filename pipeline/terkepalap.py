@@ -13,6 +13,7 @@ Kimenet: <adattár>/api/v1/terkepalap.json – ODbL 1.0 (© OpenStreetMap-közre
 Futtatás kézzel:  python -m pipeline.terkepalap [--friss]
 """
 import datetime
+import hashlib
 import json
 import sys
 import time
@@ -147,9 +148,14 @@ def _kerekit(g: dict) -> dict:
 def run(friss: bool = False) -> dict:
     nyers = read_json(NYERS)
     kora = (time.time() - NYERS.stat().st_mtime) / 86400 if NYERS.exists() else None
-    if friss or nyers is None or kora is None or kora >= FRISSITES_NAP:
+    # Ha a lekérdezés megváltozott (pl. a belváros helyett az egész város), a régi adat nem elég: újra letöltjük,
+    # és amíg nem sikerül, minden futás újrapróbálja (nem csak egy hét múlva).
+    lenyomat = hashlib.sha256(LEKERDEZES.encode()).hexdigest()[:16]
+    regi_lekerdezes = (nyers or {}).get("szentendrei_lekerdezes") != lenyomat
+    if friss or nyers is None or kora is None or kora >= FRISSITES_NAP or regi_lekerdezes:
         try:
-            nyers = osm_letolt(LEKERDEZES)
+            nyers = osm_letolt(LEKERDEZES, "az alaptérkép")
+            nyers["szentendrei_lekerdezes"] = lenyomat
             NYERS.parent.mkdir(parents=True, exist_ok=True)
             NYERS.write_text(json.dumps(nyers, ensure_ascii=False), encoding="utf-8")
         except Exception as e:  # noqa: BLE001 – az alaptérkép hibája ne állítsa meg a napi futást
