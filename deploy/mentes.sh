@@ -3,7 +3,8 @@
 # Napi, titkosított mentés egy másik EU-országban lévő tárhelyre (restic).
 # Mit ment: az adatigénylések nyilvántartását és levelezését, a szakértői jelentkezéseket (data/adatigenyles),
 # az MI-kereső költségnyilvántartását (data/kerdes/keret.sqlite), az adattárat (data/adattar.sqlite) és a letöltött
-# eredeti dokumentumok saját archívumát (data/archiv: a város és a városi cégek PDF-jei, minden változatukkal, a mellékletekkel és az ülésanyagokkal együtt) és a forrásfigyelő állapotát (data/figyelo).
+# eredeti dokumentumok saját archívumát (data/archiv: a város és a városi cégek PDF-jei, minden változatukkal, a mellékletekkel és az ülésanyagokkal együtt) a forrásfigyelő állapotát (data/figyelo) és az elérhetőség-figyelő naplóját (data/elerhetoseg: mikor tűnt el egy
+# fájl a forrásnál – bizonyíték).
 # Hová: Hetzner Storage Box (Falkenstein, Németország), SFTP-n; beállítás: deploy/mentes-beallitas.sh.
 # A kód és a nyilvános adat a GitHubon is megvan, azt innen nem kell menteni.
 # A titkosítás a szerveren történik: a mentési tárhely szolgáltatója a tartalmat nem látja.
@@ -37,9 +38,9 @@ for db in data/adatigenyles/allapot.sqlite data/kerdes/keret.sqlite data/adattar
   [ -f "$db" ] && sqlite3 "$db" ".backup '$TMP/$(basename "$db")'"
 done
 
-mkdir -p data/figyelo  # a forrásfigyelő állapota; az első futás előtt még nincs meg
+mkdir -p data/figyelo data/elerhetoseg  # a figyelők állapota; az első futás előtt még nincs meg
 [ -f data/rejtett.json ] || echo "{}" > data/rejtett.json  # az elrejtett dokumentumok listája (pipeline/rejtes.py)
-restic backup "$TMP" data/adatigenyles data/archiv data/figyelo data/rejtett.json --exclude 'data/adatigenyles/allapot.sqlite' --tag napi
+restic backup "$TMP" data/adatigenyles data/archiv data/figyelo data/elerhetoseg data/rejtett.json --exclude 'data/adatigenyles/allapot.sqlite' --tag napi
 # Csoportosítás gép és címke szerint (nem a mappák listája szerint), hogy egy új mappa felvétele után a régi mentések
 # is a megőrzési szabály alá essenek.
 restic forget --group-by host,tags --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune

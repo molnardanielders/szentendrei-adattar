@@ -285,7 +285,7 @@ def gyujtok_gondjai(futas: dict, gondok: dict[str, str], esemenyek: list[str]) -
                                    f"maradjon-e (magánügy és szervezet is szerepel benne; a döntésig eltakarva), pl. "
                                    f"{', '.join(hat['nev_dontesre_var'][:5])}. A lista: python -m pipeline.anonim; a "
                                    f"döntés helye: pipeline/forrasok/anonim-dontesek.json.")
-    for lepes in ("hulladeknaptar", "parkolasi_zonak", "hulladek_terkep", "tervrajzok"):  # a lépések maguk fogalmazzák meg a gondjaikat
+    for lepes in ("hulladeknaptar", "parkolasi_zonak", "hulladek_terkep", "tervrajzok", "elerhetoseg"):  # a lépések maguk fogalmazzák meg a gondjaikat
         e = (futas or {}).get("lepesek", {}).get(lepes)
         if isinstance(e, dict):
             gondok.update(e.get("gondok") or {})

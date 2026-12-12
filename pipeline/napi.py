@@ -59,6 +59,12 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("Tervrajzok: %s", e)
             futas["lepesek"]["tervrajzok"] = {"hiba": str(e)}
+        try:  # megvannak-e még a forrásnál az archivált városi fájlok (kímélve: kevés, lassú fejléc-kérés)
+            from . import elerhetoseg
+            futas["lepesek"]["elerhetoseg"] = elerhetoseg.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Elérhetőség: %s", e)
+            futas["lepesek"]["elerhetoseg"] = {"hiba": str(e)}
         futas["lepesek"]["epites"] = epites.run()
         try:  # a térképadat hetente frissül; hibája ne állítsa meg a futást
             futas["lepesek"]["kozteruletek"] = kozteruletek.run()
