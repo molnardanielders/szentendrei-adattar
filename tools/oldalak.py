@@ -73,6 +73,7 @@ LABLEC = """<footer><div class="wrap">
     <a href="/parkolas">Parkolás</a>
     <a href="/hulladek">Hulladéknaptár</a>
     <a href="/kozterulet/">Közterületek</a>
+    <a href="/hianylista">Hiánylista</a>
     <a href="/javitas">Javítás</a>
     <a href="/celok">Célok</a>
     <a href="/adatkezeles">Adatkezelés</a>
@@ -94,6 +95,7 @@ PARKOLAS_FEJ = """<link rel="stylesheet" href="/vendor/leaflet-1.9.4/leaflet.css
 <script src="/parkolas.js" defer></script>
 """
 JAVITAS_FEJ = PARKOLAS_FEJ.replace("/parkolas.js", "/javitas.js")
+HIANYLISTA_FEJ = '<script src="/hianylista.js" defer></script>\n'
 HULLADEK_FEJ = PARKOLAS_FEJ.replace('<script src="/parkolas.js" defer></script>',
                                     '<script src="/terkep.js" defer></script>\n<script src="/hulladek.js" defer></script>')
 
@@ -270,6 +272,7 @@ OLDALAK = {
       <tr><td>A „Kísérleti oldal” ablakban hozott döntése (mindent elfogadott, vagy MI nélkül használja), a saját böngészőjében</td><td>Hogy ne kérdezzük meg minden oldalon újra, és MI nélküli módban ne jelenjen meg az MI-kereső; a szerverre nem jut el</td><td>Amíg a böngészőben nem törli</td></tr>
       <tr><td>A választott MI-modell, a saját böngészőjében</td><td>Az Ön kérésére jegyezzük meg, hogy legközelebb is az legyen kiválasztva; a szerverre csak a kérdéssel együtt jut el</td><td>Amíg a böngészőben nem törli</td></tr>
       <tr><td>Az MI-kereső napi költsége (összeg és a kérdések száma naponta)</td><td>A költségkeret betartása; személyes adatot nem tartalmaz</td><td>Az elszámoláshoz szükséges ideig</td></tr>
+      <tr><td>„Segítek!” hozzászólás a <a href="/hianylista">Hiánylista</a> oldalon: a téma, hogy hol látta a dokumentumot, a megjegyzés, és ha választ kér, az e-mail-címe</td><td>A hiányzó dokumentumok felkutatása és a keresés módszerének javítása; a szerver a hozzászólást e-mailben továbbítja nekünk, és nem tárolja. Az e-mail-címet csak a válaszhoz használjuk, az Ön hozzájárulásával (GDPR 6. cikk (1) a), amelyet bármikor visszavonhat. Az IP-címét csak a memóriában számoljuk (hány üzenet érkezett), sehová nem írjuk</td><td>A levél a postafiókunkban a feldolgozás után legfeljebb egy évig; az IP-alapú számláló legfeljebb egy napig, a memóriában</td></tr>
       <tr><td>Javítási javaslat a <a href="/javitas">Javítás</a> oldalon: a választott lehetőség, a megjegyzés, a térképen jelölt pont, és ha választ kér, az e-mail-címe</td><td>A térképek pontosítása; a szerver a javaslatot e-mailben továbbítja nekünk, és nem tárolja. Az e-mail-címet csak a válaszhoz használjuk, az Ön hozzájárulásával (GDPR 6. cikk (1) a), amelyet bármikor visszavonhat. A visszaélések kivédésére az IP-címét csak a memóriában számoljuk (hány javaslat érkezett), sehová nem írjuk</td><td>A levél a postafiókunkban a javaslat feldolgozása után legfeljebb egy évig; az IP-alapú számláló legfeljebb egy napig, a memóriában</td></tr>
       <tr><td>A választott megjelenés (téma, betűméret, kocka és jogász mód), a saját böngészőjében</td><td>A kérésére jegyezzük meg; a szerverre nem jut el</td><td>Amíg a böngészőben nem törli</td></tr>
     </tbody>
@@ -426,6 +429,35 @@ OLDALAK["hulladek.html"] = ("Hulladéknaptár térképen", "Szentendre hulladék
   <p class="p-forras">Térképadat: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-közreműködők</a> (ODbL). A körzetek és a napok a szolgáltató hulladéknaptárából, gépi feldolgozással; a területeket a körzet utcáiból számoljuk. Letölthető: <a href="/api/v1/hulladek-terkep.json">hulladek-terkep.json</a> (ODbL). Az MI-kereső is tud válaszolni: „Mikor viszik a szelektívet a … utcában?”</p>
 </div>""")
 
+OLDALAK["hianylista.html"] = ("Hiánylista", "Szentendrei önkormányzati dokumentumok, amelyekről tudjuk, hogy léteznek, de a szövegüket sehol nem találjuk – és hogy hol kerestük őket. Segítsen megtalálni!", """<div class="wrap page hianylista">
+  <h1>Hiánylista</h1>
+  <p class="alcim">Dokumentumok, amelyekről tudjuk, hogy léteznek, mert a város közli a címüket, de a szövegüket sehol nem találjuk. Mielőtt bármit adatigényléssel kérnénk ki, minden ismert helyen megkeressük; itt látszik, hol és mikor kerestük, és mit találtunk. Ha tudja, hol van valamelyik, vagy jobb módszert ismer: <a href="#segitek">segítsen!</a></p>
+  <p class="p-uzenet" id="hlBetolt" role="status">A lista betöltése…</p>
+  <div id="hlOsszesites"></div>
+  <section class="kt-resz" id="modszertan"><h2>Hogyan keresünk</h2><ol id="hlModszertan"></ol>
+    <p><small>A lista nem állítja, hogy a dokumentum nem létezik vagy jogellenesen hiányzik: csak azt, hogy ezzel a módszerrel nem találtuk. A „csak melléklete van fent” azt jelenti, hogy a sorszámával csak melléklet nevű fájl van a mappában (lehet, hogy az maga a határozat, csak más a neve).</small></p></section>
+  <div id="hlLista"></div>
+  <section class="kt-resz" id="segitek"><h2>Segítek!</h2>
+    <p>Tudja, hol van egy hiányzó dokumentum? Ismer egy helyet, ahol nem kerestük? Írja meg, és utánanézünk.</p>
+    <form id="hlUrlap" class="hl-urlap" novalidate>
+      <label for="hlTema">Téma</label>
+      <select id="hlTema"><option value="modszertan">A keresés módszertana</option></select>
+      <label for="hlHol">Hol látta a dokumentumot? <small>(link vagy leírás)</small></label>
+      <input id="hlHol" maxlength="500" autocomplete="off">
+      <label for="hlSzoveg">Megjegyzés</label>
+      <textarea id="hlSzoveg" rows="4" maxlength="3000"></textarea>
+      <label for="hlEmail">E-mail-cím, ha választ kér <small>(nem kötelező)</small></label>
+      <input id="hlEmail" type="email" maxlength="200" autocomplete="email">
+      <label class="hl-hozzajarulas"><input id="hlHozzajarulas" type="checkbox"> Hozzájárulok, hogy az e-mail-címemet a válaszhoz használják.</label>
+      <div class="hl-csapda" aria-hidden="true"><label for="hlWeboldal">Weboldal</label><input id="hlWeboldal" tabindex="-1" autocomplete="off"></div>
+      <button class="btn" type="submit">Elküldöm</button>
+      <p class="p-uzenet" id="hlUzenet" role="status" aria-live="polite" hidden></p>
+    </form>
+    <p class="j-adatvedelem">Az üzenetet e-mailben kapjuk meg; a szerver nem tárolja. Részletek: <a href="/adatkezeles">adatkezelés</a>.</p>
+  </section>
+  <p class="p-forras">Adat: <a href="/api/v1/hianylista.json">hianylista.json</a> (CC BY 4.0). A lista éjjelente frissül.</p>
+</div>""")
+
 OLDALAK["javitas.html"] = ("Javítás", "Segítsen pontosítani a szentendrei.hu térképeit: a parkolási zónatérkép bizonytalan tételei, térképpel és javaslatküldéssel.", """<div class="wrap page javitas">
   <h1>Javítás</h1>
   <p>A térképeinket a város rendeleteiből gép rajzolja az OpenStreetMap utcáira. Ahol a rendelet és a térkép nem egyezik, vagy a hely nem egyértelmű, ott a helyismeretére van szükségünk.</p>
@@ -494,7 +526,7 @@ if __name__ == "__main__":
     for nev, (cim, leiras, tartalom) in OLDALAK.items():
         utvonal = UTVONAL.get(nev, "/" + nev.removesuffix(".html"))
         (SITE / nev).parent.mkdir(parents=True, exist_ok=True)
-        fej = {"parkolas.html": PARKOLAS_FEJ, "javitas.html": JAVITAS_FEJ, "hulladek.html": HULLADEK_FEJ}.get(nev, "")
+        fej = {"parkolas.html": PARKOLAS_FEJ, "javitas.html": JAVITAS_FEJ, "hulladek.html": HULLADEK_FEJ, "hianylista.html": HIANYLISTA_FEJ}.get(nev, "")
         (SITE / nev).write_text(lap(cim, leiras, tartalom, utvonal, nev != "404.html", fej), encoding="utf-8")
         if nev not in ("404.html", "adattar/index.html"):
             terkep.append(f"  <url><loc>{ALAP}{utvonal}</loc></url>")

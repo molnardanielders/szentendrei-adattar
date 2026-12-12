@@ -122,18 +122,44 @@ def kozzetetel_jelol(tetelek: list[dict], regi: dict[str, dict], ma: str) -> Non
     for t in tetelek:
         if t.get("url"):
             t.pop("nincs_kozzeteve_ota", None)
+            t.pop("becsult_datum", None)
         else:
             t["nincs_kozzeteve_ota"] = regi.get(t["id"], {}).get("nincs_kozzeteve_ota") or ma
+    becsult_datumok(tetelek)
+
+
+def _sorszam(t: dict) -> int | None:
+    m = re.match(r"(\d+)/", t.get("szam", ""))
+    return int(m.group(1)) if m else None
+
+
+def becsult_datumok(tetelek: list[dict]) -> None:
+    """A fájl nélküli határozat dátuma a fájlból nem derül ki, de a sorszámok időrendben nőnek: a döntés legkésőbb az
+    utána következő, dátummal ismert határozat napján, legkorábban az előtte lévőén született. Becslésnek az előtte
+    lévő (korábbi) dátumot vesszük („becsult_datum”), mert az biztosan nem későbbi a valóságosnál."""
+    ismert = sorted((n, t["datum"]) for t in tetelek if (n := _sorszam(t)) is not None and t.get("datum"))
+    for t in tetelek:
+        if t.get("url") or t.get("datum"):
+            continue
+        n = _sorszam(t)
+        elotte = [d for m, d in ismert if n is not None and m < n]
+        if elotte:
+            t["becsult_datum"] = max(elotte)
+        else:
+            t.pop("becsult_datum", None)
 
 
 def nem_kozzetettek(tetelek: list[dict], ma: datetime.date, turelem: int = KOZZETETEL_TURELEM) -> list[str]:
-    """A legalább `turelem` napja fájl nélküli határozatok száma (pl. „12/2026”). Egy korábbi évfolyam határozata
-    akkor is, ha csak most észleltük: az biztosan régebbi `turelem` napnál, nem feltöltési késés."""
+    """A legalább `turelem` napja fájl nélküli határozatok száma (pl. „12/2026”). Késik, ha a döntés (becsült)
+    napja vagy az első észlelés legalább `turelem` napja volt, vagy ha egy korábbi évfolyamé: ezek biztosan nem
+    feltöltési késések."""
     hatar = ma - datetime.timedelta(days=turelem)
 
     def kesik(t: dict) -> bool:
         ev = int(t["szam"].split("/")[1][:4])
-        return ev < hatar.year or datetime.date.fromisoformat(t["nincs_kozzeteve_ota"]) <= hatar
+        nap = t.get("datum") or t.get("becsult_datum")
+        return (ev < hatar.year or datetime.date.fromisoformat(t["nincs_kozzeteve_ota"]) <= hatar
+                or bool(nap and datetime.date.fromisoformat(nap[:10]) <= hatar))
     return [t["szam"] for t in tetelek if t.get("nincs_kozzeteve_ota") and not t.get("forrasbol_eltunt") and kesik(t)]
 
 

@@ -14,7 +14,7 @@ szentendrei.hu {
 	# (szentendrei-adatok klónja: /srv/szentendrei/adatok/api/v1/...).
 	handle /api/* {
 		header Access-Control-Allow-Origin *
-		@elo path /api/v1/kereses* /api/v1/kerdes /api/v1/kerdes/* /api/v1/szakerto /api/v1/javaslat /api/v1/docs* /api/v1/openapi.json
+		@elo path /api/v1/kereses* /api/v1/kerdes /api/v1/kerdes/* /api/v1/szakerto /api/v1/javaslat /api/v1/segitek /api/v1/docs* /api/v1/openapi.json
 		handle @elo {
 			# a kérdés, a jelentkezés és a javaslat kis szöveg: nagyobb kérést el sem fogadunk
 			request_body {

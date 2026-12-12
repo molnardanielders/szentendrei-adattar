@@ -145,3 +145,16 @@ def test_mas_szoval_kezdodo_hatarozatfajl():
     tizenot = t["hatarozat-2026-015"]  # ha „Hatarozat-” nevű is van, az a fő fájl, a másik nem vész el
     assert tizenot["url"].endswith("015-2026-Hatarozat-Interpellacio-2026-01-29.pdf")
     assert tizenot["mellekletek"][0].endswith("015-2026-Ertesites-2026-01-29.pdf")
+
+
+def test_becsult_datum_a_szomszedokbol():
+    import datetime
+    tetelek = [{"id": "h-81", "szam": "81/2026", "url": "u", "datum": "2026-04-30"},
+               {"id": "h-82", "szam": "82/2026", "url": "", "datum": ""},
+               {"id": "h-176", "szam": "176/2026", "url": "", "datum": ""},
+               {"id": "h-175", "szam": "175/2026", "url": "u", "datum": "2026-09-24"}]
+    h.kozzetetel_jelol(tetelek, {}, "2026-12-12")
+    assert tetelek[1]["becsult_datum"] == "2026-04-30" and tetelek[2]["becsult_datum"] == "2026-09-24"
+    # A becsült dátum alapján azonnal későnek számít (nem kell az első észleléstől 30 napot várni).
+    assert h.nem_kozzetettek(tetelek, datetime.date(2026, 12, 12)) == ["82/2026", "176/2026"]
+    assert h.nem_kozzetettek(tetelek, datetime.date(2026, 5, 10)) == []  # 82: még a türelmi időn belül

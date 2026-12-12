@@ -847,3 +847,49 @@ def javaslat(j: Javaslat, request: Request):
         raise HTTPException(503, "A javaslatot most nem sikerült elküldeni. Kérjük, próbálja újra később, vagy írjon a "
                                  "johogy@szentendrei.hu címre.")
     return {"ok": True, "uzenet": "Köszönjük a javaslatot! Megkaptuk, és átnézzük."}
+
+
+# --- „Segítek!”: hozzászólás a hiánylistához és a keresés módszertanához (/hianylista) -------------------------------
+
+class Segitek(BaseModel):
+    tema: str = Field(min_length=1, max_length=80, pattern=r"^[a-z0-9_-]+$")  # „modszertan” vagy egy tétel azonosítója
+    szoveg: str = Field(default="", max_length=3000)
+    hol: str = Field(default="", max_length=500)  # ahol a dokumentumot látta (link vagy leírás)
+    email: str = Field(default="", max_length=200)
+    hozzajarulas: bool = False
+    kitoltve_mp: int = Field(default=0, ge=0, le=86400 * 7)
+    weboldal: str = ""  # csapda a robotoknak
+
+
+@app.post("/api/v1/segitek")
+def segitek(j: Segitek, request: Request):
+    """Hozzászólás a hiánylistához: tudja, hol van egy hiányzó dokumentum, vagy javítana a keresés módszerén.
+    E-mailben megy a projektnek; a szerver nem tárolja (ugyanazokkal a korlátokkal, mint a javítási javaslat)."""
+    from pipeline.common import SITE_API, read_json
+    javaslat_korlat(kliens_ip(request))
+    if j.weboldal or j.kitoltve_mp < 3:  # robot: úgy teszünk, mintha sikerült volna
+        return {"ok": True, "uzenet": "Köszönjük a segítséget!"}
+    hianylista = read_json(SITE_API / "hianylista.json") or {}
+    tetelek = {t["id"]: t for t in hianylista.get("tetelek", [])}
+    if j.tema != "modszertan" and j.tema not in tetelek:
+        raise HTTPException(422, "Ismeretlen tétel. Kérjük, frissítse az oldalt.")
+    if not (_tiszta(j.szoveg) or _tiszta(j.hol)):
+        raise HTTPException(422, "Kérjük, írja meg, hol látta a dokumentumot, vagy mit javasol.")
+    email = _tiszta(j.email)
+    if email:
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            raise HTTPException(422, "Az e-mail-cím formátuma nem jó.")
+        if not j.hozzajarulas:
+            raise HTTPException(422, "Ha választ kér, kérjük, járuljon hozzá, hogy az e-mail-címét erre használjuk.")
+    t = tetelek.get(j.tema)
+    cim = f"{t['szam']}. határozat – {t['cim']}" if t else "a keresés módszertana"
+    sorok = [f"Téma: {cim}", f"Azonosító: {j.tema}", "", "Hol látta:", _tiszta(j.hol) or "(nincs megadva)", "",
+             "Megjegyzés:", _tiszta(j.szoveg) or "(nincs)", "",
+             f"Válaszcím: {email}" if email else "Válaszcím: nincs (névtelen beküldés)", "",
+             "A szentendrei.hu /hianylista oldaláról küldve. A szerver nem tárolja.",
+             "Ha a forrás jó: pipeline/forrasok/hianylista-kezi.json (és a gyűjtő javítása, ha szisztematikus)."]
+    targy = " ".join(f"[szentendrei.hu Segítek] {cim}".split())[:180]
+    if not javaslat_kuld(targy, "\n".join(sorok), email):
+        raise HTTPException(503, "Az üzenetet most nem sikerült elküldeni. Kérjük, próbálja újra később, vagy írjon a "
+                                 "johogy@szentendrei.hu címre.")
+    return {"ok": True, "uzenet": "Köszönjük a segítséget! Megkaptuk, és utánanézünk."}

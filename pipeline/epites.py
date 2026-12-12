@@ -44,7 +44,7 @@ def datum_szovegbol(szam: str, szoveg: str) -> str:
 
 
 # A keresési találatban is kellő mezők a típus-közös oszlopokon túl (az SQLite „extra” oszlopa, JSON-ban).
-EXTRA_MEZOK = ("forras_elerhetetlen", "forrasbol_eltunt", "nincs_kozzeteve_ota", "sajat_masolat", "testulet", "belso_ut", "ules_honap",
+EXTRA_MEZOK = ("forras_elerhetetlen", "forrasbol_eltunt", "nincs_kozzeteve_ota", "becsult_datum", "sajat_masolat", "testulet", "belso_ut", "ules_honap",
                # hatálybalépés és hatályon kívül helyezés (pipeline/hatalyba.py)
                "hatalyba_lep", "hatalyon_kivul_helyezi", "hatalyat_veszti", "helyebe", "helyebe_id")
 

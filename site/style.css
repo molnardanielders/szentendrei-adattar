@@ -439,3 +439,20 @@ i.p-jm-szagg{background:repeating-linear-gradient(90deg,var(--muted) 0 7px,trans
 .dok-kt{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0}
 .dok-szoveg p{margin:0 0 .8em;white-space:pre-line;overflow-wrap:anywhere}
 .dok-oldalszam{color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:8px;margin-top:14px!important}
+
+/* --- Hiánylista (/hianylista) ----------------------------------------------------------------------------------- */
+.hianylista .alcim{color:var(--muted);margin:0 0 14px}
+.hl-szamok{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.hl-allapot{display:inline-block;padding:1px 8px;border-radius:999px;font-size:13.5px;font-weight:600;border:1px solid var(--line)}
+.hl-nincs{background:var(--ochre-soft)}
+.hl-mell{background:var(--surface)}
+.hl-emlit{background:var(--surface);border-style:dashed}
+.hl-tetel{border-top:1px solid var(--line);padding:8px 0}
+.hl-tetel summary{cursor:pointer}
+.hl-lepesek{padding-left:22px;margin:6px 0}
+.hl-lepesek li{margin:6px 0}
+.hl-urlap{display:grid;gap:6px;max-width:560px}
+.hl-urlap input,.hl-urlap select,.hl-urlap textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.hl-urlap button{justify-self:start;margin-top:6px}
+.hl-hozzajarulas{display:flex;gap:8px;align-items:flex-start;font-size:14.5px}
+.hl-csapda{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}

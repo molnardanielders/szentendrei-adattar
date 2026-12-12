@@ -137,7 +137,9 @@ def oldal(t: dict, jelzes: str, kozteruletek: list[tuple[str, str]], kapcsolodo:
     if t.get("forrasbol_eltunt"):
         figy.append(f"A forrás {e(nap_hu(t['forrasbol_eltunt']))} óta nem sorolja fel ezt a dokumentumot.")
     if t.get("nincs_kozzeteve_ota") and not t.get("url"):
-        figy.append(f"A város nem tette közzé ennek a határozatnak a szövegét (a címét közli); {e(nap_hu(t['nincs_kozzeteve_ota']))} óta észleljük.")
+        figy.append(f"A város nem tette közzé ennek a határozatnak a szövegét (a címét közli); {e(nap_hu(t['nincs_kozzeteve_ota']))} óta észleljük."
+                    + (f" A döntés napja legkorábban: {e(nap_hu(t['becsult_datum']))} (az előtte lévő határozat napja)."
+                       if t.get("becsult_datum") else ""))
     if kapcsolodo:
         figy.append(f'Helyébe lépett: <a href="/dokumentum/{e(kapcsolodo["id"])}">{e(kapcsolodo["cim"])}</a>.')
     kt = ""

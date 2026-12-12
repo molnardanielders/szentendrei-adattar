@@ -82,6 +82,12 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("Hulladéknaptár-térkép: %s", e)
             futas["lepesek"]["hulladek_terkep"] = {"hiba": str(e)}
+        try:  # nyilvános hiánylista: a közzé nem tett határozatok átfésülésének naplója
+            from . import hianylista
+            futas["lepesek"]["hianylista"] = hianylista.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Hiánylista: %s", e)
+            futas["lepesek"]["hianylista"] = {"hiba": str(e)}
         try:  # közterületenként egy statikus oldal (a térképek és az adattár után, mert azokból dolgozik)
             from . import kozterulet_oldalak
             futas["lepesek"]["kozterulet_oldalak"] = kozterulet_oldalak.run()
