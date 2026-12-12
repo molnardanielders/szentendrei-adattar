@@ -1,4 +1,21 @@
 {
   "_leiras": "Döntések a kétes névkitakarási esetekben (pipeline/anonim.py). Kétes: a cím magánügyre és szervezetre is utal, így a név lehet közfeladatot ellátó személyé. A döntésig a név eltakarva marad. Formátum: határozat-azonosító → {\"dontes\": \"marad\" (a név közölhető) vagy \"eltakar\", \"indok\": \"…\", \"datum\": \"ÉÉÉÉ-HH-NN\", \"ki\": \"…\"}. Az indok legyen rövid és nyilvánosságra hozható (pl. „közfeladatot ellátó személy, hivatali minőségében – Infotv. 26. § (2)”).",
-  "_minta": {"hatarozat-2008-227": {"dontes": "marad", "indok": "a városi Kht. ügyvezetője hivatali minőségében kötött jogügyleteket (Infotv. 26. § (2)) – ELLENŐRIZENDŐ", "datum": "", "ki": ""}}
+  "hatarozat-2008-227": {
+    "dontes": "marad",
+    "indok": "a városi Kht. ügyvezetője hivatali minőségében szerepel (közfeladatot ellátó személy, Infotv. 26. § (2))",
+    "datum": "2026-12-12",
+    "ki": "Molnár Dániel Ders"
+  },
+  "hatarozat-2010-028": {
+    "dontes": "eltakar",
+    "indok": "a magánszemély kereskedőként, saját hatósági ügyében (közterület-használat) szerepel, közfeladatot nem lát el; a cégnév közölhető",
+    "datum": "2026-12-12",
+    "ki": "Molnár Dániel Ders"
+  },
+  "hatarozat-2010-029": {
+    "dontes": "eltakar",
+    "indok": "a magánszemély kereskedőként, saját hatósági ügyében (közterület-használat) szerepel, közfeladatot nem lát el; a cégnév közölhető",
+    "datum": "2026-12-12",
+    "ki": "Molnár Dániel Ders"
+  }
 }

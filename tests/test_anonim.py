@@ -59,3 +59,19 @@ def test_ane_alak_es_polgarmesteri_dontes():
         "magánszemély és magánszemély méltányossági kérelméről"
     t = tetel_anonimizalasa({"id": "h", "cim": "75/2020. polgármesteri döntés (veszélyhelyzet) – Kiss Anna részletfizetési kérelméről"})
     assert t["nev_eltakarva"] and "nev_dontesre_var" not in t
+
+
+def test_dontes_eltakar_es_marad():
+    from pipeline.anonim import tetel_anonimizalasa
+    cim = ("28/2010. Kt. határozat – Előterjesztés a Somogyi és Fiai Kft. és Laczkó Erzsébet Ibolya "
+           "közterület-használati ügyeikben benyújtott fellebbezéseik elbírálásáról")
+    # döntés nélkül: eltakarva, döntésre vár
+    t = tetel_anonimizalasa({"id": "h", "cim": cim}, {})
+    assert "Laczkó" not in t["cim"] and t.get("nev_dontesre_var")
+    # „eltakar”: eltakarva, a cégnév marad, már nem vár döntésre
+    t = tetel_anonimizalasa({"id": "h", "cim": cim}, {"h": {"dontes": "eltakar"}})
+    assert "Laczkó" not in t["cim"] and "Somogyi és Fiai Kft." in t["cim"]
+    assert t["nev_eltakarva"] and not t.get("nev_dontesre_var")
+    # „marad”: a cím változatlan
+    t = tetel_anonimizalasa({"id": "h", "cim": cim}, {"h": {"dontes": "marad"}})
+    assert t["cim"] == cim and "nev_eltakarva" not in t
