@@ -47,11 +47,10 @@ def test_leltar(tmp_path, monkeypatch):
         {"id": "d1", "fajl_id": "d1", "belso_ut": "", "url": "https://example.org/helyszinrajz.dxf",
          "cim": "Testület – helyszínrajz", "datum": "2023-01-10"}]), encoding="utf-8")
     # Más forrásból archivált DWG (pl. egy határozat melléklete), régi „.bin” kiterjesztéssel.
-    (tmp_path / "archiv" / "ab").mkdir(parents=True)
     masik = b"AC1018" + b"\x01" * 50
     import hashlib
     sha = hashlib.sha256(masik).hexdigest()
-    (tmp_path / "archiv" / sha[:2]).mkdir(exist_ok=True)
+    (tmp_path / "archiv" / sha[:2]).mkdir(parents=True, exist_ok=True)
     (tmp_path / "archiv" / sha[:2] / f"{sha}.bin").write_bytes(masik)
     with (tmp_path / "archiv" / "index.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps({"azonosito": "melleklet:x", "sha256": sha, "fajl": f"{sha[:2]}/{sha}.bin",
