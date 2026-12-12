@@ -46,3 +46,14 @@ def test_parkolas_resz_harom_eset():
 
 def test_nem_kozterulet():
     assert ko.NEM_KOZTERULET.search("Quad track II.") and not ko.NEM_KOZTERULET.search("Bükkös part")
+
+
+def test_magyar_abc_rendezes():
+    from pipeline.kozteruletek import abc_betu, abc_kulcs
+    nevek = ["Kömény utca", "Kondor Béla utca", "Kőfaragó utca", "Kocsigyári híd", "Kócsag utca", "Kadarka utca",
+             "Kada köz", "Kánya utca", "Kanonok utca", "Csokonai utca", "Czóbel park", "Szent András utca", "Sas utca"]
+    assert sorted(nevek, key=abc_kulcs) == [
+        "Czóbel park", "Csokonai utca", "Kada köz", "Kadarka utca", "Kanonok utca", "Kánya utca", "Kócsag utca",
+        "Kocsigyári híd", "Kondor Béla utca", "Kőfaragó utca", "Kömény utca", "Sas utca", "Szent András utca"]
+    assert [abc_betu(n) for n in ("Áprily Lajos tér", "Ősz utca", "Csokonai utca", "Zsélyi Aladár utca", "11-es")] \
+        == ["A", "Ö", "Cs", "Zs", "#"]

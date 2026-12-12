@@ -55,6 +55,55 @@ def kulcs(nev: str) -> str:
     return " ".join(s.split())
 
 
+# A magyar ábécé betűi sorrendben; az egy csoportban lévők elsődlegesen egyenrangúak (a = á), a kettős és hármas
+# betűk (cs, dzs, gy, ly, ny, sz, ty, zs) önálló betűk.
+ABC = ["a á", "b", "c", "cs", "d", "dz", "dzs", "e é", "f", "g", "gy", "h", "i í", "j", "k", "l", "ly", "m", "n", "ny",
+       "o ó", "ö ő", "p", "q", "r", "s", "sz", "t", "ty", "u ú", "ü ű", "v", "w", "x", "y", "z", "zs"]
+_BETU = {b: (i, j) for i, csop in enumerate(ABC) for j, b in enumerate(csop.split())}
+_HOSSZAK = (3, 2, 1)
+
+
+def _betuk(nev: str) -> list[str]:
+    """A név betűi a magyar ábécé szerint („Kossuth” → k o s s u t h; „Csokonai” → cs o k o n a i)."""
+    s, ki, i = nev.lower(), [], 0
+    while i < len(s):
+        for h in _HOSSZAK:
+            if s[i:i + h] in _BETU or h == 1:
+                ki.append(s[i:i + h])
+                i += h
+                break
+    return ki
+
+
+def abc_kulcs(nev: str) -> tuple:
+    """Rendezési kulcs a magyar ábécé szerint: előbb a betűk (a = á, de o < ö), szavanként; egyezésnél az ékezet
+    nélküli áll elöl. Szóköz és kötőjel szóhatár; szám és egyéb jel a betűk elé kerül."""
+    elso, masod = [], []
+    for b in _betuk(nev):
+        if b in _BETU:
+            r, ekezet = _BETU[b]
+            elso.append(r + 2)
+            masod.append(ekezet)
+        elif b in " -–.":
+            if elso and elso[-1] != 0:
+                elso.append(0)  # szóhatár: „Kada köz” < „Kadarka utca”
+        else:
+            elso.append(1)
+            masod.append(ord(b))
+    return tuple(elso), tuple(masod)
+
+
+def abc_betu(nev: str) -> str:
+    """A név kezdőbetűje a magyar ábécé szerinti fejléchez: „Ádám” → „A”, „Ősz” → „Ö”, „Csokonai” → „Cs”."""
+    for b in _betuk(nev):
+        if b in _BETU:
+            alap = ABC[_BETU[b][0]].split()[0]
+            return alap[:1].upper() + alap[1:]
+        if not b.isspace():
+            return "#"
+    return "#"
+
+
 def _cim_eset(szo: str) -> str:
     """„ÁPRILY LAJOS” → „Áprily Lajos”; „ALSÓ-DUNA” → „Alsó-Duna”."""
     return "-".join(r[:1].upper() + r[1:].lower() for r in szo.split("-"))

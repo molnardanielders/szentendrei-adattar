@@ -21,7 +21,7 @@ import re
 import sqlite3
 import unicodedata
 
-from .kozteruletek import kulcs
+from .kozteruletek import abc_betu, abc_kulcs, kulcs
 from .parkolasi_zonak import FOUT, Utcak
 
 ALAP = "https://szentendrei.hu"
@@ -214,8 +214,8 @@ def oldal(nev: str, k: str, utcak: Utcak, zonak: dict, hulladek: dict, doks: lis
 
 def index_oldal(nevek: list[str]) -> str:
     betuk: dict[str, list[str]] = {}
-    for n in sorted(nevek, key=lambda x: kulcs(x)):
-        betuk.setdefault(kulcs(n)[:1].upper() or "#", []).append(n)
+    for n in sorted(nevek, key=abc_kulcs):
+        betuk.setdefault(abc_betu(n), []).append(n)
     reszek = "".join(f'<h2 id="b-{e(b)}">{e(b)}</h2><ul class="kt-index">'
                      + "".join(f'<li><a href="/kozterulet/{slug(n)}">{e(n)}</a></li>' for n in lista) + "</ul>"
                      for b, lista in betuk.items())
