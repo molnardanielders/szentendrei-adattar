@@ -52,3 +52,10 @@ def test_cegnev_marad_kezes_eset_dontesre_var():
     d = {"hatarozat-2008-227": {"dontes": "marad", "indok": "ügyvezető, hivatali minőségében"}}
     t = tetel_anonimizalasa({"id": "hatarozat-2008-227", "cim": cim}, d)
     assert t["cim"] == cim and "nev_eltakarva" not in t  # döntés: a név közölhető
+
+
+def test_ane_alak_es_polgarmesteri_dontes():
+    assert cim_anonimizalasa("Kiss Anna és Palczel Gyuláné méltányossági kérelméről")[0] == \
+        "magánszemély és magánszemély méltányossági kérelméről"
+    t = tetel_anonimizalasa({"id": "h", "cim": "75/2020. polgármesteri döntés (veszélyhelyzet) – Kiss Anna részletfizetési kérelméről"})
+    assert t["nev_eltakarva"] and "nev_dontesre_var" not in t

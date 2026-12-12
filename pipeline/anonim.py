@@ -48,7 +48,15 @@ SZAVAK = re.compile(SZO)
 
 
 def _utonev(szo: str) -> bool:
-    return szo in UTONEVEK or (szo.endswith("né") and (szo[:-2] in UTONEVEK or szo[:-2] + "a" in UTONEVEK))
+    """Ismert utónév, vagy annak „-né” alakja (Jánosné, Gyuláné ← Gyula, Jenőné, Pálné)."""
+    if szo in UTONEVEK:
+        return True
+    if not szo.endswith("né"):
+        return False
+    tovis = szo[:-2]
+    return (tovis in UTONEVEK or tovis + "a" in UTONEVEK
+            or (tovis.endswith("á") and tovis[:-1] + "a" in UTONEVEK)
+            or (tovis.endswith("é") and tovis[:-1] + "e" in UTONEVEK))
 
 
 # Gazdasági társaság neve: a szervezetnek nincsenek személyiségi jogai, a cégnév közölhető, akkor is, ha egy ember
@@ -57,7 +65,7 @@ CEGFORMA = re.compile(r"\s*(?:(?:és|&)\s+Társa\s*)?(?:Bt|Kft|Zrt|Nyrt|Kkt|Rt|K
 # Szervezetre utaló szó a címben: ilyenkor a név lehet közfeladatot ellátó személyé (pl. egy városi cég ügyvezetője),
 # ezért a gép nem dönt, hanem a tétel „döntésre vár” (a döntésig a név eltakarva marad: ez a visszafordítható irány).
 SZERVEZET = re.compile(r"Kht|Kft|Zrt|Nonprofit|Alapítvány|Egyesület|Társaság|ügyvezető|igazgató|intézményvezető|"
-                       r"polgármester|jegyző|képviselő", re.I)
+                       r"\bpolgármester\b|\bjegyző\b|\bképviselő\b", re.I)  # a „polgármesteri döntés” nem az
 
 
 def _hely_utana(szoveg: str, poz: int) -> bool:
