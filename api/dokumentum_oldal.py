@@ -72,6 +72,46 @@ def emlitett_kozteruletek(szoveg: str, kozterulet_mappa: Path) -> list[tuple[str
     return sorted(((n, slugok[n]) for n in talalt if n in slugok), key=lambda x: x[0])
 
 
+# --- tervrajz (DWG/DXF) előnézete és nyílt formátumai ------------------------------------------------------------
+
+@lru_cache(maxsize=2)
+def _tervrajzok(utvonal: str, _jel: float) -> dict[str, dict]:
+    """A nyilvános tervrajz-leltár (pipeline/tervrajzok.py) dokumentum szerint. A rejtett (érzékeny épület) rajzok nincsenek
+    benne, így az oldaluk sem kap előnézetet."""
+    try:
+        adat = json.loads(Path(utvonal).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {t["dokumentum"]: t for t in adat.get("fajlok", []) if t.get("dokumentum") and t.get("svg")}
+
+
+def tervrajz(azon: str, leltar: Path) -> dict | None:
+    if not leltar.exists():
+        return None
+    return _tervrajzok(str(leltar), leltar.stat().st_mtime).get(azon)
+
+
+def tervrajz_html(r: dict, cim: str) -> str:
+    """A rajz előnézete (SVG, képként: szkriptet nem futtathat) és letöltései."""
+    letolt = [f'<a href="{e(r["svg"])}">Rajz (SVG)</a>']
+    if r.get("dxf"):
+        letolt.append(f'<a href="{e(r["dxf"])}" download>DXF</a>')
+    if r.get("geojson"):
+        letolt.append(f'<a href="{e(r["geojson"])}" download>GeoJSON (térképre)</a>')
+    adatok = [x for x in (r.get("formatum"), r.get("dwg_verzio"),
+                          f"{len(r['retegek'])} réteg" if r.get("retegek") else "",
+                          f"{r['feliratok_szama']} felirat" if r.get("feliratok_szama") else "") if x]
+    eov = (" A rajz EOV-koordinátákban készült: a GeoJSON WGS84-re átszámolva, rétegenként és a feliratokkal, "
+           "térképre tehető." if r.get("eov") else "")
+    return ('<section class="dok-resz dok-rajz"><h2>Tervrajz</h2>'
+            f'<a href="{e(r["svg"])}"><img src="{e(r["svg"])}" alt="A tervrajz előnézete: {e(cim)}" loading="lazy" '
+            'decoding="async"></a>'
+            f'<p class="dok-linkek">{" · ".join(letolt)}</p>'
+            f'<p class="p-forras">{e(", ".join(adatok))}. Az előnézet és a nyílt formátumok a szentendrei.hu gépi '
+            'átalakításai (LibreDWG, ezdxf): fekete-fehér, a kitöltések körvonallal; a betűtípusok eltérhetnek. '
+            f'Az irányadó az eredeti.{eov}</p></section>')
+
+
 # --- az oldal -------------------------------------------------------------------------------------------------------
 
 def szoveg_html(szoveg: str) -> str:
@@ -107,7 +147,8 @@ def ld_json(t: dict, url: str) -> str:
     return json.dumps(adat, ensure_ascii=False).replace("</", "<\\/")
 
 
-def oldal(t: dict, jelzes: str, kozteruletek: list[tuple[str, str]], kapcsolodo: dict | None) -> tuple[str, str, str, bool]:
+def oldal(t: dict, jelzes: str, kozteruletek: list[tuple[str, str]], kapcsolodo: dict | None,
+          rajz: dict | None = None) -> tuple[str, str, str, bool]:
     """(cím, leírás, tartalom, indexelhető) a tools/oldalak.lap() számára. t: a dokumentum (szöveggel)."""
     url = f"{ALAP}/dokumentum/{t['id']}"
     tipus = TIPUS_NEV.get(t["tipus"], t["tipus"])
@@ -164,7 +205,7 @@ def oldal(t: dict, jelzes: str, kozteruletek: list[tuple[str, str]], kapcsolodo:
         f'<p class="alcim">{" · ".join(meta)}</p>'
         + "".join(f'<p class="p-figy">{x}</p>' for x in figy)
         + f'<p class="dok-linkek">{" · ".join(linkek)}</p>'
-        f'{kt}{szoveg_resz}'
+        f'{tervrajz_html(rajz, t["cim"]) if rajz else ""}{kt}{szoveg_resz}'
         f'<p class="p-forras">A szöveget változtatás nélkül közöljük, ahogy a város közzétette (gépi szövegkinyeréssel; '
         f'szkennelt anyagnál szövegfelismeréssel, amely hibázhat). Az irányadó mindig az eredeti. Ha jogellenesen '
         f'közzétett személyes adatot lát, <a href="/adatkezeles#ulesanyagok">jelezze</a>.</p>'

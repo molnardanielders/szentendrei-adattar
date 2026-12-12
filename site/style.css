@@ -437,6 +437,7 @@ i.p-jm-szagg{background:repeating-linear-gradient(90deg,var(--muted) 0 7px,trans
 .dok-resz{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 18px 12px;margin:0 0 14px}
 .dok-resz h2{font-size:20px;margin:12px 0 8px}
 .dok-kt{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0}
+.dok-rajz img{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px}
 .dok-szoveg p{margin:0 0 .8em;white-space:pre-line;overflow-wrap:anywhere}
 .dok-oldalszam{color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:8px;margin-top:14px!important}
 

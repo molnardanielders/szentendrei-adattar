@@ -194,7 +194,8 @@ def dokumentum_lap(azon: str):
         return _nincs_oldal()
     kapcsolodo = dokumentum_metaadat(t["helyebe_id"]) if t.get("helyebe_id") else None
     kozteruletek = dokumentum_oldal.emlitett_kozteruletek(t.get("szoveg") or "", ADATOK / "kozterulet")
-    cim, leiras, tartalom, index = dokumentum_oldal.oldal(t, regi_jelzes(t), kozteruletek, kapcsolodo)
+    rajz = dokumentum_oldal.tervrajz(azon, ADATOK / "api" / "v1" / "tervrajzok.json")
+    cim, leiras, tartalom, index = dokumentum_oldal.oldal(t, regi_jelzes(t), kozteruletek, kapcsolodo, rajz)
     return HTMLResponse(_html_lap(cim, leiras, tartalom, f"/dokumentum/{azon}", index),
                         headers={"Cache-Control": "no-cache"})
 

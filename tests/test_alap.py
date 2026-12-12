@@ -834,3 +834,20 @@ def test_dokumentumoldal(adattar, monkeypatch):
     t = kliens.get("/dokumentum/sitemap-rendelet-1.xml").text
     assert "https://szentendrei.hu/dokumentum/rendelet-2026-06" in t and "rendelet-2026-25" in t
     assert kliens.get("/dokumentum/sitemap-ulesanyag-1.xml").status_code == 404  # az ülésanyag nem indexelt
+
+
+def test_dokumentumoldal_tervrajz(adattar, monkeypatch):
+    """A nyilvános tervrajz-leltárban szereplő dokumentum oldalán előnézet és letöltések; más oldalon nincs."""
+    import json
+    epites.run()
+    (adattar / "api" / "v1").mkdir(parents=True, exist_ok=True)
+    (adattar / "api" / "v1" / "tervrajzok.json").write_text(json.dumps({"fajlok": [
+        {"id": "rendelet-2026-06", "dokumentum": "rendelet-2026-06", "formatum": "DXF", "retegek": ["A", "B"],
+         "feliratok_szama": 84, "eov": True, "svg": "/api/v1/tervrajzok/abc.svg", "dxf": "/api/v1/tervrajzok/abc.dxf",
+         "geojson": "/api/v1/tervrajzok/abc.geojson"}]}), encoding="utf-8")
+    monkeypatch.setattr(api_app, "ADATOK", adattar)
+    kliens = TestClient(api_app.app)
+    h = kliens.get("/dokumentum/rendelet-2026-06").text
+    assert '<img src="/api/v1/tervrajzok/abc.svg"' in h and 'href="/api/v1/tervrajzok/abc.dxf" download' in h
+    assert "GeoJSON (térképre)" in h and "2 réteg" in h and "EOV-koordinátákban" in h
+    assert "Tervrajz" not in kliens.get("/dokumentum/rendelet-2026-25").text
