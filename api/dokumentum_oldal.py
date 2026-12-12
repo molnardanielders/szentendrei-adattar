@@ -142,7 +142,9 @@ def oldal(t: dict, jelzes: str, kozteruletek: list[tuple[str, str]], kapcsolodo:
                        if t.get("becsult_datum") else ""))
     if t.get("nev_eltakarva"):
         figy.append("A címben a magánszemélyek nevét „magánszemély” szóra cseréltük (a lakossági nevet nem közöljük); "
-                    "az eredeti cím a forrásnál olvasható.")
+                    "az eredeti cím a forrásnál olvasható."
+                    + (" Ebben az esetben döntésre vár, hogy a név közfeladatot ellátó személyé-e (akkor közölhető); "
+                       "a döntésig eltakarva marad." if t.get("nev_dontesre_var") else ""))
     if kapcsolodo:
         figy.append(f'Helyébe lépett: <a href="/dokumentum/{e(kapcsolodo["id"])}">{e(kapcsolodo["cim"])}</a>.')
     kt = ""

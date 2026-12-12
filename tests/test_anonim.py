@@ -25,3 +25,30 @@ def test_tetel_jelzi():
     assert t["cim"] == "Lakásbérleti kérelem – magánszemély" and t["nev_eltakarva"] is True
     assert "nev_eltakarva" not in tetel_anonimizalasa({"cim": "Rendelet a parkolásról"})
     assert nevek_cserelese("Tóth Anna és Molnár Dániel Ders")[1] == 1  # „Ders” nem ismert utónév: óvatosan kihagyja
+
+
+def test_tapasztalatok_az_eles_probabol():
+    # utca rövidítve, jelzőként, házszámmal: nem személy
+    for cim in ("Bérleti szerződés meghosszabbításával kapcsolatos fellebbezés – Dózsa György u. 18. szám alatti lakás",
+                "Telekhatár-rendezés a Kovács László utcai magántulajdonosokkal, kérelem",
+                "Lakás hasznosítása: Rákóczi Ferenc 6/a műemlék ingatlan, kérelem",
+                "Tulajdonosi hozzájárulás kérelem: Vajda Lajos – Anna Margit Múzeum homlokzata"):
+        assert not cim_anonimizalasa(cim)[1], cim
+    # nevek, amelyeket az első változat nem vett észre
+    assert cim_anonimizalasa("Előterjesztés Mendzsák László és Kiss Éva egyezségi ajánlata bérleti díj tárgyában")[0] == \
+        "Előterjesztés magánszemély és magánszemély egyezségi ajánlata bérleti díj tárgyában"
+    assert cim_anonimizalasa("Kaliczáné Juhász Orsolya méltányossági kérelme")[0] == "magánszemély méltányossági kérelme"
+    assert cim_anonimizalasa("Kiss Péter és Horváthné Deli Mária részletfizetési kérelméről")[0] == \
+        "magánszemély és magánszemély részletfizetési kérelméről"
+
+
+def test_cegnev_marad_kezes_eset_dontesre_var():
+    assert not cim_anonimizalasa("Dr. Kiss Péter és Társa Bt. bérlői tartozásából eredő részletfizetési kérelem")[1]
+    assert not cim_anonimizalasa("Kovács János Kft. közterület-használati kérelme")[1]
+    assert cim_anonimizalasa("Kovács János e.v. közterület-használati kérelme")[1]  # egyéni vállalkozó: magánszemély
+    cim = "Kovács János által kötött jogügyletek jóváhagyásáról és a Városi Kht. alapító okiratáról, az Alapítvány kérelméről"
+    t = tetel_anonimizalasa({"id": "hatarozat-2008-227", "cim": cim})
+    assert t["nev_eltakarva"] and t["nev_dontesre_var"] and "Kovács" not in t["cim"]  # a döntésig eltakarva
+    d = {"hatarozat-2008-227": {"dontes": "marad", "indok": "ügyvezető, hivatali minőségében"}}
+    t = tetel_anonimizalasa({"id": "hatarozat-2008-227", "cim": cim}, d)
+    assert t["cim"] == cim and "nev_eltakarva" not in t  # döntés: a név közölhető

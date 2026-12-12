@@ -21,6 +21,7 @@ from urllib.parse import quote, unquote
 import requests
 from bs4 import BeautifulSoup
 
+from .anonim import dontesek as anonim_dontesek
 from .anonim import tetel_anonimizalasa
 from .common import ADATOK, UA, ellenorzes_rogzit, eltunteket_megtart, http_get, log, read_json, setup_logging, write_json
 from .rendeletek import temak
@@ -259,9 +260,10 @@ def osszefesul(egyedi: list[dict], mappabol: list[dict]) -> list[dict]:
 def run(minden: bool = False) -> dict:
     """minden: a lezárt évfolyamokat is most nézi meg (különben hetente)."""
     osszesito = {"uj": [], "modositott": [], "osszes": 0, "link_nelkul": 0, "evfolyamok": 0, "kihagyva": 0, "eltunt": [],
-                 "mappa_nincs": [], "nincs_kozzeteve": []}
+                 "mappa_nincs": [], "nincs_kozzeteve": [], "nev_dontesre_var": []}
     allapot_ut = ADATOK / "hatarozatok" / "_allapot.json"
     allapot = read_json(allapot_ut, {})
+    nev_dontesek = anonim_dontesek()
     ma = datetime.date.today()
     index_html = http_get(INDEX).text
     lista = evfolyamok(index_html)
@@ -294,7 +296,7 @@ def run(minden: bool = False) -> dict:
             allapot[kulcs] = {"ellenorizve": ma.isoformat(), "mappa": token or "", "fajlok": len(fajlok),
                               "tetelek": len(tetelek)}
             regi = {t["id"]: t for t in read_json(path, [])}
-            tetelek = [tetel_anonimizalasa(t) for t in tetelek]
+            tetelek = [tetel_anonimizalasa(t, nev_dontesek) for t in tetelek]
             kozzetetel_jelol(tetelek, regi, ma.isoformat())
             for t in tetelek:
                 if t["id"] not in regi:
@@ -303,12 +305,13 @@ def run(minden: bool = False) -> dict:
                     osszesito["modositott"].append(t["szam"])
             tetelek, eltunt = eltunteket_megtart(list(regi.values()), tetelek, ma.isoformat())
             osszesito["eltunt"] += eltunt
-            tetelek = [tetel_anonimizalasa(t) for t in tetelek]  # magánszemély neve a címben: „magánszemély”
+            tetelek = [tetel_anonimizalasa(t, nev_dontesek) for t in tetelek]  # magánszemély neve: „magánszemély”
             write_json(path, tetelek)
         osszesito["evfolyamok"] += 1
         osszesito["osszes"] += len(tetelek)
         osszesito["link_nelkul"] += sum(1 for t in tetelek if not t["url"])
         osszesito["nincs_kozzeteve"] += nem_kozzetettek(tetelek, ma)
+        osszesito["nev_dontesre_var"] += [t["id"] for t in tetelek if t.get("nev_dontesre_var")]
     write_json(allapot_ut, allapot)
     # Mikor néztük meg utoljára a város oldalát: az „üres link” jelzés ehhez a naphoz igaz.
     ellenorzes_rogzit("hatarozatok", {"forras": INDEX, "link_nelkul": osszesito["link_nelkul"],

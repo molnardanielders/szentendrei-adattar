@@ -280,6 +280,11 @@ def gyujtok_gondjai(futas: dict, gondok: dict[str, str], esemenyek: list[str]) -
             f"{hat['nincs_kozzeteve_db']} képviselő-testületi határozatnak a város közli a címét, de a szövegét legalább "
             f"{hatarozatok.KOZZETETEL_TURELEM} napja nem tette fel a fájlmegosztóra, pl. {', '.join(hat['nincs_kozzeteve'][:10])}. "
             f"Ezek a közérdekű adatigénylés jelöltjei; a teljes lista: a határozatok adatában a „nincs_kozzeteve_ota” mező.")
+    if isinstance(hat, dict) and hat.get("nev_dontesre_var"):
+        gondok["anonim:dontes"] = (f"{len(hat['nev_dontesre_var'])} határozatcímben döntésre vár, hogy a név eltakarva "
+                                   f"maradjon-e (magánügy és szervezet is szerepel benne; a döntésig eltakarva), pl. "
+                                   f"{', '.join(hat['nev_dontesre_var'][:5])}. A lista: python -m pipeline.anonim; a "
+                                   f"döntés helye: pipeline/forrasok/anonim-dontesek.json.")
     for lepes in ("hulladeknaptar", "parkolasi_zonak", "hulladek_terkep"):  # a lépések maguk fogalmazzák meg a gondjaikat
         e = (futas or {}).get("lepesek", {}).get(lepes)
         if isinstance(e, dict):
