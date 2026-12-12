@@ -40,7 +40,8 @@ done
 
 mkdir -p data/figyelo data/elerhetoseg  # a figyelők állapota; az első futás előtt még nincs meg
 [ -f data/rejtett.json ] || echo "{}" > data/rejtett.json  # az elrejtett dokumentumok listája (pipeline/rejtes.py)
-restic backup "$TMP" data/adatigenyles data/archiv data/figyelo data/elerhetoseg data/rejtett.json --exclude 'data/adatigenyles/allapot.sqlite' --tag napi
+for f in data/karanten.json data/karanten-allapot.json; do [ -f $f ] || echo "{}" > $f; done  # karantén (pipeline/karanten.py)
+restic backup "$TMP" data/adatigenyles data/archiv data/figyelo data/elerhetoseg data/rejtett.json data/karanten.json data/karanten-allapot.json --exclude 'data/adatigenyles/allapot.sqlite' --tag napi
 # Csoportosítás gép és címke szerint (nem a mappák listája szerint), hogy egy új mappa felvétele után a régi mentések
 # is a megőrzési szabály alá essenek.
 restic forget --group-by host,tags --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune

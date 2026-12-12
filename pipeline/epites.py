@@ -64,7 +64,14 @@ def forras_allapot(t: dict, elerhetetlen: dict) -> dict:
 
 def rejtve(t: dict, rejtett: dict) -> bool:
     """Nyilvánosan elrejtendő-e: jelzés miatt elrejtettük (azonosító vagy útvonal-minta szerint), biztonsági szempontból
-    érzékeny épület tervrajza, vagy a város levette / nem érhető el az ülésanyag."""
+    érzékeny épület tervrajza, automatikus karanténban van (pipeline/karanten.py: döntésre vár), vagy a város levette /
+    nem érhető el az ülésanyag."""
+    from . import karanten
+    return rejtve_karanten_nelkul(t, rejtett) or karanten.karanten_alatt(t)
+
+
+def rejtve_karanten_nelkul(t: dict, rejtett: dict) -> bool:
+    """Végleges (nem karanténos) elrejtés."""
     if t["id"] in rejtett or (t.get("fajl_id") and t["fajl_id"] in rejtett):
         return True
     if minta_szerint_rejtett(t, rejtett) or erzekeny_tervrajz(t):

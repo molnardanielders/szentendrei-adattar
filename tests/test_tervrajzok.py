@@ -185,6 +185,7 @@ def test_leltar_erzekeny_rajz_nem_kerul_ki(tmp_path, monkeypatch):
 
 def test_rejtes_keres(tmp_path, monkeypatch):
     from pipeline import common, epites, rejtes
+    monkeypatch.setenv("SZENTENDREI_KARANTEN", "0")  # itt csak a keresést nézzük (a karantént: test_karanten.py)
     monkeypatch.setattr(common, "ADATOK", tmp_path)
     monkeypatch.setattr(epites, "REJTETT", tmp_path / "rejtett.json")
     (tmp_path / "ulesdokumentumok").mkdir()

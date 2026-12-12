@@ -53,6 +53,12 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("Ülésdokumentumok: %s", e)
             futas["lepesek"]["ulesdokumentumok"] = {"hiba": str(e)}
+        try:  # automatikus karantén: a gyanús ülésanyagok (érzékeny épület tervei, fotói) döntésig nem nyilvánosak
+            from . import karanten
+            futas["lepesek"]["karanten"] = karanten.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Karantén: %s", e)
+            futas["lepesek"]["karanten"] = {"hiba": str(e)}
         try:  # tervrajz- és térképfájlok (DWG, DXF, shapefile …) leltára, külön archiválva; a feldolgozás erre épül
             from . import tervrajzok
             futas["lepesek"]["tervrajzok"] = tervrajzok.run()
