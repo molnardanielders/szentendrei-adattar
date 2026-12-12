@@ -1,4 +1,106 @@
 {
   "_leiras": "Kézi keresések a hiánylistához (pipeline/hianylista.py): dokumentum-azonosító → [{hol, mikor, eredmeny}]. A „_altalanos” az összes tételre vonatkozó keresések (pl. egy forrás átnézése). Csak tényt írjunk: hol kerestük, mikor, mit találtunk.",
-  "_altalanos": []
+  "_altalanos": [
+    {
+      "hol": "Webes keresés: „kimittud Szentendre határozat kitüntetés adatigénylés”",
+      "mikor": "2026-12-12",
+      "eredmeny": "Nem találtunk korábbi adatigénylést ezekre a határozatokra; a találatok más ügyekről szóltak."
+    },
+    {
+      "hol": "szentendre.hu/wp-content/uploads/2017/09/ (díjazottakról szóló PDF-ek, webes kereséssel)",
+      "mikor": "2026-12-12",
+      "eredmeny": "A megtalált PDF-ek korábbi (pl. 2001-es) díszpolgárok bemutatói; határozatszámot nem tartalmaznak."
+    }
+  ],
+  "hatarozat-2026-150": [
+    {
+      "hol": "Webes keresés: „Szentendre Pest Vármegyei kitüntetés javaslat” + év",
+      "mikor": "2026-12-12",
+      "eredmeny": "Nem találtuk a határozat szövegét; a találatok más településekről szóltak."
+    }
+  ],
+  "hatarozat-2026-175": [
+    {
+      "hol": "Webes keresés: „Szentendre Pest Vármegyei kitüntetés javaslat” + év",
+      "mikor": "2026-12-12",
+      "eredmeny": "Nem találtuk a határozat szövegét; a találatok más településekről szóltak."
+    }
+  ],
+  "hatarozat-2024-154": [
+    {
+      "hol": "Webes keresés: „Szentendre Pest Vármegyei kitüntetés javaslat” + év",
+      "mikor": "2026-12-12",
+      "eredmeny": "Nem találtuk a határozat szövegét; a találatok más településekről szóltak."
+    }
+  ],
+  "hatarozat-2017-228": [
+    {
+      "hol": "Webes keresés: „Szentendre Pest Vármegyei kitüntetés javaslat” + év",
+      "mikor": "2026-12-12",
+      "eredmeny": "Nem találtuk a határozat szövegét; a találatok más településekről szóltak."
+    }
+  ],
+  "hatarozat-2026-176": [
+    {
+      "hol": "Webes keresés (általános keresőmotor): a díj neve + Szentendre + év",
+      "mikor": "2026-12-12",
+      "eredmeny": "Nem találtuk a határozat szövegét; csak más települések és jogszabályok találatai jöttek."
+    }
+  ],
+  "hatarozat-2017-227": [
+    {
+      "hol": "Webes keresés (általános keresőmotor): a díj neve + Szentendre + év",
+      "mikor": "2026-12-12",
+      "eredmeny": "Nem találtuk a határozat szövegét; csak más települések és jogszabályok találatai jöttek."
+    }
+  ],
+  "hatarozat-2017-271": [
+    {
+      "hol": "Webes keresés (általános keresőmotor): a díj neve + Szentendre + év",
+      "mikor": "2026-12-12",
+      "eredmeny": "Nem találtuk a határozat szövegét; csak más települések és jogszabályok találatai jöttek."
+    }
+  ],
+  "hatarozat-2020-vh-043": [
+    {
+      "hol": "Webes keresés (általános keresőmotor): a díj neve + Szentendre + év",
+      "mikor": "2026-12-12",
+      "eredmeny": "Nem találtuk a határozat szövegét; csak más települések és jogszabályok találatai jöttek."
+    }
+  ],
+  "hatarozat-2020-vh-076": [
+    {
+      "hol": "Webes keresés (általános keresőmotor): a díj neve + Szentendre + év",
+      "mikor": "2026-12-12",
+      "eredmeny": "Nem találtuk a határozat szövegét; csak más települések és jogszabályok találatai jöttek."
+    }
+  ],
+  "hatarozat-2020-vh-078": [
+    {
+      "hol": "szentendre.hu: a 70/2020. döntés melléklete (2020. augusztus 20-i városi ünnepség programterve)",
+      "mikor": "2026-12-12",
+      "eredmeny": "A díszpolgári cím és a Pro Urbe emlékérmek átadását tartalmazza, de a döntés szövegét és a díjazottakat nem."
+    }
+  ],
+  "hatarozat-2020-vh-026": [
+    {
+      "hol": "Webes keresés: „Ferenczy Múzeumi Centrum igazgató kinevezés 2020”",
+      "mikor": "2026-12-12",
+      "eredmeny": "Nem találtuk a döntés szövegét; csak a 2024-es igazgatóválasztásról szóló sajtócikkek jöttek."
+    }
+  ],
+  "hatarozat-2020-vh-025": [
+    {
+      "hol": "Webes keresés: „Szentendre közérdekű célú lakásbérleti pályázat 2020 eredménye polgármesteri döntés”",
+      "mikor": "2026-12-12",
+      "eredmeny": "Nem találtuk a döntés szövegét; csak a lakásrendelet és más jogszabályok jöttek."
+    }
+  ],
+  "hatarozat-2025-167": [
+    {
+      "hol": "Webes keresés: „Szentendre képviselő-testület 167/2025 interpelláció határozat”",
+      "mikor": "2026-12-12",
+      "eredmeny": "Nem találtuk a határozat szövegét."
+    }
+  ]
 }
