@@ -18,10 +18,11 @@ from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
 
-from .common import ROOT, SITE_API, ellenorzes_rogzit, http_get, log, read_json, setup_logging, write_json
+from .common import DATA, ROOT, SITE_API, ellenorzes_rogzit, http_get, log, read_json, setup_logging, write_json
 
 BEALLITAS = ROOT / "pipeline" / "forrasok" / "ugyintezes.json"
 KIMENET = SITE_API / "ugyintezes.json"
+VALTOZAS = DATA / "ugyintezes" / "forrasvaltozasok.json"   # belső: melyik forrás adata mikor változott
 
 NAPOK = ["hetfo", "kedd", "szerda", "csutortok", "pentek", "szombat", "vasarnap"]
 NAPNEV = {"hétfő": "hetfo", "kedd": "kedd", "szerda": "szerda", "csütörtök": "csutortok", "péntek": "pentek",
@@ -47,6 +48,16 @@ def savok(szoveg: str) -> str | None:
     """„08:00 - 12:00; 13:00 - 16:00” → „8:00–12:00, 13:00–16:00”; ha nincs benne idősáv: None (zárva)."""
     talalat = [f"{int(a)}:{b}–{int(c)}:{d}" for a, b, c, d in IDOSAV.findall(szoveg or "")]
     return ", ".join(talalat) or None
+
+
+def szunettel(nyitva: str, szunet: str) -> str:
+    """„8:00–16:00” és „12:00–13:00” szünet → „8:00–12:00, 13:00–16:00”."""
+    m, sz = IDOSAV.search(nyitva), IDOSAV.search(szunet)
+    if not m or not sz:
+        return nyitva
+    a, b, c, d = m.groups()
+    e, f, g, h = sz.groups()
+    return f"{int(a)}:{b}–{int(e)}:{f}, {int(g)}:{h}–{int(c)}:{d}"
 
 
 def _maradek(szoveg: str) -> str:
@@ -119,17 +130,27 @@ def kh_oldal(html: str) -> dict:
                 mezo = CIMKE.get(_szoveg(cimke).rstrip(":").lower())
                 ertek = _szoveg(sor)[len(_szoveg(cimke)):].strip()
                 if mezo == "telefon":
-                    adat["telefon"] += [_szoveg(d) for d in sor.find_all("div")] or _telefonok(ertek)
+                    sorok_szoveg = [re.sub(r"\s+", " ", x).strip() for x in sor.get_text("\n").split("\n")]
+                    adat["telefon"] += ([_szoveg(d) for d in sor.find_all("div")]
+                                        or [x for x in sorok_szoveg if x and x.rstrip(":").lower() not in CIMKE])
                 elif mezo and ertek and mezo not in adat:
                     adat[mezo] = ertek
         elif cim == "nyitvatartás":
-            sorok = []
+            sorok, megj = [], []
             for d in blokk.find_all("div"):
                 spanok = d.find_all("span", recursive=False)
                 if spanok and _szoveg(spanok[0]).rstrip(": ").lower() in NAPNEV:
-                    sorok.append((_szoveg(spanok[0]), " ".join(_szoveg(s) for s in spanok[1:])))
-            adat["nyitva"], megj = nyitva_sorokbol(sorok)
-            adat["megjegyzes_forras"] += _osszevont(megj)
+                    # 2. span: a nyitvatartás; a további spanok megjegyzések (sorszámosztás, ebédszünet, előjegyzés)
+                    ertek = _szoveg(spanok[1]) if len(spanok) > 1 else ""
+                    tobbi = [_szoveg(x) for x in spanok[2:] if _szoveg(x)]
+                    for t in tobbi:
+                        if re.search(r"szünetel|ebédszünet|szünet", t, re.I) and savok(t) and savok(ertek):
+                            ertek = szunettel(savok(ertek), savok(t))
+                        else:
+                            megj.append(t)
+                    sorok.append((_szoveg(spanok[0]), ertek))
+            adat["nyitva"], m2 = nyitva_sorokbol(sorok)
+            adat["megjegyzes_forras"] += _osszevont(m2 + megj)
             adat["megjegyzes_forras"] += [_szoveg(p) for p in blokk.find_all("p") if _szoveg(p)]
     if "nyitva" not in adat or "cim" not in adat:
         raise SzerkezetHiba("nincs „Alapadatok”/„Nyitvatartás” blokk, vagy hiányzik belőle a cím")
@@ -323,31 +344,24 @@ def _cim_kulcs(cim: str) -> str:
     return re.sub(r"[^a-z0-9]", "", c)
 
 
-def megerosites(fo: dict, tobbi: list[tuple[str, dict | None, str | None]], cimkek: dict | None = None) -> dict:
-    """Egy hely adatának összevetése a további forrásokkal (cím és nyitvatartás).
+def _napok(n: dict | None) -> dict:
+    return {k: v for k, v in (n or {}).items() if k != "unnepnap"}
 
-    tobbi: [(forrás URL, kinyert adat vagy None, hiba)]. Állapot: „megerositett” (legalább egy további forrás
-    mindenben egyezik, és egyik sem tér el), „elteres” (valamelyik forrás mást mond), „egy_forras”."""
-    forrasok = []
-    for url, adat, hiba in tobbi:
-        if adat is None:
-            forrasok.append({"url": url, "hiba": hiba, **({"cimke": cimkek[url]} if (cimkek or {}).get(url) else {})})
-            continue
-        elter = {}
-        if _cim_kulcs(adat.get("cim")) != _cim_kulcs(fo.get("cim")):
-            elter["cim"] = adat.get("cim")
-        napok = lambda n: {k: v for k, v in (n or {}).items() if k != "unnepnap"}  # noqa: E731
-        if napok(adat.get("nyitva")) != napok(fo.get("nyitva")):
-            elter["nyitva"] = adat.get("nyitva")
-        forrasok.append({"url": url, "egyezik": not elter, **({"elter": elter} if elter else {}),
-                         **({"cimke": cimkek[url]} if (cimkek or {}).get(url) else {})})
-    if any(f.get("elter") for f in forrasok):
-        allapot = "elteres"
-    elif any(f.get("egyezik") for f in forrasok):
-        allapot = "megerositett"
-    else:
-        allapot = "egy_forras"
-    return {"allapot": allapot, "forrasok": forrasok}
+
+def _egyezik(a: dict, b: dict) -> bool:
+    return _cim_kulcs(a.get("cim")) == _cim_kulcs(b.get("cim")) and _napok(a.get("nyitva")) == _napok(b.get("nyitva"))
+
+
+def valaszt(jok: list[tuple[dict, dict]], valtozas: dict) -> tuple[dict, dict]:
+    """Több forrás közül azt választja, amelynek az adata legutóbb változott (a látogatót a friss adat érdekli).
+
+    jok: [(forrás-beállítás, adat)] az elsődleges forrással kezdve; valtozas: url → {"valtozott": dátum vagy None}.
+    Ha egyik változását sem láttuk még (első futás, vagy azóta nem változott), az elsődleges forrás nyer."""
+    def kulcs(par):
+        i, (f, _) = par
+        return (valtozas.get(f["url"], {}).get("valtozott") or "", -i)
+    _, (f, adat) = max(enumerate(jok), key=kulcs)
+    return f, adat
 
 
 def _osszevet(regi: dict | None, uj: dict) -> list[str]:
@@ -363,6 +377,7 @@ def run(ma: datetime.date | None = None, letolto=http_get) -> dict:
     regi_helyek = {(cs["azonosito"], h["nev"]): h for cs in elozo.get("csoportok", []) for h in cs.get("helyek", [])}
     gyorsitotar, gondok, esemenyek = {}, {}, []
     csoportok, frissult, hibas = [], 0, 0
+    valtozasok_elozo, valtozasok = (read_json(VALTOZAS, {}) or {}), {}
 
     def kesz(cs_az: str, nev: str, forras: str, adat: dict | None, hiba: str | None, kieg: str | None = None) -> dict:
         nonlocal frissult, hibas
@@ -410,32 +425,42 @@ def run(ma: datetime.date | None = None, letolto=http_get) -> dict:
                 helyek = [dict(h, utoljara_frissult=h.get("utoljara_frissult") or h.get("ellenorizve"))
                           for (az, _), h in regi_helyek.items() if az == cs["azonosito"]]
         for hb in cs.get("helyek", []):
-            try:
-                adat, hiba = _hely(hb, _letolt(hb["url"], gyorsitotar, letolto)), None
-            except Exception as e:  # noqa: BLE001
-                log.warning("Ügyintézés, %s: %s", hb["nev"], e)
-                adat, hiba = None, str(e)
-            h = kesz(cs["azonosito"], hb["nev"], hb["url"], adat, hiba, hb.get("kiegeszites"))
-            if h and adat is not None:
-                tobbi = []
-                for m in hb.get("megerosites", []):
-                    try:
-                        tobbi.append((m["url"], _hely(m, _letolt(m["url"], gyorsitotar, letolto)), None))
-                    except Exception as e:  # noqa: BLE001
-                        log.warning("Ügyintézés, %s megerősítése (%s): %s", hb["nev"], m["url"], e)
-                        tobbi.append((m["url"], None, str(e)))
-                        gondok[f"ugyintezes:megerosites:{hb['nev']}:{m['url']}"] = (
-                            f"Ügyintézés oldal: a(z) „{hb['nev']}” megerősítő forrása nem olvasható ({e}) – {m['url']}")
-                h["megerosites"] = megerosites(h, tobbi, {m["url"]: m.get("cimke") for m in hb.get("megerosites", [])})
-                if hb.get("forras_cimke"):
-                    h["forras_cimke"] = hb["forras_cimke"]
-                for f in h["megerosites"]["forrasok"]:
-                    if f.get("elter"):
-                        gondok[f"ugyintezes:elteres:{hb['nev']}:{f['url']}"] = (
-                            f"Ügyintézés oldal: a(z) „{hb['nev']}” adata eltér a források között ({', '.join(f['elter'])}): "
-                            f"{hb['url']} és {f['url']}. Az oldalon mindkettő látszik; érdemes jelezni a forrás gazdájának.")
-            elif h and h.get("megerosites"):
-                h["megerosites"] = dict(h["megerosites"], regi=True)
+            forrasok = [hb] + list(hb.get("tovabbi_forrasok", []))
+            kinyert = []                                   # [(forrás-beállítás, adat vagy None, hiba)]
+            for f in forrasok:
+                try:
+                    kinyert.append((f, _hely(f, _letolt(f["url"], gyorsitotar, letolto)), None))
+                except Exception as e:  # noqa: BLE001 – egy forrás hibája ne állítsa meg a többit
+                    log.warning("Ügyintézés, %s (%s): %s", hb["nev"], f["url"], e)
+                    kinyert.append((f, None, str(e)))
+                    if f is not hb:
+                        gondok[f"ugyintezes:forras:{hb['nev']}:{f['url']}"] = (
+                            f"Ügyintézés oldal: a(z) „{hb['nev']}” egyik forrása nem olvasható ({e}) – {f['url']}")
+            # Mikor változott utoljára az egyes források adata (a mi megfigyelésünk szerint)?
+            for f, adat, _ in kinyert:
+                if adat is not None:
+                    kulcs = f"{hb['nev']}|{f['url']}"
+                    lenyomat = json.dumps([_cim_kulcs(adat.get("cim")), _napok(adat.get("nyitva"))], sort_keys=True)
+                    regi_v = valtozasok_elozo.get(kulcs)
+                    if regi_v and regi_v.get("lenyomat") == lenyomat:
+                        valtozasok[kulcs] = regi_v
+                    else:
+                        valtozasok[kulcs] = {"lenyomat": lenyomat, "valtozott": ma.isoformat() if regi_v else None}
+            jok = [(f, adat) for f, adat, _ in kinyert if adat is not None]
+            if jok:
+                valasztott_f, valasztott = valaszt(jok, {f"{f['url']}": valtozasok[f"{hb['nev']}|{f['url']}"]
+                                                         for f, _ in jok})
+                elterok = [f for f, adat in jok if not _egyezik(adat, valasztott)]
+                if elterok:
+                    gondok[f"ugyintezes:elteres:{hb['nev']}"] = (
+                        f"Ügyintézés oldal: a(z) „{hb['nev']}” adata eltér a források között; az oldalon a(z) "
+                        f"{valasztott_f['url']} adata látszik (" + ("ez változott legutóbb" if
+                        valtozasok[f"{hb['nev']}|{valasztott_f['url']}"].get("valtozott") else "elsődleges forrás")
+                        + "), eltér tőle: " + ", ".join(f["url"] for f in elterok)
+                        + ". Érdemes jelezni a forrás gazdájának.")
+                h = kesz(cs["azonosito"], hb["nev"], valasztott_f["url"], valasztott, None, hb.get("kiegeszites"))
+            else:
+                h = kesz(cs["azonosito"], hb["nev"], hb["url"], None, kinyert[0][2], hb.get("kiegeszites"))
             if h:
                 helyek.append(h)
         csoportok.append({k: cs[k] for k in ("azonosito", "cim", "bevezeto") if k in cs} | {"helyek": helyek})
@@ -455,6 +480,7 @@ def run(ma: datetime.date | None = None, letolto=http_get) -> dict:
             log.warning("Ügyintézés, közlemény %s: %s", k["url"], e)
             gondok[f"ugyintezes:kozlemeny:{k['url']}"] = f"Ügyintézés oldal: a közlemények nem frissültek ({e}) – {k['url']}"
 
+    write_json(VALTOZAS, valtozasok)
     write_json(KIMENET, {"frissitve": ma.isoformat(), "csoportok": csoportok, "kozlemenyek": kozlemenyek,
                          "megjegyzes": "Éjjelente a hivatalos forrásokból (minden hely mellett a forrása). CC BY 4.0."})
     ellenorzes_rogzit("ugyintezes", {"frissult": frissult, "hibas": hibas})

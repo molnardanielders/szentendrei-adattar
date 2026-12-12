@@ -42,19 +42,11 @@
       ? `<p class="u-figyelem">A forrás ma nem volt elérhető vagy megváltozott; ez az adat ${esc(h.utoljara_frissult)}-i.</p>` : "";
     const gazdanev = (u) => { try { return new URL(u).hostname; } catch (e) { return u; } };
     const gazda = gazdanev(h.forras);
-    const nyitvaSzoveg = (n) => NAPOK.filter(([k]) => n?.[k]).map(([k, nev]) => `${nev} ${n[k]}`).join(", ") || "nincs nyitvatartás";
-    const m = h.megerosites;
-    let mJel = "";
-    if (m?.allapot === "elteres") {
-      mJel = m.forrasok.filter((f) => f.elter).map((f) => `<p class="u-figyelem"><b>Eltérés a források között.</b> A fenti adat forrása ${esc(h.forras_cimke || gazda)}; <a href="${esc(f.url)}">${esc(f.cimke || gazdanev(f.url))}</a> szerint ${
-        [f.elter.cim ? `a cím: ${esc(f.elter.cim)}` : "", f.elter.nyitva ? `a nyitvatartás: ${esc(nyitvaSzoveg(f.elter.nyitva))}` : ""].filter(Boolean).join("; ")}. Indulás előtt érdemes telefonon ellenőrizni.</p>`).join("")
-;
-    }
     return `<article class="u-hely">
       <h3>${esc(h.nev)} <span class="u-most pill ${nyitott ? "be" : "terv"}">${nyitott ? "most nyitva" : "most zárva"}</span></h3>
       <p class="u-cim">${esc(h.cim)} · <a href="https://www.openstreetmap.org/search?query=${encodeURIComponent(h.cim)}">térkép</a></p>
       ${el.length ? `<p class="u-elerhetoseg">${el.join(" · ")}</p>` : ""}
-      ${kieg}${megj}${regi}${mJel}
+      ${kieg}${megj}${regi}
       <table class="u-nyitva"><caption class="sr">Nyitvatartás</caption>${sorok}</table>
       <p class="u-forras">Forrás: <a href="${esc(h.forras)}">${esc(gazda)}</a>, ellenőrizve: ${esc(h.ellenorizve)}</p>
     </article>`;

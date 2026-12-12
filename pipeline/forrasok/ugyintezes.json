@@ -1,8 +1,19 @@
 {
-  "leiras": "Az Ügyintézés oldal beállítása: melyik helyet melyik hivatalos oldalról vesszük (és mely további forrásokkal vetjük össze: „megerosites”), milyen csoportban és sorrendben, milyen bevezetővel. Az adatokat (cím, telefon, e-mail, nyitvatartás, közlemények) a pipeline/ugyintezes.py minden éjjel a forrásból tölti le; itt csak a formázás és a kiegészítő szöveg van, ténylegesen változó adatot ide ne írjunk.",
+  "leiras": "Az Ügyintézés oldal beállítása: melyik helyet melyik hivatalos oldalról vesszük, milyen csoportban és sorrendben, milyen kiegészítő szöveggel. A „tovabbi_forrasok” ugyanazt a helyet közlő más hivatalos oldalak: ha eltérnek, az oldalon annak az adata látszik, amelyiké legutóbb változott (első alkalommal az elsődlegesé), és a reggeli levél szól. Az adatokat (cím, telefon, e-mail, nyitvatartás, közlemények) a pipeline/ugyintezes.py minden éjjel a forrásból tölti le; ide ténylegesen változó adatot ne írjunk.",
   "kozlemenyek": [
-    {"tipus": "kh_kozlemeny", "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/kormanyablak/szentendre-2000", "forras_cimke": "a kormányablak saját oldala", "kiado": "Pest Vármegyei Kormányhivatal"},
-    {"tipus": "szentendre_hirek", "url": "https://szentendre.hu/hirek/varoshaza", "minta": "ügyfélfogadás|ügyfélszolgálat|igazgatási szünet|ügyintézés szünetel", "napok": 30, "kiado": "Szentendre Város"}
+    {
+      "tipus": "kh_kozlemeny",
+      "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/kormanyablak/szentendre-2000",
+      "forras_cimke": "a kormányablak saját oldala",
+      "kiado": "Pest Vármegyei Kormányhivatal"
+    },
+    {
+      "tipus": "szentendre_hirek",
+      "url": "https://szentendre.hu/hirek/varoshaza",
+      "minta": "ügyfélfogadás|ügyfélszolgálat|igazgatási szünet|ügyintézés szünetel",
+      "napok": 30,
+      "kiado": "Szentendre Város"
+    }
   ],
   "csoportok": [
     {
@@ -10,22 +21,100 @@
       "cim": "Kormányablak és járási hivatal",
       "bevezeto": "Okmányok (személyi igazolvány, útlevél, jogosítvány, lakcím), gépjármű, egészségbiztosítás, családtámogatás és sok más állami ügy. Időpont: <a href=\"https://idopontfoglalo.kh.gov.hu/bejelentkezes\">idopontfoglalo.kh.gov.hu</a>; a kormányablakok telefonos ügyfélszolgálata a 1818.",
       "helyek": [
-        {"nev": "Kormányablak (Szentendre)", "tipus": "kh_oldal", "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/kormanyablak/szentendre-2000", "forras_cimke": "a kormányablak saját oldala",
-         "megerosites": [{"tipus": "kh_jarasi", "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/szentendre", "egyseg": "Osztály 1. - Szentendre", "cimke": "a járási hivatal oldala"},
-                         {"tipus": "szentendre_oldal", "url": "https://szentendre.hu/kapcsolat", "cimsor": "^Kormányablak$", "cimke": "a város Kapcsolat oldala"}]},
-        {"nev": "Kormányablak (Tahitótfalu)", "tipus": "kh_oldal", "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/kormanyablak/tahitotfalu-2022", "forras_cimke": "a kormányablak saját oldala",
-         "megerosites": [{"tipus": "kh_jarasi", "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/szentendre", "egyseg": "Osztály 2. - Tahitótfalu", "cimke": "a járási hivatal oldala"}]},
-        {"nev": "Földhivatali ügyfélszolgálat", "tipus": "kh_oldal", "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/ugyfelszolgalat/szentendre-2000-4", "kiegeszites": "Tulajdoni lap, ingatlan-nyilvántartás."},
-        {"nev": "Építésügyi ügyfélszolgálat", "tipus": "kh_oldal", "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/ugyfelszolgalat/szentendre-2000-1"},
-        {"nev": "Járási hivatal, Hatósági Osztály", "tipus": "kh_jarasi", "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/szentendre", "egyseg": "Hatósági Osztály", "forras_cimke": "a járási hivatal oldala",
-         "megerosites": [{"tipus": "kh_oldal", "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/ugyfelszolgalat/szentendre-2000", "cimke": "az ügyfélszolgálat saját oldala"}]},
-        {"nev": "Járási hivatal, Gyámügyi Osztály", "tipus": "kh_jarasi", "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/szentendre", "egyseg": "Gyámügyi Osztály", "forras_cimke": "a járási hivatal oldala",
-         "megerosites": [{"tipus": "kh_oldal", "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/ugyfelszolgalat/szentendre-2000-0", "cimke": "az ügyfélszolgálat saját oldala"}]},
-        {"nev": "Járási hivatal, Foglalkoztatási Osztály", "tipus": "kh_jarasi", "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/szentendre", "egyseg": "Foglalkoztatási Osztály", "forras_cimke": "a járási hivatal oldala",
-         "megerosites": [{"tipus": "kh_oldal", "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/ugyfelszolgalat/szentendre-2000-3", "cimke": "az ügyfélszolgálat saját oldala"}], "kiegeszites": "Álláskeresési ügyek."},
-        {"nev": "Járási hivatal, Népegészségügyi Osztály", "tipus": "kh_jarasi", "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/szentendre", "egyseg": "Népegészségügyi Osztály", "forras_cimke": "a járási hivatal oldala",
-         "megerosites": [{"tipus": "kh_oldal", "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/ugyfelszolgalat/szentendre-2000-2", "cimke": "az ügyfélszolgálat saját oldala"}]},
-        {"nev": "Családvédelmi Szolgálat", "tipus": "kh_oldal", "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/ugyfelszolgalat/szentendre-2000-5"}
+        {
+          "nev": "Kormányablak (Szentendre)",
+          "tipus": "kh_oldal",
+          "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/kormanyablak/szentendre-2000",
+          "tovabbi_forrasok": [
+            {
+              "tipus": "kh_jarasi",
+              "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/szentendre",
+              "egyseg": "Osztály 1. - Szentendre"
+            },
+            {
+              "tipus": "szentendre_oldal",
+              "url": "https://szentendre.hu/kapcsolat",
+              "cimsor": "^Kormányablak$"
+            }
+          ]
+        },
+        {
+          "nev": "Kormányablak (Tahitótfalu)",
+          "tipus": "kh_oldal",
+          "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/kormanyablak/tahitotfalu-2022",
+          "tovabbi_forrasok": [
+            {
+              "tipus": "kh_jarasi",
+              "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/szentendre",
+              "egyseg": "Osztály 2. - Tahitótfalu"
+            }
+          ]
+        },
+        {
+          "nev": "Földhivatali ügyfélszolgálat",
+          "tipus": "kh_oldal",
+          "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/ugyfelszolgalat/szentendre-2000-4",
+          "kiegeszites": "Tulajdoni lap, ingatlan-nyilvántartás."
+        },
+        {
+          "nev": "Építésügyi ügyfélszolgálat",
+          "tipus": "kh_oldal",
+          "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/ugyfelszolgalat/szentendre-2000-1"
+        },
+        {
+          "nev": "Járási hivatal, Hatósági Osztály",
+          "tipus": "kh_oldal",
+          "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/ugyfelszolgalat/szentendre-2000",
+          "tovabbi_forrasok": [
+            {
+              "tipus": "kh_jarasi",
+              "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/szentendre",
+              "egyseg": "Hatósági Osztály"
+            }
+          ]
+        },
+        {
+          "nev": "Járási hivatal, Gyámügyi Osztály",
+          "tipus": "kh_oldal",
+          "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/ugyfelszolgalat/szentendre-2000-0",
+          "tovabbi_forrasok": [
+            {
+              "tipus": "kh_jarasi",
+              "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/szentendre",
+              "egyseg": "Gyámügyi Osztály"
+            }
+          ]
+        },
+        {
+          "nev": "Járási hivatal, Foglalkoztatási Osztály",
+          "tipus": "kh_oldal",
+          "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/ugyfelszolgalat/szentendre-2000-3",
+          "kiegeszites": "Álláskeresési ügyek.",
+          "tovabbi_forrasok": [
+            {
+              "tipus": "kh_jarasi",
+              "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/szentendre",
+              "egyseg": "Foglalkoztatási Osztály"
+            }
+          ]
+        },
+        {
+          "nev": "Járási hivatal, Népegészségügyi Osztály",
+          "tipus": "kh_oldal",
+          "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/ugyfelszolgalat/szentendre-2000-2",
+          "tovabbi_forrasok": [
+            {
+              "tipus": "kh_jarasi",
+              "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/szentendre",
+              "egyseg": "Népegészségügyi Osztály"
+            }
+          ]
+        },
+        {
+          "nev": "Családvédelmi Szolgálat",
+          "tipus": "kh_oldal",
+          "url": "https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/ugyfelszolgalat/szentendre-2000-5"
+        }
       ]
     },
     {
@@ -33,9 +122,26 @@
       "cim": "Városháza és városi ügyfélszolgálatok",
       "bevezeto": "Helyi adó, anyakönyv, szociális támogatás, kereskedelmi és hatósági (jegyzői) ügyek, behajtási engedély, bejelentések. Az ügyek leírása a város <a href=\"https://szentendre.hu/ugyintezes\">Ügyintézés</a> oldalán van.",
       "helyek": [
-        {"nev": "Szentendrei Közös Önkormányzati Hivatal (Városháza)", "tipus": "szentendre_oldal", "url": "https://szentendre.hu/kapcsolat", "cimsor": "Közös Önkormányzati Hivatal"},
-        {"nev": "Városi Ügyfélszolgálat („Fehér Ház”)", "tipus": "szentendre_oldal", "url": "https://szentendre.hu/kapcsolat", "cimsor": "^Városi Ügyfélszolgálat$", "kiegeszites": "Bejelentések (köztisztaság, utak, parkok, téli útüzemeltetés, önkormányzati ingatlanok), bérelhető városi ingatlanok, iratok leadása."},
-        {"nev": "Hulladékszállítás ügyfélszolgálata", "tipus": "szentendre_oldal", "url": "https://szentendre.hu/kapcsolat", "cimsor": "Hulladékszállítás", "kiegeszites": "A gyűjtési napok utcánként: <a href=\"/hulladek\">Hulladéknaptár térképen</a>."}
+        {
+          "nev": "Szentendrei Közös Önkormányzati Hivatal (Városháza)",
+          "tipus": "szentendre_oldal",
+          "url": "https://szentendre.hu/kapcsolat",
+          "cimsor": "Közös Önkormányzati Hivatal"
+        },
+        {
+          "nev": "Városi Ügyfélszolgálat („Fehér Ház”)",
+          "tipus": "szentendre_oldal",
+          "url": "https://szentendre.hu/kapcsolat",
+          "cimsor": "^Városi Ügyfélszolgálat$",
+          "kiegeszites": "Bejelentések (köztisztaság, utak, parkok, téli útüzemeltetés, önkormányzati ingatlanok), bérelhető városi ingatlanok, iratok leadása."
+        },
+        {
+          "nev": "Hulladékszállítás ügyfélszolgálata",
+          "tipus": "szentendre_oldal",
+          "url": "https://szentendre.hu/kapcsolat",
+          "cimsor": "Hulladékszállítás",
+          "kiegeszites": "A gyűjtési napok utcánként: <a href=\"/hulladek\">Hulladéknaptár térképen</a>."
+        }
       ]
     },
     {
@@ -43,16 +149,37 @@
       "cim": "Egészségügy",
       "bevezeto": "Életveszély esetén hívja a <strong>112</strong>-t. Rendelési időn kívül orvosi segítségért az országos ügyeleti szám a <strong>1830</strong>. Háziorvosok és gyermekorvosok: <a href=\"https://szentendre.hu/elet-a-varosban/egeszsegugy/orvosi-ellatas/haziorvosok\">háziorvosok</a>, <a href=\"https://szentendre.hu/elet-a-varosban/egeszsegugy/orvosi-ellatas/gyermekorvosok\">gyermekorvosok</a>.",
       "helyek": [
-        {"nev": "Szakrendelő (Szentendre Város Egészségügyi Intézményei)", "tipus": "szei_kapcsolat", "url": "https://www.szeirendelo.hu/kapcsolat/", "kiegeszites": "Az egyes szakrendelések rendelési ideje és az online időpontkérés: <a href=\"https://www.szeirendelo.hu/szakrendelesek/\">szeirendelo.hu</a>."},
-        {"nev": "Orvosi ügyelet (személyesen is)", "tipus": "szentendre_oldal", "url": "https://szentendre.hu/elet-a-varosban/egeszsegugy/orvosi-ellatas/orvosi-ugyelet", "cimsor": "személyesen", "kiegeszites": "Indulás előtt is a 1830-at hívja."},
-        {"nev": "Gyermekorvosi ügyelet", "tipus": "szentendre_oldal", "url": "https://szentendre.hu/elet-a-varosban/egeszsegugy/orvosi-ellatas/orvosi-ugyelet", "cimsor": "^Gyermekorvosi ügyelet$", "kiegeszites": "Indulás előtt is a 1830-at hívja."}
+        {
+          "nev": "Szakrendelő (Szentendre Város Egészségügyi Intézményei)",
+          "tipus": "szei_kapcsolat",
+          "url": "https://www.szeirendelo.hu/kapcsolat/",
+          "kiegeszites": "Az egyes szakrendelések rendelési ideje és az online időpontkérés: <a href=\"https://www.szeirendelo.hu/szakrendelesek/\">szeirendelo.hu</a>."
+        },
+        {
+          "nev": "Orvosi ügyelet (személyesen is)",
+          "tipus": "szentendre_oldal",
+          "url": "https://szentendre.hu/elet-a-varosban/egeszsegugy/orvosi-ellatas/orvosi-ugyelet",
+          "cimsor": "személyesen",
+          "kiegeszites": "Indulás előtt is a 1830-at hívja."
+        },
+        {
+          "nev": "Gyermekorvosi ügyelet",
+          "tipus": "szentendre_oldal",
+          "url": "https://szentendre.hu/elet-a-varosban/egeszsegugy/orvosi-ellatas/orvosi-ugyelet",
+          "cimsor": "^Gyermekorvosi ügyelet$",
+          "kiegeszites": "Indulás előtt is a 1830-at hívja."
+        }
       ]
     },
     {
       "azonosito": "gyogyszertar",
       "cim": "Gyógyszertárak",
       "bevezeto": "Ünnepek előtt érdemes a gyógyszertárat felhívni, mert a nyitvatartás eltérhet.",
-      "lista": {"tipus": "szentendre_lista", "url": "https://szentendre.hu/elet-a-varosban/egeszsegugy/gyogyszertarak", "alapcim": "2000 Szentendre"}
+      "lista": {
+        "tipus": "szentendre_lista",
+        "url": "https://szentendre.hu/elet-a-varosban/egeszsegugy/gyogyszertarak",
+        "alapcim": "2000 Szentendre"
+      }
     }
   ]
 }

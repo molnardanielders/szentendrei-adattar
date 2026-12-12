@@ -479,7 +479,7 @@ OLDALAK["ugyintezes.html"] = ("Ügyintézés Szentendrén",
                               "Szentendrei kormányablak, városháza, szakrendelő, orvosi ügyelet és gyógyszertárak: cím, telefon, nyitvatartás, naponta frissítve a hivatalos forrásokból.",
                               """<div class="wrap page ugyintezes">
   <h1>Ügyintézés Szentendrén</h1>
-  <p class="alcim">Kormányablak, városháza, szakrendelő, orvosi ügyelet és gyógyszertárak egy helyen: cím, telefon, nyitvatartás. Az adatokat minden éjjel a hivatalos oldalakról töltjük le; minden hely mellett ott a forrása. Ha két hivatalos oldal eltérő adatot közöl, mindkettőt mutatjuk.</p>
+  <p class="alcim">Kormányablak, városháza, szakrendelő, orvosi ügyelet és gyógyszertárak egy helyen: cím, telefon, nyitvatartás. Az adatokat minden éjjel a hivatalos oldalakról töltjük le; minden hely mellett ott a forrása.</p>
   <p class="p-uzenet" id="uBetolt" role="status" aria-live="polite">Betöltés…</p>
   <div id="uTartalom"></div>
   <noscript><p class="err">Az oldalhoz JavaScript kell. Az adatok enélkül is elérhetők: <a href="/api/v1/ugyintezes.json">ugyintezes.json</a>.</p></noscript>

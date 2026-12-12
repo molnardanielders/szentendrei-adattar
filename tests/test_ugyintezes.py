@@ -153,6 +153,7 @@ def test_run_hiba_eseten_megtartja_az_elozot(tmp_path, monkeypatch):
     (tmp_path / "b.json").write_text(json.dumps(beall), encoding="utf-8")
     monkeypatch.setattr(u, "BEALLITAS", tmp_path / "b.json")
     monkeypatch.setattr(u, "KIMENET", tmp_path / "ki.json")
+    monkeypatch.setattr(u, "VALTOZAS", tmp_path / "v.json")
     monkeypatch.setattr(u, "ellenorzes_rogzit", lambda *a, **k: None)
 
     class V:
@@ -171,32 +172,49 @@ def test_run_hiba_eseten_megtartja_az_elozot(tmp_path, monkeypatch):
     assert fh["nev"] == "Földhivatal" and fh["utoljara_frissult"] == "2026-12-12" and fh["nyitva"]["hetfo"] == "8:00–12:30"
 
 
-def test_megerosites():
-    fo = {"cim": "2000 Szentendre, Dózsa György út 8.", "nyitva": {"hetfo": "8:00–18:00", "kedd": "8:00–16:00"}}
-    egyezo = {"cim": "2000 Szentendre, Dózsa György út 8", "nyitva": {"hetfo": "8:00–18:00", "kedd": "8:00–16:00"}}
-    elter = {"cim": "2000 Szentendre, Dózsa György út 8.", "nyitva": {"hetfo": "8:00–18:00", "kedd": "11:00–19:00"}}
-    assert u.megerosites(fo, [("https://b", egyezo, None)])["allapot"] == "megerositett"
-    m = u.megerosites(fo, [("https://b", egyezo, None), ("https://c", elter, None)])
-    assert m["allapot"] == "elteres" and m["forrasok"][1]["elter"] == {"nyitva": elter["nyitva"]}
-    assert u.megerosites(fo, [("https://b", None, "hiba")])["allapot"] == "egy_forras"
+def test_valaszt_a_frissebbet():
+    fo = ({"url": "https://a"}, {"cim": "X utca 1.", "nyitva": {"kedd": "8:00–16:00"}})
+    masik = ({"url": "https://b"}, {"cim": "X utca 1.", "nyitva": {"kedd": "11:00–19:00"}})
+    assert u.valaszt([fo, masik], {})[0]["url"] == "https://a"                       # nincs ismert változás: elsődleges
+    assert u.valaszt([fo, masik], {"https://b": {"valtozott": "2026-12-13"}})[0]["url"] == "https://b"
+    assert u.valaszt([fo, masik], {"https://a": {"valtozott": "2026-12-14"},
+                                   "https://b": {"valtozott": "2026-12-13"}})[0]["url"] == "https://a"
     assert u._cim_kulcs("2000 Szentendre, Kanonok u. 1.") == u._cim_kulcs("Kanonok utca 1")
 
 
-def test_run_megerosites_es_elteres(tmp_path, monkeypatch):
+def test_run_eltereskor_a_legutobb_valtozott_forras_nyer(tmp_path, monkeypatch):
     beall = {"kozlemenyek": [], "csoportok": [{"azonosito": "x", "cim": "X", "helyek": [
         {"nev": "Tahi", "tipus": "kh_jarasi", "url": "https://a/1", "egyseg": "Tahitótfalu",
-         "megerosites": [{"tipus": "kh_jarasi", "url": "https://a/2", "egyseg": "Tahitótfalu"},
-                         {"tipus": "kh_jarasi", "url": "https://a/3", "egyseg": "Tahitótfalu"}]}]}]}
+         "tovabbi_forrasok": [{"tipus": "kh_jarasi", "url": "https://a/2", "egyseg": "Tahitótfalu"}]}]}]}
     (tmp_path / "b.json").write_text(json.dumps(beall), encoding="utf-8")
     monkeypatch.setattr(u, "BEALLITAS", tmp_path / "b.json")
     monkeypatch.setattr(u, "KIMENET", tmp_path / "ki.json")
+    monkeypatch.setattr(u, "VALTOZAS", tmp_path / "v.json")
     monkeypatch.setattr(u, "ellenorzes_rogzit", lambda *a, **k: None)
 
     class V:
         def __init__(self, t): self.text = t
-    oldalak = {"https://a/1": KH_JARASI, "https://a/2": KH_JARASI,
-               "https://a/3": KH_JARASI.replace("Kedd: 8:00-16:00", "Kedd: 11:00-19:00")}
+    regi = KH_JARASI.replace("Kedd: 8:00-16:00", "Kedd: 11:00-19:00")
+    oldalak = {"https://a/1": KH_JARASI, "https://a/2": regi}
+    ki = lambda: json.loads((tmp_path / "ki.json").read_text(encoding="utf-8"))["csoportok"][0]["helyek"][0]  # noqa: E731
     e = u.run(datetime.date(2026, 12, 12), letolto=lambda url, timeout: V(oldalak[url]))
-    h = json.loads((tmp_path / "ki.json").read_text(encoding="utf-8"))["csoportok"][0]["helyek"][0]
-    assert h["megerosites"]["allapot"] == "elteres"
-    assert any(k.startswith("ugyintezes:elteres:Tahi") for k in e["gondok"])
+    assert ki()["forras"] == "https://a/1" and "ugyintezes:elteres:Tahi" in e["gondok"]   # első futás: elsődleges
+    assert "megerosites" not in ki()
+    oldalak["https://a/2"] = KH_JARASI.replace("Kedd: 8:00-16:00", "Kedd: 9:00-17:00")     # a másik forrás frissült
+    u.run(datetime.date(2026, 12, 13), letolto=lambda url, timeout: V(oldalak[url]))
+    assert ki()["forras"] == "https://a/2" and ki()["nyitva"]["kedd"] == "9:00–17:00"
+    oldalak["https://a/1"] = KH_JARASI.replace("Kedd: 8:00-16:00", "Kedd: 9:00-17:00")     # utolér: egyeznek
+    e = u.run(datetime.date(2026, 12, 14), letolto=lambda url, timeout: V(oldalak[url]))
+    assert not any(k.startswith("ugyintezes:elteres") for k in e["gondok"])
+
+
+def test_kh_oldal_szunet_es_eloegyzes():
+    html = KH_OLDAL.replace('<span>8:00-12:30</span> <span>Sorszámosztás: 11:30-ig</span> <span><br></span> </div>\n <div> <span>kedd: ',
+        '<span>8:00-16:00</span> <span>Az ügyfélfogadás 12:00- 13:00 között szünetel.</span> <span><br></span> </div>\n <div> <span>kedd: ')
+    html = html.replace('<span>szerda: </span> <span>8:00-12:30</span> <span>Sorszámosztás: 11:30-ig</span>',
+                        '<span>szerda: </span> <span>8:30-12:15</span> <span>Előjegyzés, időpont kérése: 08:00-08:30 </span>')
+    html = html.replace("<div>06 26 312-413</div>", "06 26 501 468<br>06 26 501 467")
+    a = u.kh_oldal(html)
+    assert a["nyitva"] == {"hetfo": "8:00–12:00, 13:00–16:00", "szerda": "8:30–12:15"}
+    assert "Előjegyzés, időpont kérése: 08:00-08:30" in a["megjegyzes_forras"]
+    assert a["telefon"] == ["06 26 501 468", "06 26 501 467"]
