@@ -447,6 +447,7 @@ i.p-jm-szagg{background:repeating-linear-gradient(90deg,var(--muted) 0 7px,trans
 .hl-nincs{background:var(--ochre-soft)}
 .hl-mell{background:var(--surface)}
 .hl-emlit{background:var(--surface);border-style:dashed}
+.hl-megvan{background:var(--surface);border-color:var(--danube)}
 .hl-tetel{border-top:1px solid var(--line);padding:8px 0}
 .hl-tetel summary{cursor:pointer}
 .hl-lepesek{padding-left:22px;margin:6px 0}

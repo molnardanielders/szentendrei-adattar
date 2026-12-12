@@ -15,8 +15,9 @@ Első köre a képviselő-testületi határozatok: a város közli a címüket, 
      számával és dátumával idézik („82/2026. (IV. 30.) Kt. határozat”) – a találatból a döntés napja is kiderül;
   5. kézi keresés hiteles helyeken (pipeline/forrasok/hianylista-kezi.json), dátummal és eredménnyel.
 
-Állapotok: „nem találtuk” (adatigénylési jelölt), „csak melléklete van fent” (a határozat szövege nincs, a
-melléklete igen), „említés az archívumban” (ember nézze meg: lehet, hogy a szöveg megvan egy jegyzőkönyvben).
+Állapotok: „nem találtuk” (adatigénylési jelölt); „csak hivatkozás” (egy dokumentum a számával és dátumával
+hivatkozik rá, de a szövegét nem közli); „csak melléklete van fent” (a sorszámával csak melléklet nevű fájl van);
+„megvan a jegyzőkönyvben” (a jegyzőkönyv közli a szövegét: nem kell kikérni, csak a hivatalos helyről hiányzik).
 Kimenet: <adattár>/api/v1/hianylista.json (nyilvános, CC BY 4.0).
 """
 import datetime
@@ -41,12 +42,24 @@ MODSZERTAN = [
                "adatigénylésekben (pl. KiMitTud); minden keresés dátummal és eredménnyel."},
 ]
 IDEZET = 160  # karakter az idézet két oldalán
+ALLAPOTOK = ("nem_talaltuk", "emlites", "csak_melleklet", "jegyzokonyvben")
 
 
 def idezes_minta(szam: str) -> re.Pattern:
     """„82/2026” → a határozat számának idézése dátummal: „82/2026. (IV. 30.)”, „82/2026.(IV.30.) Kt.”."""
     n, ev = szam.split("/")[0], szam.split("/")[1][:4]
-    return re.compile(rf"(?<![\d/]){n}/{ev}\.?\s*\(\s*([IVX]{{1,4}})\.?\s*(\d{{1,2}})\.?\s*\)")
+    # A dátum után a határozatra utaló szó kell („Kt.”, „sz. határozat”), mert ugyanazzal a számmal rendelet is van
+    # („15/2025. (VI. 3.) önkormányzati rendelet” nem a 15/2025. határozat).
+    return re.compile(rf"(?<![\d/]){n}/{ev}\.?\s*\(\s*([IVX]{{1,4}})\.?\s*(\d{{1,2}})\.?\s*\)"
+                      rf"(?=\s*(?:Kt\.|KT\.|kt\.|sz(?:ámú|\.)\s*(?:Kt\.\s*)?határozat|határozat))")
+
+
+def szoveget_kozli(szam: str, idezet: str) -> bool:
+    """Az idézet maga a határozat szövege („… 82/2026. (IV.30.) Kt. sz. határozata: Szentendre Város …”), nem csak
+    hivatkozás rá: a jegyzőkönyvek így közlik az elfogadott határozatot."""
+    n, ev = szam.split("/")[0], szam.split("/")[1][:4]
+    return bool(re.search(rf"(?<![\d/]){n}/{ev}\.?\s*\([^)]{{2,16}}\)\s*(?:Kt\.\s*)?(?:sz\.|számú)?\s*határozata?\s*:",
+                          idezet, re.I))
 
 
 ROMAI = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII": 8, "IX": 9, "X": 10, "XI": 11, "XII": 12}
@@ -66,10 +79,11 @@ def archivum_talalatok(con: sqlite3.Connection, t: dict, limit: int = 8) -> list
             continue
         eleje, vege = max(0, m.start() - IDEZET), min(len(szoveg), m.end() + IDEZET)
         honap, nap = ROMAI.get(m.group(1)), int(m.group(2))
-        ki.append({"id": azon, "tipus": tipus, "cim": cim, "datum": datum or "", "url": url or "",
-                   "idezet": " ".join(szoveg[eleje:vege].replace("\f", " ").split()),
+        idezet = " ".join(szoveg[eleje:vege].replace("\f", " ").split())
+        ki.append({"id": azon, "tipus": tipus, "cim": cim, "datum": datum or "", "url": url or "", "idezet": idezet,
+                   "szoveg": szoveget_kozli(t["szam"], idezet),
                    "datum_idezetbol": f"{ev}-{honap:02d}-{nap:02d}" if honap and 1 <= nap <= 31 else ""})
-    ki.sort(key=lambda x: (x["tipus"] != "ulesanyag", x["datum"]))
+    ki.sort(key=lambda x: (not x["szoveg"], x["tipus"] != "ulesanyag", x["datum"]))
     return ki[:limit]
 
 
@@ -97,16 +111,19 @@ def tetel(t: dict, evfolyam: dict, con: sqlite3.Connection | None, ules_fajlok: 
                     "eredmeny": f"{len(fn)} fájl nevében szerepel a száma." if fn else "Egyetlen fájl nevében sem szerepel a száma.",
                     "talalatok": fn})
     arch = archivum_talalatok(con, t) if con else []
+    szoveges = [a for a in arch if a["szoveg"]]
     lepesek.append({"lepes": "archivum_szoveg", "hol": "a saját archívum (kb. 13 000 dokumentum teljes szövege)",
                     "mikor": ma,
-                    "eredmeny": (f"{len(arch)} dokumentum idézi a számával és a dátumával; nézze meg, megvan-e benne a "
-                                 f"határozat szövege.") if arch else "Egyetlen dokumentum sem idézi a számával és a dátumával.",
+                    "eredmeny": (f"A határozat szövege megvan: {szoveges[0]['cim']} közli („… határozata: …”)."
+                                 if szoveges else
+                                 f"{len(arch)} dokumentum hivatkozik rá a számával és a dátumával, de a szövegét nem közli."
+                                 if arch else "Egyetlen dokumentum sem idézi a számával és a dátumával."),
                     "talalatok": arch})
     for k in kezi:
         lepesek.append({"lepes": "kezi", "hol": k.get("hol", ""), "mikor": k.get("mikor", ""),
                         "eredmeny": k.get("eredmeny", "")})
     datum_idezetbol = next((a["datum_idezetbol"] for a in arch if a["datum_idezetbol"]), "")
-    allapot = "emlites" if arch else ("csak_melleklet" if mell else "nem_talaltuk")
+    allapot = ("jegyzokonyvben" if szoveges else "csak_melleklet" if mell else "emlites" if arch else "nem_talaltuk")
     return {"id": t["id"], "szam": t["szam"], "cim": t["cim"], "evfolyam": t["szam"].split("/")[1][:4],
             "eszlelve": t.get("nincs_kozzeteve_ota", ""), "becsult_datum": t.get("becsult_datum", ""),
             "datum_idezetbol": datum_idezetbol, "allapot": allapot, "lepesek": lepesek}
@@ -140,7 +157,7 @@ def run() -> dict:
         if con:
             con.close()
     tetelek.sort(key=lambda x: (-int(x["evfolyam"]), int(x["szam"].split("/")[0])))
-    osszes = {a: sum(1 for t in tetelek if t["allapot"] == a) for a in ("nem_talaltuk", "csak_melleklet", "emlites")}
+    osszes = {a: sum(1 for t in tetelek if t["allapot"] == a) for a in ALLAPOTOK}
     adat = {"frissitve": ma.isoformat(), "modszertan": MODSZERTAN, "kezi_altalanos": kezi.get("_altalanos", []),
             "evfolyamok": evfolyam_stat, "osszesites": osszes, "tetelek": tetelek,
             "licenc": "CC BY 4.0 (szentendrei.hu)"}

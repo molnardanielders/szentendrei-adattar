@@ -21,6 +21,7 @@ from urllib.parse import quote, unquote
 import requests
 from bs4 import BeautifulSoup
 
+from .anonim import tetel_anonimizalasa
 from .common import ADATOK, UA, ellenorzes_rogzit, eltunteket_megtart, http_get, log, read_json, setup_logging, write_json
 from .rendeletek import temak
 
@@ -160,7 +161,13 @@ def nem_kozzetettek(tetelek: list[dict], ma: datetime.date, turelem: int = KOZZE
         nap = t.get("datum") or t.get("becsult_datum")
         return (ev < hatar.year or datetime.date.fromisoformat(t["nincs_kozzeteve_ota"]) <= hatar
                 or bool(nap and datetime.date.fromisoformat(nap[:10]) <= hatar))
-    return [t["szam"] for t in tetelek if t.get("nincs_kozzeteve_ota") and not t.get("forrasbol_eltunt") and kesik(t)]
+    return [t["szam"] for t in tetelek if t.get("nincs_kozzeteve_ota") and not t.get("forrasbol_eltunt")
+            and not ures_sorszam(t) and kesik(t)]
+
+
+def ures_sorszam(t: dict) -> bool:
+    """A város oldalán „ÜRES” címmel szereplő sorszám: kihagyott vagy fel nem használt szám, nem hiányzó határozat."""
+    return bool(re.search(r"–\s*ÜRES\s*$", t.get("cim", "")))
 
 
 MAPPA_PROBA = 4  # ennyi megosztást nézünk meg évfolyamonként, mire megtaláljuk a határozatok mappáját
@@ -287,6 +294,7 @@ def run(minden: bool = False) -> dict:
             allapot[kulcs] = {"ellenorizve": ma.isoformat(), "mappa": token or "", "fajlok": len(fajlok),
                               "tetelek": len(tetelek)}
             regi = {t["id"]: t for t in read_json(path, [])}
+            tetelek = [tetel_anonimizalasa(t) for t in tetelek]
             kozzetetel_jelol(tetelek, regi, ma.isoformat())
             for t in tetelek:
                 if t["id"] not in regi:
@@ -295,6 +303,7 @@ def run(minden: bool = False) -> dict:
                     osszesito["modositott"].append(t["szam"])
             tetelek, eltunt = eltunteket_megtart(list(regi.values()), tetelek, ma.isoformat())
             osszesito["eltunt"] += eltunt
+            tetelek = [tetel_anonimizalasa(t) for t in tetelek]  # magánszemély neve a címben: „magánszemély”
             write_json(path, tetelek)
         osszesito["evfolyamok"] += 1
         osszesito["osszes"] += len(tetelek)

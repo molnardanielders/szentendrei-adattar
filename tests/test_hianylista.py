@@ -21,10 +21,30 @@ def _db(path, docs):
     return con
 
 
+def test_hivatkozas_es_szoveg_megkulonboztetese(tmp_path):
+    con = _db(tmp_path / "b.sqlite", [
+        ("ules-2", "ulesanyag", "Lejárt határidejű határozatok: 150/2026. (VII. 29.) Kt. sz. határozat végrehajtása megtörtént."),
+        ("ules-3", "ulesanyag", "az SZMSZ-ről szóló 15/2025. (VI. 3.) önkormányzati rendelet 8. melléklete szerint")])
+    ev = {"ellenorizve": "2026-12-12", "mappa": ""}
+    t150 = {"id": "hatarozat-2026-150", "szam": "150/2026", "cim": "Kitüntetés", "mellekletek": []}
+    assert hl.tetel(t150, ev, con, [], [], "2026-12-12")["allapot"] == "emlites"  # csak hivatkozás
+    t15 = {"id": "hatarozat-2025-015", "szam": "15/2025", "cim": "Interpelláció", "mellekletek": []}
+    assert hl.tetel(t15, ev, con, [], [], "2026-12-12")["allapot"] == "nem_talaltuk"  # az azonos számú rendelet nem az
+
+
+def test_ures_sorszam_nem_hiany():
+    import datetime
+
+    from pipeline import hatarozatok as h
+    t = [{"id": "h", "szam": "299/2012", "cim": "299/2012. Kt. határozat – ÜRES", "url": "", "nincs_kozzeteve_ota": "2026-12-11"}]
+    assert h.nem_kozzetettek(t, datetime.date(2026, 12, 12)) == []
+
+
 def test_idezes_es_fajlnev():
     m = hl.idezes_minta("82/2026")
     assert m.search("a 82/2026. (IV. 30.) Kt. határozat").groups() == ("IV", "30")
-    assert m.search("82/2026.(IV.30.) Kt.") and not m.search("182/2026. (IV. 30.)") and not m.search("82/2026 szám")
+    assert m.search("82/2026.(IV.30.) Kt.") and not m.search("182/2026. (IV. 30.) Kt.") and not m.search("82/2026 szám")
+    assert not m.search("82/2026. (IV. 30.) önkormányzati rendelet")
     fajlok = [("2026/4/Testuleti/082_2026_interpellacio.pdf", "u1"), ("2026/4/1820-2026.pdf", "u2")]
     assert [x["url"] for x in hl.fajlnev_talalatok({"szam": "82/2026"}, fajlok)] == ["u1"]
 
@@ -37,7 +57,7 @@ def test_tetel_allapotai(tmp_path):
     t82 = {"id": "hatarozat-2026-082", "szam": "82/2026", "cim": "82/2026. Kt. határozat – Interpelláció", "forras": "https://sz",
            "mellekletek": ["https://nc/082-2026-Melleklet-01-Interpellacio-2026-04-30.pdf"], "nincs_kozzeteve_ota": "2026-12-11"}
     x = hl.tetel(t82, ev, con, [], [], "2026-12-12")
-    assert x["allapot"] == "emlites" and x["datum_idezetbol"] == "2026-04-30"
+    assert x["allapot"] == "jegyzokonyvben" and x["datum_idezetbol"] == "2026-04-30"  # a jegyzőkönyv közli a szövegét
     arch = next(l for l in x["lepesek"] if l["lepes"] == "archivum_szoveg")
     assert [a["id"] for a in arch["talalatok"]] == ["ules-1"]  # a határozat maga nem találat
     mappa = next(l for l in x["lepesek"] if l["lepes"] == "evfolyam_mappa")

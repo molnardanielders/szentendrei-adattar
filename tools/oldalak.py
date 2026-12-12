@@ -435,7 +435,7 @@ OLDALAK["hianylista.html"] = ("Hiánylista", "Szentendrei önkormányzati dokume
   <p class="p-uzenet" id="hlBetolt" role="status">A lista betöltése…</p>
   <div id="hlOsszesites"></div>
   <section class="kt-resz" id="modszertan"><h2>Hogyan keresünk</h2><ol id="hlModszertan"></ol>
-    <p><small>A lista nem állítja, hogy a dokumentum nem létezik vagy jogellenesen hiányzik: csak azt, hogy ezzel a módszerrel nem találtuk. A „csak melléklete van fent” azt jelenti, hogy a sorszámával csak melléklet nevű fájl van a mappában (lehet, hogy az maga a határozat, csak más a neve).</small></p></section>
+    <p><small>A lista nem állítja, hogy a dokumentum nem létezik vagy jogellenesen hiányzik: csak azt, hogy ezzel a módszerrel nem találtuk. Állapotok: <b>nem találtuk</b> (sehol); <b>csak hivatkozás</b> (egy dokumentum a számával és dátumával hivatkozik rá, de a szövegét nem közli); <b>csak melléklete van fent</b> (a sorszámával csak melléklet nevű fájl van a mappában – lehet, hogy az maga a határozat, csak más a neve); <b>megvan a jegyzőkönyvben</b> (az ülés jegyzőkönyve szó szerint közli, tehát nyilvános, csak a hivatalos helyről hiányzik). Az „ÜRES” címmel szereplő sorszámok kimaradt számok, nem hiányok.</small></p></section>
   <div id="hlLista"></div>
   <section class="kt-resz" id="segitek"><h2>Segítek!</h2>
     <p>Tudja, hol van egy hiányzó dokumentum? Ismer egy helyet, ahol nem kerestük? Írja meg, és utánanézünk.</p>

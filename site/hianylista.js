@@ -10,8 +10,9 @@
   const link = (u, szoveg) => /^https?:\/\//.test(u || "") ? `<a href="${esc(u)}" rel="noopener">${esc(szoveg || u)}</a>` : esc(szoveg || u);
   const ALLAPOT = {
     nem_talaltuk: ["Nem találtuk", "hl-nincs", "sehol nem találtuk a szövegét: adatigénylési jelölt"],
+    emlites: ["Csak hivatkozás", "hl-nincs", "egy dokumentum hivatkozik rá a számával, de a szövegét nem közli"],
     csak_melleklet: ["Csak melléklete van fent", "hl-mell", "a sorszámával csak melléklet nevű fájl van a mappában"],
-    emlites: ["Említés az archívumban", "hl-emlit", "egy dokumentum idézi: lehet, hogy benne van a szövege (ellenőrizendő)"]
+    jegyzokonyvben: ["Megvan a jegyzőkönyvben", "hl-megvan", "a jegyzőkönyv közli a szövegét; a hivatalos helyről hiányzik"]
   };
   let modszertan = {};
   const indulas = Date.now();
@@ -46,8 +47,8 @@
     $("hlModszertan").innerHTML = adat.modszertan.map((m) => `<li><b>${esc(m.nev)}.</b> ${esc(m.leiras)}</li>`).join("") +
       (adat.kezi_altalanos || []).map((k) => `<li>${link(k.hol)} (${esc(nap(k.mikor))}): ${esc(k.eredmeny)}</li>`).join("");
     const o = adat.osszesites;
-    $("hlOsszesites").innerHTML = `<p class="hl-szamok">${adat.tetelek.length} határozat szövege hiányzik: ` +
-      Object.entries(ALLAPOT).map(([k, [nev, osztaly, magyar]]) => `<span class="hl-allapot ${osztaly}">${o[k] || 0} – ${esc(nev)}</span>`).join(" ") +
+    $("hlOsszesites").innerHTML = `<p class="hl-szamok">${adat.tetelek.length} határozat szövege hiányzik a város határozatoldaláról és fájlmegosztójáról: ` +
+      Object.entries(ALLAPOT).map(([k, [nev, osztaly, magyar]]) => `<span class="hl-allapot ${osztaly}" title="${esc(magyar)}">${o[k] || 0} – ${esc(nev)}</span>`).join(" ") +
       ` <span class="kt-meta">Frissítve: ${esc(nap(adat.frissitve))}</span></p>`;
     const evek = [...new Set(adat.tetelek.map((t) => t.evfolyam))];
     $("hlLista").innerHTML = evek.map((ev) => {
