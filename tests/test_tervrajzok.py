@@ -182,3 +182,16 @@ def test_leltar_erzekeny_rajz_nem_kerul_ki(tmp_path, monkeypatch):
     assert not (adatok / "szoveg" / "ovi.txt").exists()  # a feliratok nem kerülnek a keresőbe
     leltar = json.loads((adatok / "tervrajzok" / "leltar.json").read_text(encoding="utf-8"))
     assert leltar[0]["nem_kozzetett"].startswith("biztonsági") and leltar[0]["archiv"]  # archiválva megmarad
+
+
+def test_rejtes_keres(tmp_path, monkeypatch):
+    from pipeline import common, epites, rejtes
+    monkeypatch.setattr(common, "ADATOK", tmp_path)
+    monkeypatch.setattr(epites, "REJTETT", tmp_path / "rejtett.json")
+    (tmp_path / "ulesdokumentumok").mkdir()
+    (tmp_path / "ulesdokumentumok" / "testuleti.json").write_text(json.dumps([
+        {"id": "a", "fajl_id": "f1", "datum": "2025-09-25", "belso_ut": "x/Izbégi Óvoda/E-01 alaprajz.pdf"},
+        {"id": "b", "fajl_id": "f1", "datum": "2025-09-25", "belso_ut": "x/Izbégi Óvoda/fotok.pdf"},
+        {"id": "c", "fajl_id": "f1", "datum": "2025-09-25", "belso_ut": "x/koltsegvetes.pdf"}]), encoding="utf-8")
+    (tmp_path / "rejtett.json").write_text(json.dumps({"a": {"datum": "2026-12-12", "ok": "x"}}), encoding="utf-8")
+    assert rejtes.keres("izbegi ovoda") == [("2025-09-25", "testuleti", "x/Izbégi Óvoda", 2, 1)]

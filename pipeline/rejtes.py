@@ -15,6 +15,8 @@ Használat (a szerveren, a szentendrei felhasználóként):
       (a ZIP-en belüli útvonalra illő reguláris kifejezés, pl. egy teljes tervdokumentáció mappája)
   python -m pipeline.rejtes visszaallit <azonosító>      (mintánál: minta:<útvonal-minta>)
   python -m pipeline.rejtes lista
+  python -m pipeline.rejtes keres "<útvonal-minta>"   (az ülésanyagok mappái, amelyekben illő fájl van: mappánként a
+      fájlok száma, és hogy rejtve vannak-e; ékezet nélkül, kis- és nagybetűtől függetlenül keres)
 Az elrejtés után az adattár és az API azonnal újraépül, nem kell az éjszakai futásra várni.
 """
 import datetime
@@ -29,6 +31,29 @@ def elrejt(azonosito: str, ok: str) -> dict:
     rejtett[azonosito] = {"datum": datetime.date.today().isoformat(), "ok": ok}
     write_json(epites.REJTETT, rejtett)
     return epites.run()
+
+
+def keres(minta: str) -> list[tuple]:
+    """Az ülésanyagok ZIP-en belüli útvonalai közül a mintára illők, mappánként: (ülés, gyűjtemény, mappa, fájlok,
+    ebből rejtve)."""
+    import re
+    from collections import defaultdict
+    from .common import ADATOK
+    rejtett = read_json(epites.REJTETT, {})
+    m = re.compile(epites._ekezet_nelkul(minta), re.I)
+    mappak: dict = defaultdict(lambda: [0, 0, ""])
+    for ut in sorted((ADATOK / "ulesdokumentumok").glob("*.json")):
+        if ut.name.startswith("_"):
+            continue
+        for d in read_json(ut, []):
+            b = d.get("belso_ut") or ""
+            if not b or not m.search(epites._ekezet_nelkul(b)):
+                continue
+            k = (d.get("fajl_id", ""), ut.stem, b.rsplit("/", 1)[0] if "/" in b else "")
+            mappak[k][0] += 1
+            mappak[k][1] += epites.rejtve({"tipus": "ulesanyag", **d}, rejtett)
+            mappak[k][2] = d.get("datum") or d.get("ules_honap") or ""
+    return [(v[2], gy, mappa, v[0], v[1]) for (f, gy, mappa), v in sorted(mappak.items(), key=lambda x: x[1][2])]
 
 
 def visszaallit(azonosito: str) -> dict:
@@ -52,6 +77,9 @@ if __name__ == "__main__":
         print(elrejt(f"minta:{a[1]}", ok))
     elif a[:1] == ["visszaallit"] and len(a) == 2:
         print(visszaallit(a[1]))
+    elif a[:1] == ["keres"] and len(a) == 2:
+        for datum, gy, mappa, db, rejtve in keres(a[1]):
+            print(f"{datum or '?':10} {gy:12} {db:4} fájl, {rejtve:4} rejtve  {mappa}")
     elif a[:1] == ["lista"]:
         for k, v in sorted(read_json(epites.REJTETT, {}).items()):
             print(k, v["datum"], v["ok"])
