@@ -141,8 +141,8 @@ def oldal(t: dict, jelzes: str, kozteruletek: list[tuple[str, str]], kapcsolodo:
                     + (f" A döntés napja legkorábban: {e(nap_hu(t['becsult_datum']))} (az előtte lévő határozat napja)."
                        if t.get("becsult_datum") else ""))
     if t.get("nev_eltakarva"):
-        figy.append("A címben a magánszemélyek nevét „magánszemély” szóra cseréltük (a lakossági nevet nem közöljük); "
-                    "az eredeti cím a forrásnál olvasható."
+        figy.append("A magánszemélyek nevét „magánszemély” szóra cseréltük (a lakossági nevet nem közöljük; a "
+                    "közfeladatot ellátókét igen); az eredeti a forrásnál olvasható."
                     + (" Ebben az esetben döntésre vár, hogy a név közfeladatot ellátó személyé-e (akkor közölhető); "
                        "a döntésig eltakarva marad." if t.get("nev_dontesre_var") else ""))
     if kapcsolodo:

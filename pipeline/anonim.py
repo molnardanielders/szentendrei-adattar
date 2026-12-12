@@ -81,9 +81,9 @@ def _hely_utana(szoveg: str, poz: int) -> bool:
     return bool(m and m.group(1).lower() in JELLEG)
 
 
-def nevek_cserelese(szoveg: str) -> tuple[str, int]:
-    """(új szöveg, cserék száma). A nagybetűs szósorokban keres „Családnév Utónév( Utónév)” és „Xné Családnév Utónév”
-    alakú neveket (az utónév ismert magyar utónév); intézmény, közterület és ingatlan neve nem cserélődik."""
+def nev_talalatok(szoveg: str) -> list[tuple[int, int]]:
+    """A szövegben talált személynevek helye (eleje, vége): a nagybetűs szósorokban „Családnév Utónév( Utónév)” és
+    „Xné Családnév Utónév” alakú nevek (az utónév ismert magyar utónév); intézmény, közterület és ingatlan neve nem."""
     cserek: list[tuple[int, int]] = []
     for sor in SOR.finditer(szoveg):
         szavak = list(SZAVAK.finditer(sor.group(0)))
@@ -110,9 +110,98 @@ def nevek_cserelese(szoveg: str) -> tuple[str, int]:
                 i = vege
             else:
                 i += 1
-    for eleje, vege in reversed(cserek):
+    return cserek
+
+
+def _csere(szoveg: str, helyek: list[tuple[int, int]]) -> str:
+    for eleje, vege in reversed(helyek):
         szoveg = szoveg[:eleje] + CSERE + szoveg[vege:]
-    return szoveg, len(cserek)
+    return szoveg
+
+
+def nevek_cserelese(szoveg: str) -> tuple[str, int]:
+    """(új szöveg, cserék száma): minden talált név helyére „magánszemély” kerül (a címekhez)."""
+    helyek = nev_talalatok(szoveg)
+    return _csere(szoveg, helyek), len(helyek)
+
+
+# --- Teljes szöveg -------------------------------------------------------------------------------------------------
+# A dokumentumok szövegében a nevek többsége közfeladatot ellátó személyé (aki aláír, előterjeszt, jegyzőkönyvet
+# vezet): ezek maradnak. Közfeladatot ellátónak azt tekintjük, akinek a neve az archívum bármely szövegében szerepkörrel
+# áll: utána tisztség („polgármester”, „jegyző”, „képviselő” …) vagy aláírás („s. k.”), előtte „Előadó:” és hasonló;
+# felsorolásban is („Előadó: A B, C D és E F képviselők”). A magánügyes dokumentumokban minden más név eltakarva.
+SZEREP = re.compile(r"(?:s\.\s*k\.|(?:al)?polgármester|(?:al)?jegyző(?:könyvvezető|könyv-hitelesítő)?|"
+                    r"képviselő|tanácsnok|elnök|igazgató|ügyvezető|irodavezető|osztályvezető|ügyintéző|főépítész|"
+                    r"intézményvezető|vezérigazgató|könyvvizsgáló|főjegyző|kormánymegbízott|országgyűlési)", re.I)
+ELOTTE = re.compile(r"(?:Előadó|Előterjesztő|Ügyintéző|Készítette|Felelős|Jelen\s+vannak|Jelen\s+van|Elnök|"
+                    r"Jegyzőkönyvvezető|Hitelesítő)k?\s*:\s*$", re.I)
+_KOTO = re.compile(r"\s*(?:,|és|valamint)\s*$")
+
+
+def nev_kulcs(nev: str) -> str:
+    """Összevetéshez: „dr.  Kiss\nPéter” → „kiss péter”."""
+    nev = re.sub(r"^(?:dr|ifj|id|özv)\.\s*", "", nev.strip(), flags=re.I)
+    return " ".join(nev.split()).lower()
+
+
+def _csoportok(szoveg: str, helyek: list[tuple[int, int]]) -> list[list[tuple[int, int]]]:
+    """Felsorolások: az egymás után álló, csak vesszővel / „és”-sel elválasztott nevek egy csoport."""
+    ki: list[list[tuple[int, int]]] = []
+    for h in helyek:
+        if ki and _KOTO.match(szoveg[ki[-1][-1][1]:h[0]]) and len(szoveg[ki[-1][-1][1]:h[0]]) < 15:
+            ki[-1].append(h)
+        else:
+            ki.append([h])
+    return ki
+
+
+def _szerepben(szoveg: str, csoport: list[tuple[int, int]]) -> bool:
+    utana = szoveg[csoport[-1][1]:csoport[-1][1] + 40]
+    elotte = szoveg[max(0, csoport[0][0] - 40):csoport[0][0]]
+    return bool(re.match(r"[\s,]*(?:dr\.\s*)?" + SZEREP.pattern, utana, re.I) or ELOTTE.search(elotte))
+
+
+# Hivatása gyakorlása közben szereplő személy (értékbecslő, tervező, köztéri mű alkotója): a neve közölhető, mert a
+# közvagyonnal való gazdálkodás vagy közügy része (Infotv. 27. § (3)), de CSAK ott, ahol a szakmája mellett áll. Nem
+# kerül a „hivatalos” listára: máshol ugyanő lehet vevő vagy bérlő, és ott magánszemélyként védendő.
+SZAKMA = re.compile(r"[\s,]*(?:ingatlan[\s-]*)?(?:értékbecslő|forgalmiérték-becslő|igazságügyi\s+szakértő|"
+                    r"szakértő|tervező|építész|szobrász|festőművész|képzőművész|művész|restaurátor|fotográfus|"
+                    r"közjegyző|végrehajtó|ügyvéd)", re.I)
+MU = re.compile(r"\s*:\s*[^\n]{1,80}?\bcímű\b")  # „X: Dalmátok angyala című köztéri alkotása”
+
+
+def _szakmaban(szoveg: str, csoport: list[tuple[int, int]]) -> bool:
+    utana = szoveg[csoport[-1][1]:csoport[-1][1] + 100]
+    return bool(SZAKMA.match(utana) or MU.match(utana))
+
+
+def hivatalos_nevek(szovegek) -> set[str]:
+    """Az archívum szövegeiből azok a nevek, amelyek valahol szerepkörrel állnak (közfeladatot ellátók)."""
+    ki: set[str] = set()
+    for szoveg in szovegek:
+        if not szoveg:
+            continue
+        for cs in _csoportok(szoveg, nev_talalatok(szoveg)):
+            if _szerepben(szoveg, cs):
+                ki.update(nev_kulcs(szoveg[a:b]) for a, b in cs)
+    return ki
+
+
+def szoveg_anonimizalasa(szoveg: str, hivatalos: set[str] = frozenset()) -> tuple[str, int]:
+    """(új szöveg, cserék száma): a magánügyes dokumentum szövegében eltakarja a neveket, kivéve a közfeladatot
+    ellátókét (az archívumban szerepkörrel álló, vagy itt szerepkörrel álló nevek) és a hivatásuk gyakorlása közben,
+    a szakmájuk mellett álló személyekét (értékbecslő, köztéri mű alkotója …)."""
+    helyek = []
+    for cs in _csoportok(szoveg, nev_talalatok(szoveg)):
+        if _szerepben(szoveg, cs) or _szakmaban(szoveg, cs):
+            continue
+        helyek += [h for h in cs if nev_kulcs(szoveg[h[0]:h[1]]) not in hivatalos]
+    return _csere(szoveg, helyek), len(helyek)
+
+
+def maganugy(cim: str) -> bool:
+    """A cím magánügyre utal (kérelem, bérlet, tartozás …): ilyenkor a nevek eltakarandók."""
+    return bool(cim and MAGANUGY.search(cim))
 
 
 def cim_anonimizalasa(cim: str) -> tuple[str, bool]:

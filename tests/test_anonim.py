@@ -75,3 +75,56 @@ def test_dontes_eltakar_es_marad():
     # „marad”: a cím változatlan
     t = tetel_anonimizalasa({"id": "h", "cim": cim}, {"h": {"dontes": "marad"}})
     assert t["cim"] == cim and "nev_eltakarva" not in t
+
+
+SZOVEG_MINTA = """Előterjesztés cserelakás bérbeadásáról
+Előadó: Fülöp Zsolt polgármester
+A Képviselő-testület úgy dönt, hogy 1. Petrik  Péter részére – cserelakásként – bérbe adja a lakást.
+2. Felhatalmazza a polgármestert a szerződés aláírására.
+Az előterjesztést Balázsfalvi Balázs, Kun Csaba és Zakar Ágnes képviselők nyújtották be.
+K. m. f.
+Fülöp Zsolt s. k.        dr. Schramm Gábor s. k.
+polgármester             jegyző
+Kapják: Kossuth Lajos utca 4. lakói, Móricz Zsigmond Gimnázium
+"""
+
+
+def test_szoveg_anonimizalasa_kozfeladatot_ellatok_maradnak():
+    from pipeline.anonim import hivatalos_nevek, szoveg_anonimizalasa
+    hiv = hivatalos_nevek([SZOVEG_MINTA])
+    assert {"fülöp zsolt", "schramm gábor", "balázsfalvi balázs", "kun csaba", "zakar ágnes"} <= hiv
+    assert "petrik péter" not in hiv
+    uj, db = szoveg_anonimizalasa(SZOVEG_MINTA, hiv)
+    assert db == 1 and "Petrik" not in uj and "1. magánszemély részére" in uj
+    for marad in ("Fülöp Zsolt", "dr. Schramm Gábor", "Kun Csaba", "Kossuth Lajos utca", "Móricz Zsigmond Gimnázium"):
+        assert marad in uj
+    # Máshol szerepkörrel álló név (az archívumból) akkor is marad, ha itt szerep nélkül szerepel.
+    uj, db = szoveg_anonimizalasa("A határozatot Pilis Dániel és Petrik Péter kapja.", {"pilis dániel"})
+    assert "Pilis Dániel" in uj and "Petrik" not in uj and db == 1
+
+
+def test_epites_csak_maganugyes_szoveget_takar(tmp_path, monkeypatch):
+    from pipeline import epites
+    monkeypatch.setattr(epites, "ADATOK", tmp_path)
+    (tmp_path / "szoveg").mkdir()
+    (tmp_path / "szoveg" / "h1.txt").write_text(SZOVEG_MINTA, encoding="utf-8")
+    tetelek = [{"id": "h1", "tipus": "hatarozat", "cim": "Előterjesztés cserelakás bérbeadásáról", "szoveg": SZOVEG_MINTA},
+               {"id": "h2", "tipus": "hatarozat", "cim": "Előterjesztés a költségvetésről", "szoveg": "Petrik Péter javasolta."},
+               {"id": "r1", "tipus": "rendelet", "cim": "Rendelet a lakások bérletéről", "szoveg": "Petrik Péter javasolta."}]
+    assert epites.szovegek_anonimizalasa(tetelek) == 1
+    assert "Petrik" not in tetelek[0]["szoveg"] and tetelek[0]["nev_eltakarva"]
+    assert "Petrik" not in (tmp_path / "szoveg" / "h1.txt").read_text(encoding="utf-8")
+    assert "Petrik" in tetelek[1]["szoveg"] and "Petrik" in tetelek[2]["szoveg"]
+
+
+def test_szakmai_szerepben_marad_maganugyben_nem():
+    from pipeline.anonim import hivatalos_nevek, szoveg_anonimizalasa
+    szoveg = ("1. a Képviselő-testület elfogadja Szenei  Ferenc  ingatlan  értékbecslő által készített értékbecslést.\n"
+              "2. támogatja, hogy Pistyúr Imre: Dalmátok angyala című köztéri alkotása a téren kerüljön elhelyezésre.\n"
+              "3. Németh Csaba Lajos vevő a vételárat megfizeti.")
+    uj, db = szoveg_anonimizalasa(szoveg, hivatalos_nevek([szoveg]))
+    assert "Szenei  Ferenc" in uj and "Pistyúr Imre" in uj and "Németh" not in uj and db == 1
+    # A szakmai szerep nem teszi „hivatalossá” a nevet: máshol, magánügyben ugyanő eltakarva.
+    assert "szenei ferenc" not in hivatalos_nevek([szoveg])
+    uj, _ = szoveg_anonimizalasa("Szenei Ferenc részére bérbe adja a lakást.", hivatalos_nevek([szoveg]))
+    assert "Szenei" not in uj

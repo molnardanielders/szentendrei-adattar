@@ -20,7 +20,7 @@ import json
 import re
 import sqlite3
 
-from . import archiv, hatalyba
+from . import anonim, archiv, hatalyba
 from .common import ADATOK, DATA, ROOT, DB_PATH, SITE_API, VERSION, log, read_json, setup_logging, write_json
 
 
@@ -114,7 +114,35 @@ def osszegyujt(rejtett_db: list | None = None) -> list[dict]:
                     continue
                 tetelek.append(t)
     hatalyba.jelol(tetelek)  # mikor lép hatályba, és mit helyez hatályon kívül (a szövegből)
+    szovegek_anonimizalasa(tetelek)
     return tetelek
+
+
+# A magánügyes dokumentumok (cím: kérelem, bérlet, tartozás …) szövegében a magánszemélyek nevét eltakarjuk; a
+# jogszabályok (rendelet, hatályos szöveg, tervezet) és a szervezetlista nem ilyen.
+ANONIM_TIPUSOK = {"hatarozat", "ulesanyag", "cegdok"}
+
+
+def szovegek_anonimizalasa(tetelek: list[dict]) -> int:
+    """A magánügyes dokumentumok szövegében „magánszemély” áll a nevek helyén; a közfeladatot ellátók neve marad (az
+    archívum összes szövegéből: aki valahol szerepkörrel áll). A szövegfájlt is felülírja, hogy az adattárolóba se
+    kerüljön név. Visszaadja, hány dokumentumban takart el nevet."""
+    hivatalos = anonim.hivatalos_nevek(t["szoveg"] for t in tetelek)
+    db = 0
+    for t in tetelek:
+        if t["tipus"] not in ANONIM_TIPUSOK or not t["szoveg"] or not anonim.maganugy(t["cim"]):
+            continue
+        uj, cserek = anonim.szoveg_anonimizalasa(t["szoveg"], hivatalos)
+        if not cserek:
+            continue
+        t["szoveg"] = uj
+        t["nev_eltakarva"] = True
+        db += 1
+        txt = ADATOK / "szoveg" / f"{t['id']}.txt"
+        if txt.exists():
+            txt.write_text(uj if uj.endswith("\n") else uj + "\n", encoding="utf-8")
+    log.info("Névkitakarás a szövegekben: %d dokumentum (%d közfeladatot ellátó neve marad)", db, len(hivatalos))
+    return db
 
 
 def sqlite_epit(tetelek: list[dict]) -> None:
