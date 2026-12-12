@@ -31,7 +31,7 @@ import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from . import archiv
+from . import archiv, epites
 import logging
 
 logging.getLogger("ezdxf").setLevel(logging.WARNING)  # az ezdxf INFO-sorai (pl. „creating ACAD_COLOR dictionary”) zajok
@@ -43,7 +43,8 @@ KIMENET = ADATOK / "tervrajzok"
 NYILVANOS = SITE_API / "tervrajzok.json"
 KONVERTALT = SITE_API / "tervrajzok"  # a nyilvános DXF, SVG és GeoJSON
 # A feldolgozó változata: ha nő, minden rajzot újra feldolgozunk (pl. jobb SVG vagy új kimenet).
-FELDOLGOZO_VERZIO = 2  # 2: az előnézet lapmérete és kivágása a rajz kiterjedéséből, kitöltés körvonallal
+FELDOLGOZO_VERZIO = 3  # 2: az előnézet lapmérete és kivágása a rajz kiterjedéséből, kitöltés körvonallal;
+# 3: a feliratok „\U+00E1” kódjai betűként
 DWG2DXF = os.environ.get("SZENTENDREI_DWG2DXF") or shutil.which("dwg2dxf")
 KONVERTALAS_IDO = 300  # másodperc fájlonként
 # Az EOV-koordináták tartománya (Y: kelet, X: észak, méterben); ha a rajz ebbe esik, térképre tehető.
@@ -182,6 +183,24 @@ def _keret(msp, csak: set | None = None):
     return keret, round(min(max(m, LAP_MAGASSAG[0]), LAP_MAGASSAG[1]), 1)
 
 
+def _unicode_feliratok(doc) -> int:
+    """A feliratokban a DXF-féle „\\U+00E1” kódokat betűvé alakítja (a LibreDWG így írja a nem angol betűket, és az
+    ezdxf nem fejti vissza), a modelltérben és a blokkokban (a rajzhoz és a kereséshez). Visszaad: hány felirat volt."""
+    from ezdxf.lldxf.encoding import decode_dxf_unicode, has_dxf_unicode
+    db = 0
+    for blokk in doc.blocks:  # a modelltér is blokk
+        for e in blokk:
+            elemek = [e, *getattr(e, "attribs", [])]
+            for x in elemek:
+                if x.dxftype() == "MTEXT" and has_dxf_unicode(x.text):
+                    x.text = decode_dxf_unicode(x.text)
+                    db += 1
+                elif x.dxftype() in ("TEXT", "ATTRIB", "ATTDEF") and has_dxf_unicode(x.dxf.text):
+                    x.dxf.text = decode_dxf_unicode(x.dxf.text)
+                    db += 1
+    return db
+
+
 def dxf_feldolgozas(dxf: Path, svg_cel: Path, geojson_cel: Path) -> dict:
     """DXF → SVG, GeoJSON (ha EOV) és a feliratok. Visszaad: {feliratok, retegek, entitasok, eov, svg, geojson}."""
     import ezdxf
@@ -191,6 +210,7 @@ def dxf_feldolgozas(dxf: Path, svg_cel: Path, geojson_cel: Path) -> dict:
     from ezdxf.addons.drawing.config import BackgroundPolicy, ColorPolicy, Configuration, HatchPolicy
 
     doc = ezdxf.readfile(str(dxf))
+    _unicode_feliratok(doc)
     msp = doc.modelspace()
     feliratok = []
     for e in msp.query(SZOVEG_TIPUSOK):
@@ -292,6 +312,7 @@ def run() -> dict:
     KIMENET.mkdir(parents=True, exist_ok=True)
     regi = {t["id"]: t for t in read_json(KIMENET / "leltar.json", [])}
     archivalt = read_json(ADATOK / "ulesanyagok" / "_allapot.json", {})  # fájl-azonosító → {sha256, …}
+    rejtett = read_json(epites.REJTETT, {})
     most = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     leltar, hibak, uj = [], [], 0
     for d in ulesanyag_jeloltek():
@@ -302,6 +323,9 @@ def run() -> dict:
              "elso_latva": regi.get(d["id"], {}).get("elso_latva", most)}
         if d.get("forrasbol_eltunt"):
             t["forrasbol_eltunt"] = d["forrasbol_eltunt"]
+        if epites.rejtve({"tipus": "ulesanyag", **d}, rejtett):  # elrejtett vagy érzékeny épület (óvoda, iskola …) tervrajza: nem tesszük közzé
+            t["nem_kozzetett"] = ("biztonsági szempontból érzékeny épület tervrajza" if epites.erzekeny_tervrajz(d)
+                                  else (rejtett.get(d["id"]) or {}).get("ok") or "elrejtve")
         korabbi = regi.get(d["id"], {})
         sha_zip = archivalt.get(d.get("fajl_id", ""), {}).get("sha256")
         ut = archiv.fajl(sha_zip) if sha_zip else None
@@ -362,8 +386,15 @@ def run() -> dict:
                 (KONVERTALT / f"{k['nev']}.dxf").exists():
             kesz.setdefault(t["sha256"], k)
     feldolgozva, feldolgozasi_hibak = 0, []
+    # A nem közzétett rajzok nyilvános fájljai (ha korábban elkészültek) törlődnek, hacsak egy közzétett tétel nem
+    # ugyanaz a fájl. Az eredeti az archívumban megmarad.
+    kozzetett_sha = {t.get("sha256") for t in leltar if not t.get("nem_kozzetett")}
     for t in leltar:
-        if t["formatum"] not in ("DWG", "DXF") or not t.get("archiv"):
+        if t.get("nem_kozzetett") and t.get("sha256") and t["sha256"] not in kozzetett_sha:
+            for kit in ("dxf", "svg", "geojson"):
+                (KONVERTALT / f"{t['sha256'][:16]}.{kit}").unlink(missing_ok=True)
+    for t in leltar:
+        if t["formatum"] not in ("DWG", "DXF") or not t.get("archiv") or t.get("nem_kozzetett"):
             continue
         if t["sha256"] not in kesz:
             kesz[t["sha256"]] = feldolgoz(t)
@@ -380,10 +411,11 @@ def run() -> dict:
 
     leltar.sort(key=lambda t: (t["datum"] or "", t["id"]), reverse=True)
     write_json(KIMENET / "leltar.json", leltar)
+    kozzetett = [t for t in leltar if not t.get("nem_kozzetett")]
     nyilvanos = [{k: t[k] for k in ("id", "forras", "formatum", "csoport", "fajlnev", "belso_ut", "url", "dokumentum",
                                     "cim", "datum", "meret", "dwg_verzio", "sha256", "hiba", "forrasbol_eltunt")
-                  if t.get(k)} for t in leltar]
-    for n, t in zip(nyilvanos, leltar):
+                  if t.get(k)} for t in kozzetett]
+    for n, t in zip(nyilvanos, kozzetett):
         k = t.get("feldolgozas") or {}
         for kit in ("dxf", "svg", "geojson"):
             if k.get(kit):
@@ -399,7 +431,8 @@ def run() -> dict:
                  "uj_archivalt": uj, "hibas": len(hibak), "hibak": hibak[:20],
                  "uj_fajl": [t["fajlnev"] for t in leltar if t["id"] not in regi], "feldolgozva": feldolgozva,
                  "feldolgozasi_hibak": feldolgozasi_hibak[:20],
-                 "terkepre_teheto": sum(1 for t in leltar if (t.get("feldolgozas") or {}).get("geojson"))}
+                 "terkepre_teheto": sum(1 for t in leltar if (t.get("feldolgozas") or {}).get("geojson")),
+                 "nem_kozzetett": sum(1 for t in leltar if t.get("nem_kozzetett"))}
     # A forrásfigyelő ezeket a riasztólevélbe teszi (pipeline/forrasfigyelo.py).
     osszesito["gondok"] = ({"tervrajz:hiba": f"{len(hibak)} tervrajz- vagy térképfájl nem archiválható külön, pl. "
                                              f"{'; '.join(hibak[:3])}. A lista: python -m pipeline.tervrajzok --lista"}
@@ -410,11 +443,17 @@ def run() -> dict:
             f"{'; '.join(feldolgozasi_hibak[:3])}. Az eredeti archiválva. A lista: python -m pipeline.tervrajzok --lista")
     osszesito["esemenyek"] = ([f"Új tervrajz- vagy térképfájl a forrásokban ({len(osszesito['uj_fajl'])}): "
                                f"{', '.join(osszesito['uj_fajl'][:5])}"] if osszesito["uj_fajl"] and regi else [])
+    uj_rejtett = [t["fajlnev"] for t in leltar if t.get("nem_kozzetett") and not regi.get(t["id"], {}).get("nem_kozzetett")]
+    if uj_rejtett:
+        osszesito["esemenyek"].append(
+            f"Nem tettük közzé ({len(uj_rejtett)}, biztonsági szempontból érzékeny épület tervrajza vagy elrejtve): "
+            f"{', '.join(uj_rejtett[:5])}. Az eredeti archiválva; ellenőrizd, és ha kell, rejtsd el a teljes "
+            f"tervdokumentációt: python -m pipeline.rejtes elrejt-minta \"<mappa>\"")
     write_json(NYILVANOS, {"leiras": "Tervrajz- és térképfájlok (DWG, DXF, shapefile …) a forrásokban; a szentendrei.hu "
                                      "archívumában külön is megőrizve. A DWG- és DXF-rajzok nyílt formátumban is: DXF, SVG "
                                      "előnézet, és ha EOV-koordinátákban vannak, WGS84 GeoJSON (térképre tehető).",
                            "osszesito": {k: osszesito[k] for k in ("fajlok", "formatumok", "archivalva", "hibas",
-                                                                   "terkepre_teheto")},
+                                                                   "terkepre_teheto", "nem_kozzetett")},
                            "fajlok": nyilvanos})
     log.info("Tervrajzok: %d fájl (%s), %d archiválva, %d új, %d hibás; %d feldolgozva most, %d térképre tehető, "
              "%d nem alakítható át", len(leltar), ", ".join(f"{k}: {v}" for k, v in sorted(formak.items())),

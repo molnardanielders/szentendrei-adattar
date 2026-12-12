@@ -119,3 +119,66 @@ def test_nem_eov_rajz_nem_kerul_terkepre(tmp_path, monkeypatch):
 def test_dwg_konverter_nelkul_okkal(tmp_path, monkeypatch):
     monkeypatch.setattr(tervrajzok, "DWG2DXF", None)
     assert "nincs telepítve" in tervrajzok.dxf_dwgbol(tmp_path / "a.dwg", tmp_path / "a.dxf")
+
+
+def test_dxf_unicode_feliratok(tmp_path):
+    import ezdxf
+    doc = ezdxf.new("R2004")
+    msp = doc.modelspace()
+    msp.add_text(r"megl\U+00E9v\U+0151 kapu")  # a LibreDWG így írja az ékezetes betűt a DXF-be
+    msp.add_mtext(r"\U+00E1rt\U+00E9r")
+    doc.saveas(tmp_path / "a.dxf")
+    k = tervrajzok.dxf_feldolgozas(tmp_path / "a.dxf", tmp_path / "a.svg", tmp_path / "a.geojson")
+    assert k["feliratok"] == ["meglévő kapu", "ártér"]
+
+
+def test_erzekeny_epulet_tervrajza_nem_nyilvanos():
+    from pipeline import epites
+    ovi = {"id": "a", "tipus": "ulesanyag", "cim": "Testület – Izbeg ovi fszt 231010",
+           "belso_ut": "20-hoz_mellekletek_izbegi_ovoda/TERVMELLEKLET/DWG/Izbeg_ovi_fszt_231010.dwg"}
+    assert epites.erzekeny_tervrajz(ovi) and epites.rejtve(ovi, {})
+    iskola = {**ovi, "belso_ut": "Móricz_Gimnázium/alaprajz.dxf", "cim": "alaprajz"}
+    assert epites.erzekeny_tervrajz(iskola)
+    kozmosdo = {**ovi, "belso_ut": "19_TOP_PLUSZ_kozmosdo/tervek/Magassági felmérés .dxf", "cim": "Magassági felmérés"}
+    assert not epites.erzekeny_tervrajz(kozmosdo) and not epites.rejtve(kozmosdo, {})
+    pdf = {**ovi, "belso_ut": "20-hoz_mellekletek_izbegi_ovoda/TERVMELLEKLET/alaprajz.pdf"}
+    assert not epites.erzekeny_tervrajz(pdf)  # nem tervrajzfájl: ezt a mappára szóló minta rejti el
+    assert epites.rejtve(pdf, {"minta:izbegi_ovoda/TERVMELLEKLET/": {"datum": "2026-12-12", "ok": "érzékeny"}})
+
+
+def test_leltar_erzekeny_rajz_nem_kerul_ki(tmp_path, monkeypatch):
+    import ezdxf
+    from pipeline import epites
+    adatok = tmp_path / "adatok"
+    monkeypatch.setattr(archiv, "ARCHIV", tmp_path / "archiv")
+    monkeypatch.setattr(tervrajzok, "ADATOK", adatok)
+    monkeypatch.setattr(tervrajzok, "KIMENET", adatok / "tervrajzok")
+    monkeypatch.setattr(tervrajzok, "NYILVANOS", tmp_path / "site" / "tervrajzok.json")
+    monkeypatch.setattr(tervrajzok, "KONVERTALT", tmp_path / "site" / "tervrajzok")
+    monkeypatch.setattr(tervrajzok, "GYUJTEMENYEK", {"testuleti": {"nev": "Testületi ülések"}})
+    monkeypatch.setattr(epites, "REJTETT", tmp_path / "rejtett.json")
+    doc = ezdxf.new("R2004")
+    doc.modelspace().add_text("CSOPORTSZOBA 1")
+    doc.saveas(tmp_path / "a.dxf")
+    csomag = zip_bytes({"izbegi_ovoda/EPITESZ/Izbeg_ovi_fszt.dxf": (tmp_path / "a.dxf").read_bytes()})
+    z = archiv.ment(csomag, azonosito="ulesanyag:z1")
+    (adatok / "ulesanyagok").mkdir(parents=True)
+    (adatok / "ulesanyagok" / "_allapot.json").write_text(json.dumps({"z1": {"sha256": z["sha256"]}}), encoding="utf-8")
+    (adatok / "ulesdokumentumok").mkdir()
+    (adatok / "ulesdokumentumok" / "testuleti.json").write_text(json.dumps([
+        {"id": "ovi", "tipus": "ulesanyag", "fajl_id": "z1", "belso_ut": "izbegi_ovoda/EPITESZ/Izbeg_ovi_fszt.dxf",
+         "url": "https://example.org/z1.zip", "cim": "Testület – Izbeg ovi fszt", "datum": "2024-02-21"}]),
+        encoding="utf-8")
+    # Egy korábbi futás már kitette a nyilvános fájlokat: ezeknek el kell tűnniük.
+    (tmp_path / "site" / "tervrajzok").mkdir(parents=True)
+    rajz_sha = __import__("hashlib").sha256((tmp_path / "a.dxf").read_bytes()).hexdigest()
+    for kit in ("dxf", "svg"):
+        (tmp_path / "site" / "tervrajzok" / f"{rajz_sha[:16]}.{kit}").write_text("x")
+    e = tervrajzok.run()
+    assert e["nem_kozzetett"] == 1 and e["feldolgozva"] == 0
+    nyilv = json.loads((tmp_path / "site" / "tervrajzok.json").read_text(encoding="utf-8"))
+    assert nyilv["fajlok"] == [] and nyilv["osszesito"]["nem_kozzetett"] == 1
+    assert not list((tmp_path / "site" / "tervrajzok").iterdir())  # a korábbi nyilvános fájlok törölve
+    assert not (adatok / "szoveg" / "ovi.txt").exists()  # a feliratok nem kerülnek a keresőbe
+    leltar = json.loads((adatok / "tervrajzok" / "leltar.json").read_text(encoding="utf-8"))
+    assert leltar[0]["nem_kozzetett"].startswith("biztonsági") and leltar[0]["archiv"]  # archiválva megmarad

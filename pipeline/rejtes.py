@@ -11,7 +11,9 @@ csak az azonosítót, a dátumot és az okot (pl. „személyesadat-jelzés”).
 
 Használat (a szerveren, a szentendrei felhasználóként):
   python -m pipeline.rejtes elrejt <azonosító> --ok "személyesadat-jelzés"
-  python -m pipeline.rejtes visszaallit <azonosító>
+  python -m pipeline.rejtes elrejt-minta "<útvonal-minta>" --ok "biztonsági szempontból érzékeny"
+      (a ZIP-en belüli útvonalra illő reguláris kifejezés, pl. egy teljes tervdokumentáció mappája)
+  python -m pipeline.rejtes visszaallit <azonosító>      (mintánál: minta:<útvonal-minta>)
   python -m pipeline.rejtes lista
 Az elrejtés után az adattár és az API azonnal újraépül, nem kell az éjszakai futásra várni.
 """
@@ -43,6 +45,11 @@ if __name__ == "__main__":
     if a[:1] == ["elrejt"] and len(a) >= 2:
         ok = a[a.index("--ok") + 1] if "--ok" in a else "személyesadat-jelzés"
         print(elrejt(a[1], ok))
+    elif a[:1] == ["elrejt-minta"] and len(a) >= 2:
+        import re
+        re.compile(a[1])  # hibás minta itt álljon meg, ne az építésnél
+        ok = a[a.index("--ok") + 1] if "--ok" in a else "biztonsági szempontból érzékeny"
+        print(elrejt(f"minta:{a[1]}", ok))
     elif a[:1] == ["visszaallit"] and len(a) == 2:
         print(visszaallit(a[1]))
     elif a[:1] == ["lista"]:

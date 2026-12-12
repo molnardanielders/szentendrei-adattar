@@ -63,10 +63,42 @@ def forras_allapot(t: dict, elerhetetlen: dict) -> dict:
 
 
 def rejtve(t: dict, rejtett: dict) -> bool:
-    """Nyilvánosan elrejtendő-e: jelzés miatt elrejtettük, vagy a város levette / nem érhető el az ülésanyag."""
+    """Nyilvánosan elrejtendő-e: jelzés miatt elrejtettük (azonosító vagy útvonal-minta szerint), biztonsági szempontból
+    érzékeny épület tervrajza, vagy a város levette / nem érhető el az ülésanyag."""
     if t["id"] in rejtett or (t.get("fajl_id") and t["fajl_id"] in rejtett):
         return True
+    if minta_szerint_rejtett(t, rejtett) or erzekeny_tervrajz(t):
+        return True
     return t["tipus"] == "ulesanyag" and bool(t.get("forrasbol_eltunt") or t.get("forras_elerhetetlen"))
+
+
+def minta_szerint_rejtett(t: dict, rejtett: dict) -> bool:
+    """A „minta:<reguláris kifejezés>” kulcsú elrejtés a ZIP-en belüli útvonalra illik (pl. egy teljes tervdokumentáció
+    mappája): python -m pipeline.rejtes elrejt-minta <minta> --ok "…"."""
+    ut = t.get("belso_ut") or ""
+    return bool(ut) and any(re.search(k[6:], ut, re.I) for k in rejtett if k.startswith("minta:"))
+
+
+# Biztonsági szempontból érzékeny épületek tervrajza (alaprajz: bejáratok, helyiségek, rácsok): akkor sem tesszük közzé,
+# ha a város igen. Az útvonalban vagy a fájlnévben keressük, ékezet nélkül; a fájl az archívumban megmarad.
+ERZEKENY_EPULET = re.compile(r"(?<![a-z])(ovi|ovoda|ovod|bolcsode|bolcsi|iskola|isk|gimnazium|kollegium|idosek|idosotthon|"
+                             r"szocialis otthon|rendor|rendorseg|polgaror|tuzolto|tuzoltosag|korhaz|rendelo|"
+                             r"egeszseghaz|mentoallomas|borton)", re.I)
+TERVRAJZ_KIT = (".dwg", ".dxf", ".dwf", ".dgn")
+
+
+def _ekezet_nelkul(s: str) -> str:
+    import unicodedata
+    s = unicodedata.normalize("NFKD", s.lower())
+    return "".join(c for c in s if not unicodedata.combining(c)).replace("_", " ")
+
+
+def erzekeny_tervrajz(t: dict) -> bool:
+    """Érzékeny épület (óvoda, iskola, rendőrség …) tervrajza: a ZIP-en belüli útvonal vagy a cím szerint."""
+    ut = t.get("belso_ut") or t.get("url") or ""
+    if not ut.lower().endswith(TERVRAJZ_KIT):
+        return False
+    return bool(ERZEKENY_EPULET.search(_ekezet_nelkul(ut)) or ERZEKENY_EPULET.search(_ekezet_nelkul(t.get("cim", ""))))
 
 
 def szervezet_dokumentumok() -> int:
