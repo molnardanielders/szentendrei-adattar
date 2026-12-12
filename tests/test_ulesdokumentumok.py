@@ -176,17 +176,19 @@ def test_minden_fajl_feldolgozva_vagy_okkal_rogzitve(tmp_path, monkeypatch):
         z.writestr("nagy_eloterjesztes.pdf", b"%PDF-1.4 " + b"x" * 1000)
         z.writestr("nagy_tabla.xlsx", xlsx())
         z.writestr("ures_lap.docx", docx(""))
-        z.writestr("rajz.dwg", b"AC1027 ismeretlen")
+        z.writestr("rajz.dwg", b"AC1027 tervrajz")
+        z.writestr("adat.xyz", b"ismeretlen")
         z.writestr("Thumbs.db", b"szemet")
     adatok = _kornyezet(tmp_path, monkeypatch, [FAJL], b.getvalue())
     monkeypatch.setattr(szovegek, "kinyer_pdf_fajlbol", lambda ut: "Hosszú előterjesztés szövege. " * 10)
     e = ud.run()
     dokok = {d["belso_ut"]: d for d in json.loads((adatok / "ulesdokumentumok" / "testuleti.json").read_text())}
-    assert set(dokok) == {"nagy_eloterjesztes.pdf", "nagy_tabla.xlsx", "ures_lap.docx", "rajz.dwg"}
+    assert set(dokok) == {"nagy_eloterjesztes.pdf", "nagy_tabla.xlsx", "ures_lap.docx", "rajz.dwg", "adat.xyz"}
     szoveg = lambda n: (adatok / "szoveg" / f"{dokok[n]['id']}.txt").read_text(encoding="utf-8")  # noqa: E731
     assert szoveg("nagy_eloterjesztes.pdf").startswith("Hosszú") and "Útfelújítás" in szoveg("nagy_tabla.xlsx")
     hibak = json.loads((adatok / "ulesdokumentumok" / "_allapot.json").read_text())[FAJL["id"]]["hibak"]
-    assert set(hibak) == {"ures_lap.docx", "rajz.dwg"} and "ismeretlen formátum (.dwg)" in hibak["rajz.dwg"]
+    # A tervrajz nem kimaradt: a pipeline.tervrajzok dolgozza fel; az ismeretlen formátum okkal rögzítve.
+    assert set(hibak) == {"ures_lap.docx", "adat.xyz"} and "ismeretlen formátum (.xyz)" in hibak["adat.xyz"]
     assert e["kimaradt"] == 2 and e["uj_kimaradt_db"] == 2
     assert ud.run()["uj_kimaradt_db"] == 0  # ugyanarról nem jelez újra, de nyilvántartja
     assert ud.run()["kimaradt"] == 2
@@ -262,7 +264,7 @@ def test_regi_kinyeroval_kimaradt_xls_egyszer_ujraprobal(tmp_path, monkeypatch):
     with zipfile.ZipFile(b, "w") as z:
         z.writestr("01_eloterjesztes.docx", docx("Az előterjesztés"))
         z.writestr("arazott/Villamos_kv_I_arazott.xls", MINTA_XLS.read_bytes())
-        z.writestr("rajz.dwg", b"AC1027")
+        z.writestr("adat.xyz", b"ismeretlen")
     adatok = _kornyezet(tmp_path, monkeypatch, [FAJL], b.getvalue())
     ud.run()
     allapot_ut = adatok / "ulesdokumentumok" / "_allapot.json"
@@ -277,7 +279,7 @@ def test_regi_kinyeroval_kimaradt_xls_egyszer_ujraprobal(tmp_path, monkeypatch):
     elo_txt.write_text("KÉZI JELÖLŐ\n")  # ha a fájl többi részét is újrafeldolgozná, ez eltűnne
     e = ud.run()
     a = json.loads(allapot_ut.read_text())[FAJL["id"]]
-    assert e["feldolgozva"] == 1 and set(a["hibak"]) == {"rajz.dwg"} and a["kinyero"] == ud.KINYERO_VERZIO
+    assert e["feldolgozva"] == 1 and set(a["hibak"]) == {"adat.xyz"} and a["kinyero"] == ud.KINYERO_VERZIO
     assert "Egységár" in (adatok / "szoveg" / f"{dokok['arazott/Villamos_kv_I_arazott.xls']['id']}.txt").read_text()
     assert elo_txt.read_text() == "KÉZI JELÖLŐ\n" and e["uj_kimaradt_db"] == 0
     assert len(json.loads((adatok / "ulesdokumentumok" / "testuleti.json").read_text())) == 3

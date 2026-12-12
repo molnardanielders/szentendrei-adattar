@@ -71,3 +71,51 @@ def test_leltar(tmp_path, monkeypatch):
     # Második futás: semmi új, a korábbi archív példányt használja.
     e2 = tervrajzok.run()
     assert e2["uj_archivalt"] == 0 and e2["uj_fajl"] == [] and not e2["esemenyek"]
+
+
+def test_dxf_feldolgozas_eov_terkep(tmp_path, monkeypatch):
+    import ezdxf
+    monkeypatch.setattr(tervrajzok, "KONVERTALT", tmp_path / "ki")
+    monkeypatch.setattr(archiv, "ARCHIV", tmp_path / "archiv")
+    doc = ezdxf.new("R2004")
+    msp = doc.modelspace()
+    doc.layers.add("SZABALYOZASI_VONAL")
+    msp.add_lwpolyline([(650000, 256000), (650100, 256000), (650100, 256080)], dxfattribs={"layer": "SZABALYOZASI_VONAL"})
+    msp.add_text("1234/5 hrsz", dxfattribs={"insert": (650050, 256040), "height": 2})
+    for i in range(10):  # telekhatárok
+        msp.add_line((650000 + 10 * i, 256100), (650000 + 10 * i, 256150), dxfattribs={"layer": "TELEKHATAR"})
+    msp.add_mtext("Bükkös part\\Pszabályozási terv")  # a 0,0-ban: kilógó elem, a térképre nem kerül
+    forras = tmp_path / "rajz.dxf"
+    doc.saveas(forras)
+    rek = archiv.ment(forras.read_bytes(), azonosito="ulesanyag:x")
+    k = tervrajzok.feldolgoz({"formatum": "DXF", "sha256": rek["sha256"], "archiv": rek["fajl"]})
+    assert not k.get("hiba") and k["eov"] and k["svg"] and k["geojson"]
+    assert "1234/5 hrsz" in k["feliratok"] and any("Bükkös part" in f for f in k["feliratok"])
+    assert "SZABALYOZASI_VONAL" in k["retegek"]
+    gj = json.loads((tmp_path / "ki" / f"{k['nev']}.geojson").read_text(encoding="utf-8"))
+    vonal = next(f for f in gj["features"] if f["properties"]["reteg"] == "SZABALYOZASI_VONAL")
+    lon, lat = vonal["geometry"]["coordinates"][0]
+    assert 19.0 < lon < 19.1 and 47.6 < lat < 47.7  # Szentendre környéke
+    assert len(gj["features"]) == 12 and k["terkepelemek"] == 12  # a 0,0-beli felirat nélkül
+    rajz = (tmp_path / "ki" / f"{k['nev']}.svg").read_text(encoding="utf-8")
+    assert "<svg" in rajz[:200] and 'width="420mm"' in rajz  # A3 szélességre illesztve
+    assert (tmp_path / "ki" / f"{k['nev']}.dxf").exists()
+
+
+def test_nem_eov_rajz_nem_kerul_terkepre(tmp_path, monkeypatch):
+    import ezdxf
+    monkeypatch.setattr(tervrajzok, "KONVERTALT", tmp_path / "ki")
+    monkeypatch.setattr(archiv, "ARCHIV", tmp_path / "archiv")
+    doc = ezdxf.new("R2004")
+    doc.modelspace().add_line((0, 0), (12.5, 8))  # alaprajz méterben, helyi koordinátákban
+    forras = tmp_path / "alaprajz.dxf"
+    doc.saveas(forras)
+    rek = archiv.ment(forras.read_bytes(), azonosito="ulesanyag:y")
+    k = tervrajzok.feldolgoz({"formatum": "DXF", "sha256": rek["sha256"], "archiv": rek["fajl"]})
+    assert k["svg"] and not k["eov"] and not k["geojson"]
+    assert not (tmp_path / "ki" / f"{k['nev']}.geojson").exists()
+
+
+def test_dwg_konverter_nelkul_okkal(tmp_path, monkeypatch):
+    monkeypatch.setattr(tervrajzok, "DWG2DXF", None)
+    assert "nincs telepítve" in tervrajzok.dxf_dwgbol(tmp_path / "a.dwg", tmp_path / "a.dxf")

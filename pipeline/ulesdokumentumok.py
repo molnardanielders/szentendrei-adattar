@@ -47,6 +47,27 @@ UJRAPROBALANDO = ("régi Word (.doc)",)  # ezekkel az okokkal kimaradt fájlokat
 RENDSZERFAJLOK = {".ds_store", "thumbs.db", "desktop.ini"}  # az operációs rendszer szemétfájljai, nem dokumentumok
 
 
+TERVRAJZ_KITERJESZTESEK = {".dwg", ".dxf", ".dwf", ".dgn", ".shp", ".shx", ".dbf", ".prj", ".kml", ".kmz", ".gpx",
+                           ".geojson"}  # pipeline/tervrajzok.FORMATUMOK
+
+
+def tervrajz_fajl(ut: Path) -> bool:
+    """Tervrajz- vagy térképfájl (kiterjesztés vagy a DWG/DXF fájl eleje szerint): nem itt dolgozzuk fel."""
+    if ut.suffix.lower() in TERVRAJZ_KITERJESZTESEK:
+        return True
+    with open(ut, "rb") as f:
+        eleje = f.read(32)
+    return eleje.startswith((b"AC10", b"AC1.", b"AC2.")) or eleje.lstrip().startswith(b"0\r\nSECTION") \
+        or eleje.lstrip().startswith(b"0\nSECTION")
+
+
+def _tervrajz_hiba(fajl_ut: str, belso: str, ok: str) -> bool:
+    """Korábban „ismeretlen formátumként” rögzített tervrajz: már nem kimaradt (a tervrajzok lépés kezeli)."""
+    nev = belso or fajl_ut
+    return ok.startswith("nem szöveges vagy ismeretlen formátum") and \
+        PurePosixPath(nev).suffix.lower() in TERVRAJZ_KITERJESZTESEK
+
+
 def rendszerfajl(nev: str) -> bool:
     """Nem dokumentum: az operációs rendszer szemétfájlja, vagy az Office zárolófájlja („~$…”, a megnyitott
     dokumentum mellé írt, 162 bájtos ideiglenes fájl). Ezekből nem készül dokumentum; a futás megszámolja őket."""
@@ -148,6 +169,8 @@ def szoveg_fajlbol(ut: Path, ocr_keret: list[int], elso: int = 1,
       DOCX, XLSX, PPTX, ODT/ODS – az XML darabonként; DOC – antiword; XLS – xlrd; kép – szövegfelismerés; RTF, TXT.
     Ha a szöveg nem nyerhető ki, vagy üres, a hiba okát adja vissza: a hívó rögzíti, és a forrásfigyelő riaszt.
     Kihagyott fájl így nincs: ami nem dolgozható fel, az név szerint, okkal együtt nyilván van tartva."""
+    if tervrajz_fajl(ut):
+        return "", None, None  # tervrajz vagy térkép: a pipeline.tervrajzok dolgozza fel (feliratok, DXF, SVG, GeoJSON)
     fajta = szovegek.fajl_fajta(ut)
     try:
         if fajta == "pdf":
@@ -384,7 +407,8 @@ def run(korlat: int = KORLAT, ocr_oldal: int = OCR_OLDAL) -> dict:
         write_json(kimenet, sorted(dokok.values(), key=lambda d: d["id"]))
         e["dokumentum"] += len(dokok)
     e["ocr_var"] = sum(len(a.get("ocr_var") or []) for a in allapot.values())
-    e["kimaradt"] = sum(len(a.get("hibak") or {}) for a in allapot.values())
+    e["kimaradt"] = sum(1 for a in allapot.values() for b, ok in (a.get("hibak") or {}).items()
+                        if not _tervrajz_hiba(a.get("ut", ""), b, ok))
     e["uj_kimaradt_db"], e["uj_kimaradt"] = len(e["uj_kimaradt"]), e["uj_kimaradt"][:20]
     e["hibas_fajlok"] = e["hibas_fajlok"][:20]
     e["ocr_oldal"] = ocr_oldal - ocr_keret[0]
@@ -403,6 +427,8 @@ if __name__ == "__main__":
     if "--kimaradt" in args:  # a teljes lista: mely dokumentumok szövege nem nyerhető ki, és miért
         for a in read_json(KIMENET / "_allapot.json", {}).values():
             for b, ok in (a.get("hibak") or {}).items():
+                if _tervrajz_hiba(a.get("ut", ""), b, ok):
+                    continue
                 print(f"{a.get('ut', '?')}{' / ' + b if b else ''}: {ok}")
     else:
         print(run(k, o))

@@ -27,6 +27,7 @@ sudo -u szentendrei git clone "$REPO_URL" /srv/szentendrei/repo
 cd /srv/szentendrei/repo
 sudo -u szentendrei python3 -m venv .venv
 sudo -u szentendrei .venv/bin/pip install -r requirements.txt
+bash deploy/libredwg-telepites.sh  # DWG → DXF a tervrajzokhoz (forrásból, ellenőrzött lenyomattal)
 sudo -u szentendrei git config user.name "szentendrei.hu adatrobot"
 sudo -u szentendrei git config user.email "adat@szentendrei.hu"
 sudo -u szentendrei mkdir -p data/adatigenyles data/kerdes  # az API szolgáltatásfájlja írási jogot ad rájuk

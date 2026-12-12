@@ -8,3 +8,5 @@ pillow==11.0.0
 shapely==2.0.6
 numpy==2.2.6  # a szerver virtuális processzora x86-64-v2 nélküli: az újabb NumPy nem fut rajta (a shapely függősége)
 xlrd==2.0.1  # régi Excel (.xls) táblák szövege
+ezdxf==1.4.3  # tervrajzok: DXF → SVG, GeoJSON, feliratok (pipeline/tervrajzok.py)
+pyproj==3.7.1  # EOV (EPSG:23700) → WGS84 a tervrajzok térképre tételéhez
