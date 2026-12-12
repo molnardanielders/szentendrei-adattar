@@ -53,6 +53,12 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("Ülésdokumentumok: %s", e)
             futas["lepesek"]["ulesdokumentumok"] = {"hiba": str(e)}
+        try:  # tervrajz- és térképfájlok (DWG, DXF, shapefile …) leltára, külön archiválva; a feldolgozás erre épül
+            from . import tervrajzok
+            futas["lepesek"]["tervrajzok"] = tervrajzok.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Tervrajzok: %s", e)
+            futas["lepesek"]["tervrajzok"] = {"hiba": str(e)}
         futas["lepesek"]["epites"] = epites.run()
         try:  # a térképadat hetente frissül; hibája ne állítsa meg a futást
             futas["lepesek"]["kozteruletek"] = kozteruletek.run()

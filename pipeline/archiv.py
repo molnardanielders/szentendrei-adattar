@@ -19,7 +19,8 @@ from .common import DATA, log
 
 ARCHIV = DATA / "archiv"
 _KITERJESZTES = [(b"%PDF", ".pdf"), (b"PK\x03\x04", ".zip"), (b"\xd0\xcf\x11\xe0", ".doc"), (b"\xff\xd8\xff", ".jpg"),
-                 (b"\x89PNG", ".png")]
+                 (b"\x89PNG", ".png"),
+                (b"AC10", ".dwg"), (b"AC1.", ".dwg"), (b"AC2.", ".dwg")]
 _index: dict = {"utvonal": None, "parok": None, "sorok": None}
 
 
