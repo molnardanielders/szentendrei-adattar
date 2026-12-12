@@ -32,6 +32,9 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 from . import archiv
+import logging
+
+logging.getLogger("ezdxf").setLevel(logging.WARNING)  # az ezdxf INFO-sorai (pl. „creating ACAD_COLOR dictionary”) zajok
 from .common import ADATOK, SITE_API, log, read_json, setup_logging, write_json
 from .ulesanyagok import GYUJTEMENYEK
 from .ulesdokumentumok import KibontasiHiba, MAX_KIBONTOTT
@@ -40,7 +43,7 @@ KIMENET = ADATOK / "tervrajzok"
 NYILVANOS = SITE_API / "tervrajzok.json"
 KONVERTALT = SITE_API / "tervrajzok"  # a nyilvános DXF, SVG és GeoJSON
 # A feldolgozó változata: ha nő, minden rajzot újra feldolgozunk (pl. jobb SVG vagy új kimenet).
-FELDOLGOZO_VERZIO = 1
+FELDOLGOZO_VERZIO = 2  # 2: az előnézet lapmérete és kivágása a rajz kiterjedéséből, kitöltés körvonallal
 DWG2DXF = os.environ.get("SZENTENDREI_DWG2DXF") or shutil.which("dwg2dxf")
 KONVERTALAS_IDO = 300  # másodperc fájlonként
 # Az EOV-koordináták tartománya (Y: kelet, X: észak, méterben); ha a rajz ebbe esik, térképre tehető.
@@ -161,13 +164,31 @@ def _wgs84(geometria: dict, atvalto) -> dict:
     return {**geometria, "coordinates": at(geometria["coordinates"])}
 
 
+LAP_SZELESSEG = 420  # mm (A3)
+LAP_MAGASSAG = (100, 840)  # mm: a nagyon lapos vagy nagyon magas rajz se legyen használhatatlan
+
+
+def _keret(msp, csak: set | None = None):
+    """Az előnézet kivágása: a rajz kiterjedése az ezdxf megbízható számításával (a rajzoló a feliratos blokkokra
+    rossz kiterjedést adhat, és akkor a rajz egy pontba zsugorodik). Visszaad: (BoundingBox2d vagy None, lapmagasság)."""
+    from ezdxf import bbox
+    from ezdxf.math import BoundingBox2d
+    elemek = [e for e in msp if csak is None or e.dxf.handle in csak]
+    hatar = bbox.extents(elemek)
+    if not hatar.has_data or hatar.size.x <= 0:
+        return None, 297
+    m = LAP_SZELESSEG * hatar.size.y / hatar.size.x
+    keret = BoundingBox2d([(hatar.extmin.x, hatar.extmin.y), (hatar.extmax.x, hatar.extmax.y)])
+    return keret, round(min(max(m, LAP_MAGASSAG[0]), LAP_MAGASSAG[1]), 1)
+
+
 def dxf_feldolgozas(dxf: Path, svg_cel: Path, geojson_cel: Path) -> dict:
     """DXF → SVG, GeoJSON (ha EOV) és a feliratok. Visszaad: {feliratok, retegek, entitasok, eov, svg, geojson}."""
     import ezdxf
     from ezdxf import bbox
     from ezdxf.addons import geo
     from ezdxf.addons.drawing import Frontend, RenderContext, layout, svg
-    from ezdxf.addons.drawing.config import BackgroundPolicy, ColorPolicy, Configuration
+    from ezdxf.addons.drawing.config import BackgroundPolicy, ColorPolicy, Configuration, HatchPolicy
 
     doc = ezdxf.readfile(str(dxf))
     msp = doc.modelspace()
@@ -196,11 +217,16 @@ def dxf_feldolgozas(dxf: Path, svg_cel: Path, geojson_cel: Path) -> dict:
     szuro = (lambda e: e.dxf.handle in eov_elemek) if eov else None
     # „Fekete-fehér nyomat”: fehér háttér, minden vonal fekete (a CAD-színek, pl. sárga, fehéren olvashatatlanok);
     # az eredeti színek a DXF-ben és az eredeti fájlban megvannak
-    beallitas = Configuration(background_policy=BackgroundPolicy.WHITE, color_policy=ColorPolicy.BLACK)
+    # (a kitöltés körvonallal: feketén tömör foltok lennének)
+    beallitas = Configuration(background_policy=BackgroundPolicy.WHITE, color_policy=ColorPolicy.BLACK,
+                              hatch_policy=HatchPolicy.SHOW_OUTLINE)
     Frontend(RenderContext(doc), hatter, config=beallitas).draw_layout(msp, filter_func=szuro)
-    # A3 szélességű lapra illesztve (a rajzegység nem mm: egy EOV-rajz több kilométer)
-    svg_cel.write_text(hatter.get_string(layout.Page(420, 0, layout.Units.mm, margins=layout.Margins.all(5)),
-                                         settings=layout.Settings(fit_page=True)), encoding="utf-8")
+    # A3 szélességű lapra illesztve, a magasság a rajz arányából (a rajzegység nem mm: egy EOV-rajz kilométeres, egy
+    # alaprajz milliméteres; az ezdxf automatikus lapmagassága rajzegységben számolna)
+    keret, magassag = _keret(msp, eov_elemek if eov else None)
+    svg_cel.write_text(hatter.get_string(layout.Page(LAP_SZELESSEG, magassag, layout.Units.mm,
+                                                     margins=layout.Margins.all(5)),
+                                         settings=layout.Settings(fit_page=True), render_box=keret), encoding="utf-8")
     ki["svg"] = True
     if eov:
         from pyproj import Transformer
