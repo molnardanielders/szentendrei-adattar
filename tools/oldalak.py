@@ -70,6 +70,7 @@ LABLEC = """<footer><div class="wrap">
     <a href="/adattar/">Adattár</a>
     <a href="/adatforrasok">Adatforrások</a>
     <a href="/nyilt-adat">Nyílt adat és API</a>
+    <a href="/ugyintezes">Ügyintézés</a>
     <a href="/parkolas">Parkolás</a>
     <a href="/hulladek">Hulladéknaptár</a>
     <a href="/kozterulet/">Közterületek</a>
@@ -215,6 +216,7 @@ OLDALAK = {
       <tr><td><strong>Testületi ülések videói</strong><span class="src-what">Leirat készül belőlük, a lakossági felszólalók neve nélkül.</span></td><td><span class="pill terv">Tervezett</span></td><td>–</td></tr>
       <tr><td><a href="https://njt.jog.gov.hu/"><strong>Nemzeti Jogszabálytár</strong></a><span class="src-what">A hatályos rendeletek egységes szerkezetű szövege, a módosításokat jelző lábjegyzetekkel; hetente frissítjük.</span></td><td><span class="pill be">Bekötve</span></td><td>–</td></tr>
       <tr><td><a href="https://mohubudapest.hu/szentendre"><strong>Hulladéknaptár (MOHU Budapest Zrt.)</strong></a><span class="src-what">A házhoz menő szelektív és zöldhulladék-gyűjtés körzetei, napjai és utcái 2026-ra, valamint a lomtalanítás, a hulladékudvar és az ügyfélszolgálat adatai. A kommunális hulladék utcánkénti napja a korábbi szolgáltató (Városi Szolgáltató Zrt.) 2025. II. félévi naptárából származik, mert a MOHU szerint 2026-ban nem változott, és a 2026-os naptár csak térképen közli. Évente frissítjük; hogy megjelent-e új naptár, naponta nézzük. Térképen, utcánként: <a href="/hulladek">Hulladéknaptár térképen</a>.</span><span class="src-what" data-ellenorzes="hulladeknaptar"></span></td><td><span class="pill be">Bekötve</span></td><td>–</td></tr>
+      <tr><td><a href="/ugyintezes"><strong>Ügyintézési helyek és egészségügy</strong></a><span class="src-what">A kormányablakok, a járási hivatal osztályai, a városháza és a városi ügyfélszolgálatok, a szakrendelő, az orvosi ügyelet és a gyógyszertárak címe, telefonszáma és nyitvatartása. Naponta töltjük le a <a href="https://kormanyhivatalok.hu/kormanyhivatalok/pest/megye/szentendre">kormányhivatal</a>, a <a href="https://szentendre.hu/kapcsolat">város</a> és a <a href="https://www.szeirendelo.hu/kapcsolat/">szakrendelő</a> oldaláról, a kormányhivatal és a város ügyfélfogadást érintő közleményeivel együtt; minden hely mellett ott a forrása.</span><span class="src-what" data-ellenorzes="ugyintezes"></span></td><td><span class="pill be">Bekötve</span></td><td><a href="/ugyintezes">megnézem</a></td></tr>
       <tr><td><a href="https://www.vszzrt.hu/kozerdeku-adatok/"><strong>Városi Szolgáltató Nonprofit Zrt. – közérdekű adatok</strong></a><span class="src-what">A város cégének közzétett dokumentumai a törvényi közzétételi lista szerint: beszámolók, üzleti tervek, 5 millió Ft feletti szerződések, javadalmazás, közbeszerzés, távhő-adatok – szöveggel kereshetően, naponta frissítve. Az eredeti fájlokat saját archívumban is megőrizzük. A szerződések táblázata és a hírek később jönnek.</span><span class="src-what" data-ellenorzes="ceg-vsz"></span></td><td><span class="pill reszben">Részben</span></td><td><a href="/?q=VSZ">megnézem</a></td></tr>
       <tr><td><a href="https://www.openstreetmap.org/copyright"><strong>OpenStreetMap</strong></a><span class="src-what">Szentendre közterületei: utcanevek, csatlakozó utcák, egyirányúság. Az MI-kereső ebből tudja, hogy egy utca létezik-e, és melyik parkolási szabály vonatkozhat rá; kiegészíti a város saját közterület-jegyzéke. Hetente frissítjük. © OpenStreetMap-közreműködők, ODbL 1.0 licenccel: a <a href="/api/v1/kozteruletek.json">közterület-adat</a> is ezzel a licenccel használható.</span><span class="src-what" data-ellenorzes="kozteruletek"></span></td><td><span class="pill be">Bekötve</span></td><td>–</td></tr>
     </tbody>
@@ -473,6 +475,18 @@ OLDALAK["javitas.html"] = ("Javítás", "Segítsen pontosítani a szentendrei.hu
   <p class="p-forras">Térképadat: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-közreműködők</a> (ODbL). Ha valami az OpenStreetMapben hiányzik vagy hibás, azt ott is javíthatja: <a href="https://www.openstreetmap.org/">openstreetmap.org</a>.</p>
 </div>""")
 
+OLDALAK["ugyintezes.html"] = ("Ügyintézés Szentendrén",
+                              "Szentendrei kormányablak, városháza, szakrendelő, orvosi ügyelet és gyógyszertárak: cím, telefon, nyitvatartás, naponta frissítve a hivatalos forrásokból.",
+                              """<div class="wrap page ugyintezes">
+  <h1>Ügyintézés Szentendrén</h1>
+  <p class="alcim">Kormányablak, városháza, szakrendelő, orvosi ügyelet és gyógyszertárak egy helyen: cím, telefon, nyitvatartás. Az adatokat minden éjjel a hivatalos oldalakról töltjük le; minden hely mellett ott a forrása. Ha két hivatalos oldal eltérő adatot közöl, mindkettőt mutatjuk.</p>
+  <p class="p-uzenet" id="uBetolt" role="status" aria-live="polite">Betöltés…</p>
+  <div id="uTartalom"></div>
+  <noscript><p class="err">Az oldalhoz JavaScript kell. Az adatok enélkül is elérhetők: <a href="/api/v1/ugyintezes.json">ugyintezes.json</a>.</p></noscript>
+  <p class="p-forras">Gépi formában: <a href="/api/v1/ugyintezes.json" download>ugyintezes.json</a> (CC BY 4.0). Hibát talált? Írjon: <a href="mailto:johogy@szentendrei.hu">johogy@szentendrei.hu</a>.</p>
+</div>""")
+UGYINTEZES_FEJ = '<script src="/ugyintezes.js" defer></script>\n'
+
 _c, _l, _t = OLDALAK["adatforrasok.html"]
 OLDALAK["adatforrasok.html"] = (_c, _l, _t.replace("{SZERVEZETEK}", szervezetek_szakasz()))
 
@@ -532,7 +546,8 @@ if __name__ == "__main__":
     for nev, (cim, leiras, tartalom) in OLDALAK.items():
         utvonal = UTVONAL.get(nev, "/" + nev.removesuffix(".html"))
         (SITE / nev).parent.mkdir(parents=True, exist_ok=True)
-        fej = {"parkolas.html": PARKOLAS_FEJ, "javitas.html": JAVITAS_FEJ, "hulladek.html": HULLADEK_FEJ, "hianylista.html": HIANYLISTA_FEJ}.get(nev, "")
+        fej = {"parkolas.html": PARKOLAS_FEJ, "javitas.html": JAVITAS_FEJ, "hulladek.html": HULLADEK_FEJ, "hianylista.html": HIANYLISTA_FEJ,
+               "ugyintezes.html": UGYINTEZES_FEJ}.get(nev, "")
         (SITE / nev).write_text(lap(cim, leiras, tartalom, utvonal, nev != "404.html", fej), encoding="utf-8")
         if nev not in ("404.html", "adattar/index.html"):
             terkep.append(f"  <url><loc>{ALAP}{utvonal}</loc></url>")

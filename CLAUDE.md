@@ -23,6 +23,7 @@ Nyelv: magyarul válaszolj, tömören és közérthetően. A kódban a meglévő
 
 - Minden oldalon jól látható jelzés: „Nem az önkormányzat oldala.” A design nem hasonlíthat a szentendre.hu-ra; a város címerét és hivatalos jelképeit nem használjuk.
 - Minden válasz és adat mellett hivatkozás az eredeti forrásra.
+- Tájékoztató oldalt (nyitvatartás, elérhetőség, menetrend, listák) csak bekötött forrással készítünk: minden adat naponta, gépi úton frissül a hivatalos forrásból, és ha a forrás nem frissül vagy megváltozik a szerkezete, a reggeli levél szól. Kézzel csak formázunk és kiegészítünk (csoportosítás, sorrend, magyarázó szöveg); változó adatot kézzel nem írunk be (2026-12-12). Ahol több megbízható forrás is közli ugyanazt, összevetjük őket; eltérésnél mindkét forrást mutatjuk, és a reggeli levél szól. Egy magabiztos forrás is elég; a források számát az oldalon nem jelezzük (2026-12-12).
 - Csak nyilvános, nem titkos adattal dolgozunk; letöltéskor udvariasan, a forrásszervert kímélve (saját User-Agent, szünet a kérések között).
 - Személyes adatok: a közfeladatot ellátók neve közölhető, a lakossági felszólalóké nem (szerepükkel jelöljük őket). A chat kérdéseit nem naplózzuk és nem tároljuk.
 - EU-s szolgáltatókat részesítünk előnyben (RackForest).

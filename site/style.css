@@ -458,3 +458,19 @@ i.p-jm-szagg{background:repeating-linear-gradient(90deg,var(--muted) 0 7px,trans
 .hl-urlap button{justify-self:start;margin-top:6px}
 .hl-hozzajarulas{display:flex;gap:8px;align-items:flex-start;font-size:14.5px}
 .hl-csapda{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+
+/* Ügyintézés */
+.ugyintezes .u-kozlemeny{background:var(--ochre-soft);border-radius:10px;padding:10px 14px;margin:12px 0}
+.ugyintezes .u-tartalom{margin:14px 0;font-size:15px}
+.ugyintezes .u-hely{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:12px 16px;margin:12px 0}
+.ugyintezes .u-hely h3{font-size:17px;margin:0 0 4px}
+.ugyintezes .u-hely h3 .pill{vertical-align:2px;margin-left:6px}
+.ugyintezes .u-hely p{margin:4px 0}
+.ugyintezes .u-megj{font-size:14px;color:var(--muted)}
+.ugyintezes .u-nyitva{border-collapse:collapse;margin:8px 0 4px;font-size:14px;width:auto;min-width:0}
+.ugyintezes .u-nyitva th,.ugyintezes .u-nyitva td{border:0;background:none;white-space:nowrap}
+.ugyintezes .u-nyitva th{font-weight:400;text-align:left;padding:1px 16px 1px 0;color:var(--muted)}
+.ugyintezes .u-nyitva td{padding:1px 0}
+.ugyintezes .u-nyitva tr.ma th,.ugyintezes .u-nyitva tr.ma td{font-weight:700;color:var(--ink)}
+.ugyintezes .u-forras{font-size:13px;color:var(--muted)}
+.ugyintezes .u-figyelem{font-size:14px;background:var(--ochre-soft);border-radius:6px;padding:4px 8px}

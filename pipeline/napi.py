@@ -100,6 +100,12 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("Hulladéknaptár-térkép: %s", e)
             futas["lepesek"]["hulladek_terkep"] = {"hiba": str(e)}
+        try:  # az Ügyintézés oldal adatai (kormányablak, városháza, szakrendelő, ügyelet, gyógyszertárak) a forrásokból
+            from . import ugyintezes
+            futas["lepesek"]["ugyintezes"] = ugyintezes.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Ügyintézés: %s", e)
+            futas["lepesek"]["ugyintezes"] = {"hiba": str(e)}
         try:  # nyilvános hiánylista: a közzé nem tett határozatok átfésülésének naplója
             from . import hianylista
             futas["lepesek"]["hianylista"] = hianylista.run()
