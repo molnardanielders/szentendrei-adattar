@@ -474,3 +474,18 @@ i.p-jm-szagg{background:repeating-linear-gradient(90deg,var(--muted) 0 7px,trans
 .ugyintezes .u-nyitva tr.ma th,.ugyintezes .u-nyitva tr.ma td{font-weight:700;color:var(--ink)}
 .ugyintezes .u-forras{font-size:13px;color:var(--muted)}
 .ugyintezes .u-figyelem{font-size:14px;background:var(--ochre-soft);border-radius:6px;padding:4px 8px}
+
+/* HÉV */
+.hev .h-valaszto{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.hev .h-valaszto button{font:inherit;font-size:14px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);cursor:pointer}
+.hev .h-valaszto button[aria-pressed="true"]{background:var(--danube);border-color:var(--danube);color:#fff}
+.hev h3{font-size:17px;margin:16px 0 6px}
+.hev .h-kov{background:var(--danube-soft);border-radius:10px;padding:8px 12px}
+.hev .h-ido{font-weight:700;font-variant-numeric:tabular-nums;margin-right:6px}
+.hev .h-cel,.hev .h-kiado{color:var(--muted);font-size:14px}
+.hev .h-tabla{width:auto;min-width:0;font-variant-numeric:tabular-nums}
+.hev .h-tabla th,.hev .h-tabla td{padding:3px 12px 3px 0;border-bottom:1px solid var(--line);background:none}
+.hev .h-tabla td span{display:inline-block;min-width:2.2em}
+.hev .h-mult{color:var(--muted);opacity:.55}
+.hev .h-hirek,.hev .h-dontesek{padding-left:18px}
+.hev .h-hirek li,.hev .h-dontesek li{margin:4px 0}

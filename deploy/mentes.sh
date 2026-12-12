@@ -38,10 +38,10 @@ for db in data/adatigenyles/allapot.sqlite data/kerdes/keret.sqlite data/adattar
   [ -f "$db" ] && sqlite3 "$db" ".backup '$TMP/$(basename "$db")'"
 done
 
-mkdir -p data/figyelo data/elerhetoseg data/ugyintezes  # a figyelők állapota; az első futás előtt még nincs meg
+mkdir -p data/figyelo data/elerhetoseg data/ugyintezes data/kozlekedes  # a figyelők állapota; az első futás előtt még nincs meg
 [ -f data/rejtett.json ] || echo "{}" > data/rejtett.json  # az elrejtett dokumentumok listája (pipeline/rejtes.py)
 for f in data/karanten.json data/karanten-allapot.json; do [ -f $f ] || echo "{}" > $f; done  # karantén (pipeline/karanten.py)
-restic backup "$TMP" data/adatigenyles data/archiv data/figyelo data/elerhetoseg data/ugyintezes data/rejtett.json data/karanten.json data/karanten-allapot.json --exclude 'data/adatigenyles/allapot.sqlite' --tag napi
+restic backup "$TMP" data/adatigenyles data/archiv data/figyelo data/elerhetoseg data/ugyintezes data/kozlekedes data/rejtett.json data/karanten.json data/karanten-allapot.json --exclude 'data/adatigenyles/allapot.sqlite' --tag napi
 # Csoportosítás gép és címke szerint (nem a mappák listája szerint), hogy egy új mappa felvétele után a régi mentések
 # is a megőrzési szabály alá essenek.
 restic forget --group-by host,tags --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
