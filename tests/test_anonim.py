@@ -128,3 +128,16 @@ def test_szakmai_szerepben_marad_maganugyben_nem():
     assert "szenei ferenc" not in hivatalos_nevek([szoveg])
     uj, _ = szoveg_anonimizalasa("Szenei Ferenc részére bérbe adja a lakást.", hivatalos_nevek([szoveg]))
     assert "Szenei" not in uj
+
+
+def test_epites_masodik_futasnal_is_jelez(tmp_path, monkeypatch):
+    """Az első futás visszaírja a kitakart szöveget; a második is jelölje a dokumentumot (nev_eltakarva)."""
+    from pipeline import epites
+    monkeypatch.setattr(epites, "ADATOK", tmp_path)
+    (tmp_path / "szoveg").mkdir()
+    (tmp_path / "szoveg" / "h1.txt").write_text(SZOVEG_MINTA, encoding="utf-8")
+    t = {"id": "h1", "tipus": "hatarozat", "cim": "Előterjesztés cserelakás bérbeadásáról", "szoveg": SZOVEG_MINTA}
+    assert epites.szovegek_anonimizalasa([t]) == 1
+    masodik = {**t, "szoveg": (tmp_path / "szoveg" / "h1.txt").read_text(encoding="utf-8")}
+    del masodik["nev_eltakarva"]
+    assert epites.szovegek_anonimizalasa([masodik]) == 1 and masodik["nev_eltakarva"]

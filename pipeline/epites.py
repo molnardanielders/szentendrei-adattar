@@ -166,6 +166,10 @@ def szovegek_anonimizalasa(tetelek: list[dict]) -> int:
             continue
         uj, cserek = anonim.szoveg_anonimizalasa(t["szoveg"], hivatalos)
         if not cserek:
+            # Egy korábbi futás már kitakarta és visszaírta a szövegfájlt: a jelzés akkor is járjon a dokumentumnak.
+            if anonim.CSERE in t["szoveg"]:
+                t["nev_eltakarva"] = True
+                db += 1
             continue
         t["szoveg"] = uj
         t["nev_eltakarva"] = True
