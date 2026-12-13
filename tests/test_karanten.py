@@ -177,3 +177,10 @@ def test_terkep_es_diagram_nem_tervlap():
     diagram = "\n".join(["2024", "2025", "120", "98", "%", "db", "I.", "II.", "III.", "IV.", "0", "20", "40", "60", "80",
                          "Bűncselekmények száma", "ab", "cd", "x", "y"] * 2)
     assert not karanten.tervlap_szoveg(diagram)
+
+
+def test_ovezeti_parametertablazat_nem_tervlap():
+    from pipeline import karanten
+    tabla = "\n".join(["Lk-1", "SZ", "30", "720 m2", "4,5", "K", "Vt", "O", "I", "SZ", "550 m2", "6,0", "50", "%", "Ek", "be",
+                       "ép", "ít", "és", "i", "öv", "ez", "et", "folyosó", "raktár", "Gksz", "1500 m2", "Z", "40", "IX"] * 2)
+    assert not karanten.tervlap_szoveg(tabla)    # sok m2, két helyiségszerű szó: nem alaprajz

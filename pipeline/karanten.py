@@ -104,10 +104,9 @@ def tervlap_szoveg(szoveg: str) -> bool:
     mondat = sum(1 for s in sorok if len(s) >= 60 and s.count(" ") >= 6)
     if not (toredek / len(sorok) >= 0.25 and mondat / len(sorok) < 0.1):
         return False
-    # Térkép (szabályozási terv) és diagram szövege is töredezett; az épület alaprajzát a helyiségnevek és a
-    # négyzetméterek különböztetik meg tőlük.
-    sima = _ekezet_nelkul(szoveg)
-    return len(HELYISEG.findall(sima)) >= 3 or len(re.findall(r"\bm2\b|m²", sima)) >= 5
+    # Térkép (szabályozási terv), övezeti paramétertáblázat és diagram szövege is töredezett; az épület alaprajzát
+    # a különféle helyiségnevek különböztetik meg tőlük (a négyzetméter nem jó jel: a telekméret-táblázat tele van vele).
+    return len(set(HELYISEG.findall(_ekezet_nelkul(szoveg)))) >= 3
 
 
 @lru_cache(maxsize=4)
