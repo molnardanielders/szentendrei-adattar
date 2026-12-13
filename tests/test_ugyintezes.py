@@ -218,3 +218,11 @@ def test_kh_oldal_szunet_es_eloegyzes():
     assert a["nyitva"] == {"hetfo": "8:00–12:00, 13:00–16:00", "szerda": "8:30–12:15"}
     assert "Előjegyzés, időpont kérése: 08:00-08:30" in a["megjegyzes_forras"]
     assert a["telefon"] == ["06 26 501 468", "06 26 501 467"]
+
+
+def test_cimsor_elotti_tartalom_is_szakasz():
+    html = ('<div class="wysiwyg-content"><p>Telefon:</p><p>+36 1 776 7777</p><p>Cím:</p><p>2000 Szentendre, Duna korzó 25.</p>'
+            '<p>&nbsp;</p><div><table><tr><td>Hétfő</td><td>08:00 - 20:00</td></tr><tr><td>Szerda</td><td>11:00 - 16:00</td></tr>'
+            '</table></div><h2>Más téma</h2><p>x</p></div>')
+    a = u.szentendre_oldal(html, r"^\(az oldal eleje\)$")
+    assert a["cim"] == "2000 Szentendre, Duna korzó 25." and a["nyitva"] == {"hetfo": "8:00–20:00", "szerda": "11:00–16:00"}

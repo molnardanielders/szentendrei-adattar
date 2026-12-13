@@ -138,9 +138,16 @@
         {
           "nev": "Hulladékszállítás ügyfélszolgálata",
           "tipus": "szentendre_oldal",
-          "url": "https://szentendre.hu/kapcsolat",
-          "cimsor": "Hulladékszállítás",
-          "kiegeszites": "A gyűjtési napok utcánként: <a href=\"/hulladek\">Hulladéknaptár térképen</a>."
+          "url": "https://szentendre.hu/ugyintezes/problemat-jelentek-be/hulladekszallitas",
+          "cimsor": "^\\(az oldal eleje\\)$",
+          "kiegeszites": "A gyűjtési napok utcánként: <a href=\"/hulladek\">Hulladéknaptár térképen</a>.",
+          "tovabbi_forrasok": [
+            {
+              "tipus": "szentendre_oldal",
+              "url": "https://szentendre.hu/kapcsolat",
+              "cimsor": "Hulladékszállítás"
+            }
+          ]
         }
       ]
     },

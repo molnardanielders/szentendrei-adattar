@@ -199,10 +199,15 @@ def kh_jarasi(html: str, egyseg: str) -> dict:
 
 # --- Szentendre Város honlapja (szentendre.hu, szerkesztett „wysiwyg” tartalom) ---
 
+ELEJE = "(az oldal eleje)"
+
+
 def szentendre_szakaszok(html: str) -> list[dict]:
-    """A szerkesztett tartalom szakaszokra bontva (minden h2/h3 új szakasz): címkés mezők, táblázat, kiemelt szöveg."""
+    """A szerkesztett tartalom szakaszokra bontva (minden h2/h3 új szakasz): címkés mezők, táblázat, kiemelt szöveg.
+    Az első címsor előtti tartalom is szakasz, „(az oldal eleje)” címmel (pl. egy ügyfélszolgálat adatai címsor nélkül)."""
     leves = BeautifulSoup(html, "html.parser")
-    szakaszok, akt, fo = [], None, ""
+    akt = {"cim": ELEJE, "szint": "h1", "fo": "", "mezok": {}, "sorok": [], "kiemelt": []}
+    szakaszok, fo = [akt], ""
     for tartalom in leves.select(".wysiwyg-content"):
         cimke = None
         for el in tartalom.find_all(recursive=False):

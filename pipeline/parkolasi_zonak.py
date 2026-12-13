@@ -236,30 +236,31 @@ def geojson(sorok: list[dict], utcak: Utcak, rendelet: str, forras_url: str) -> 
 
 # --- területek és a napi futás lépése -------------------------------------------------------------------------------
 
-# A zónák díja és ideje rendeletenként (a térkép jelmagyarázata). Forrás: a rendelet szövege (a 29/2018.-nál a
-# Rendészet oldala is, amely a díjakat egy helyen közli). Ha a rendelet változik, ezt is át kell nézni: a forrásfigyelő
-# a Rendészet oldalának változásáról jelez.
+# A zónák jellege rendeletenként (a térkép jelmagyarázata), a rendelet szövegéből. Díjat és díjfizetési időt
+# szándékosan nem írunk ide: azt a parkolásoldal tájékoztató szakasza mutatja, naponta a város oldaláról
+# (pipeline/tajekoztatok.py; elv, 2026-12-12: változó adatot kézzel nem írunk be).
 ZONA_INFO = {
     "29/2018.": {
-        "ido": "Díjfizetés minden nap 9–20 óráig.",
-        "forras": "29/2018. rendelet, 1. melléklet; díjak: Szentendrei Rendészet (szentendreirendeszet.hu/parkolasi-dijak-zonak)",
+        "ido": "A díjakat és a díjfizetési időt lent, a város oldaláról vett tájékoztató mutatja.",
+        "forras": "29/2018. rendelet, 1. melléklet",
         "zonak": {
             "I. védett övezet": "Behajtási hozzájárulással; várakozás legfeljebb 10 percig.",
             "II. védett övezet": "Behajtási hozzájárulással és várakozási engedéllyel.",
-            "I. parkolózóna": "Autóbusz és 3,5 t feletti teherautó: 3500 Ft/óra.",
-            "II. parkolózóna": "Személyautó: 600 Ft/óra.",
-            "III. parkolózóna": "Személyautó: 780 Ft/óra.",
+            "I. parkolózóna": "Autóbusznak és nehéz tehergépkocsinak is.",
+            "II. parkolózóna": "",
+            "III. parkolózóna": "",
             "IV. parkolózóna": "A Pásztor közi parkoló.",
         },
     },
     "31/2026.": {
-        "ido": "Díjfizetés minden nap 9–20 óráig; az időkorlátos utcákon 6:30–9 óráig.",
-        "forras": "31/2026. rendelet, 1. melléklet és 7. §",
+        "ido": "A díjakat és a díjfizetési időt lent, a város oldaláról vett tájékoztató mutatja; az új rend díjait a "
+               "város a hatálybalépéskor teszi közzé.",
+        "forras": "31/2026. rendelet, 1. melléklet",
         "zonak": {
-            "I. zóna, védett övezet": "Védett övezet, 600 Ft/óra. A 10 perces korlátos utcákon legfeljebb 10 perc.",
-            "II. zóna": "Személyautó: 600 Ft/óra.",
-            "III. zóna": "Személyautó: 780 Ft/óra.",
-            "IV. zóna": "Személyautó: 600 Ft/óra, legfeljebb 2 óra.",
+            "I. zóna, védett övezet": "Védett övezet; a 10 perces korlátos utcákon legfeljebb 10 perc.",
+            "II. zóna": "",
+            "III. zóna": "",
+            "IV. zóna": "Időkorlátos várakozás.",
         },
     },
 }
