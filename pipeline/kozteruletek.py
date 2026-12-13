@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: EUPL-1.2
 """Szentendre közterületei: utcanevek, csatlakozó utcák és egyirányúság az OpenStreetMapből,
-kiegészítve a város saját közterület-jegyzékével (a behajtási rendelet 1. melléklete).
+kiegészítve a város saját közterület-jegyzékével (a behajtási rendelet 1. melléklete) és a Nemzeti Választási Iroda
+szavazóköri címjegyzékével (a Központi Címregiszterből; a lakott közterületek hiteles neve és írásmódja).
+
+A név írásmódjában az állami forrás (NVI) a mérvadó (Molnár Dániel Ders döntése, 2026-12-13): ha az OpenStreetMap
+másképp írja („Vanilia” – „Vanília”), az NVI-alak kerül a „nev” mezőbe, az OSM-alak a „nev_osm”-ba, és az új eltérésekről
+a reggeli levél szól.
 
 Kimenet: <adattár>/api/v1/kozteruletek.json – ODbL 1.0 licenccel (© OpenStreetMap-közreműködők),
 külön a CC BY 4.0 alatti dokumentumadatoktól. Az MI-kereső ebből tudja, hogy egy utca létezik-e,
@@ -32,7 +37,13 @@ VARAKOZAS = [0, 60, 180]  # mp: fokozatosan növekvő várakozás körönként (
 FRISSITES_NAP = 7
 OSM_CACHE = ADATOK / "kozteruletek" / "osm.json"
 KIMENET = SITE_API / "kozteruletek.json"
-JEGYZEK_DOK = "hatalyos-2019-02"  # Szentendre védett és korlátozott forgalmú övezeteibe történő behajtás rendjéről
+JEGYZEK_DOK = "hatalyos-2019-02"
+# NVI: a legutóbbi választás szavazókör-keresőjének adata (közterületek kapunként). Új választásnál az azonosítót itt
+# vagy a NVI_VALASZTAS környezeti változóban kell átírni; a településkód Pest vármegye (14) / Szentendre (126).
+NVI_VALASZTAS = os.environ.get("NVI_VALASZTAS", "ogy2026")
+NVI_ALAP = "https://vtr.valasztas.hu"
+NVI_MAZ, NVI_TAZ = "14", "126"
+NVI_CACHE = ADATOK / "kozteruletek" / "nvi.json"  # Szentendre védett és korlátozott forgalmú övezeteibe történő behajtás rendjéről
 
 LEKERDEZES = """[out:json][timeout:180];
 area["boundary"="administrative"]["admin_level"="8"]["name"="Szentendre"]->.a;
@@ -157,21 +168,72 @@ def osm_feldolgoz(adat: dict) -> dict[str, dict]:
     return utcak
 
 
-def egyesit(osm: dict[str, dict], jegyzek: list[str]) -> list[dict]:
+def nvi_nevek(adat: dict | None) -> list[str]:
+    """A szavazókör-kereső adatából a közterületnevek jelleggel („Ábrányi Emil utca”). Hiányzó jelleg („undefined”)
+    esetén csak a név („Kőhegy”)."""
+    nevek = []
+    for k in ((adat or {}).get("data") or {}).get("kozteruletek", []):
+        nev, jelleg = (k.get("kt_nev") or "").strip(), (k.get("kt_jelleg") or "").strip()
+        if not nev:
+            continue
+        nevek.append(nev if jelleg in ("", "undefined", "null") else f"{nev} {jelleg}")
+    return list(dict.fromkeys(nevek))
+
+
+def nvi_letolt() -> dict:
+    """Két kérés, szünettel: a választás aktuális adatverziója, majd Szentendre szavazókör-keresője."""
+    fej = {"User-Agent": UA}
+    cfg = requests.get(f"{NVI_ALAP}/{NVI_VALASZTAS}/data/config.json", headers=fej, timeout=60)
+    cfg.raise_for_status()
+    ver = cfg.json()["ver"]
+    time.sleep(2)
+    url = f"{NVI_ALAP}/{NVI_VALASZTAS}/data/{ver}/ver/{NVI_MAZ}/SzavkorKereso-{NVI_MAZ}-{NVI_TAZ}.json"
+    r = requests.get(url, headers=fej, timeout=120)
+    r.raise_for_status()
+    adat = r.json()
+    if not nvi_nevek(adat):
+        raise RuntimeError("az NVI-válaszban nincs közterület – megváltozott a szerkezet?")
+    adat["_url"] = url
+    return adat
+
+
+def egyesit(osm: dict[str, dict], jegyzek: list[str], nvi: list[str] | None = None) -> list[dict]:
     hivatalos = {kulcs(n): n for n in jegyzek}
+    allami = {kulcs(n): n for n in (nvi or [])}
     tetelek = []
-    for k in sorted(set(osm) | set(hivatalos)):
+    for k in sorted(set(osm) | set(hivatalos) | set(allami)):
         o = osm.get(k)
-        tetelek.append({
-            "nev": (o or {}).get("nev") or hivatalos[k],
+        nev = allami.get(k) or (o or {}).get("nev") or hivatalos[k]
+        tetel = {
+            "nev": nev,
             "osm": bool(o),
             "varosi_jegyzek": k in hivatalos,
+            "nvi": k in allami,
             "csatlakozik": (o or {}).get("csatlakozik", []),
             "egyiranyu_osm": (o or {}).get("egyiranyu_osm"),
             "kozeppont": (o or {}).get("kozeppont"),
             "osm_utak": (o or {}).get("osm_utak", []),
-        })
+        }
+        if o and o.get("nev") != nev:
+            tetel["nev_osm"] = o["nev"]   # írásmód-eltérés: az állami alak a mérvadó
+        tetelek.append(tetel)
     return tetelek
+
+
+def nvi_adat(friss: bool = False) -> tuple[dict | None, str | None]:
+    """Az NVI-adat hetente frissítve (mint az OSM); hiba esetén a korábbi. (adat, hiba)."""
+    regi = read_json(NVI_CACHE)
+    kora = (time.time() - NVI_CACHE.stat().st_mtime) / 86400 if NVI_CACHE.exists() else None
+    if not friss and regi is not None and kora is not None and kora < FRISSITES_NAP:
+        return regi, None
+    try:
+        adat = nvi_letolt()
+        NVI_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        NVI_CACHE.write_text(json.dumps(adat, ensure_ascii=False), encoding="utf-8")
+        return adat, None
+    except Exception as e:  # noqa: BLE001 – egy forrás hibája ne állítsa meg a napi futást
+        log.warning("NVI: a letöltés nem sikerült (%s); a korábbi adattal dolgozunk.", e)
+        return regi, str(e)
 
 
 def overpass_hiba(status: int, szoveg: str) -> str:
@@ -241,23 +303,41 @@ def run(friss: bool = False) -> dict:
                 return {"hiba": str(e)}
     osm = osm_feldolgoz(regi)
     jegyzek = varosi_jegyzek()
-    tetelek = egyesit(osm, jegyzek)
+    nvi, nvi_hiba = nvi_adat(friss)
+    tetelek = egyesit(osm, jegyzek, nvi_nevek(nvi))
     elozo = read_json(KIMENET, {})
     ki = {
-        "leiras": "Szentendre közterületei: név, csatlakozó utcák, egyirányúság (OpenStreetMap), "
-                  "és hogy szerepel-e a város behajtási rendeletének közterület-jegyzékében.",
+        "leiras": "Szentendre közterületei: név, csatlakozó utcák, egyirányúság (OpenStreetMap), és hogy szerepel-e "
+                  "a város behajtási rendeletének közterület-jegyzékében, illetve a Nemzeti Választási Iroda "
+                  "szavazóköri címjegyzékében (nvi). A név írásmódja az NVI szerinti, ha ott szerepel; az eltérő "
+                  "OpenStreetMap-alak a nev_osm mezőben.",
         "licenc": "ODbL-1.0",
         "forras": "© OpenStreetMap-közreműködők (https://www.openstreetmap.org/copyright); "
-                  "Szentendre 2/2019. (I.22.) önkormányzati rendelet 1. melléklete",
+                  "Szentendre 2/2019. (I.22.) önkormányzati rendelet 1. melléklete; "
+                  f"Nemzeti Választási Iroda, szavazóköri címjegyzék ({NVI_VALASZTAS}): {(nvi or {}).get('_url', NVI_ALAP)}",
+        "nvi_allapot": ((nvi or {}).get("PvOnHeader") or {}).get("generated"),
         "osm_letoltve": letoltve or elozo.get("osm_letoltve"),
         "darab": len(tetelek),
         "kozteruletek": tetelek,
     }
     valtozott = write_json(KIMENET, ki)
-    eredmeny = {"osszes": len(tetelek), "osm": len(osm), "varosi_jegyzek": len(jegyzek),
-                "csak_jegyzekben": sum(1 for t in tetelek if not t["osm"]), "letoltve": bool(letoltve), "valtozott": valtozott}
+    eltero = {t["nev"]: t["nev_osm"] for t in tetelek if t.get("nev_osm")}
+    regi_eltero = {t["nev"] for t in elozo.get("kozteruletek", []) if t.get("nev_osm")}
+    uj_eltero = [f"{n} (OSM: {o})" for n, o in eltero.items() if n not in regi_eltero]
+    gondok = {}
+    if nvi_hiba:
+        gondok["kozteruletek:nvi"] = (f"A Nemzeti Választási Iroda címjegyzéke nem tölthető le ({nvi_hiba}); a korábbi "
+                                      f"adattal dolgozunk. Új választásnál az NVI_VALASZTAS azonosítót át kell írni.")
+    if uj_eltero and elozo.get("kozteruletek"):
+        gondok["kozteruletek:irasmod"] = (f"{len(uj_eltero)} közterület neve másképp szerepel az OpenStreetMapben, mint az "
+                                          f"NVI (állami) címjegyzékében; az NVI-alakot mutatjuk: {', '.join(uj_eltero[:10])}.")
+    eredmeny = {"osszes": len(tetelek), "osm": len(osm), "varosi_jegyzek": len(jegyzek), "nvi": len(nvi_nevek(nvi)),
+                "csak_jegyzekben": sum(1 for t in tetelek if not t["osm"]), "irasmod_elteres": len(eltero),
+                "letoltve": bool(letoltve), "valtozott": valtozott}
+    if gondok:
+        eredmeny["gondok"] = gondok
     log.info("Közterületek: %s", eredmeny)
-    ellenorzes_rogzit("kozteruletek", {"forras": "OpenStreetMap; 2/2019. (I.22.) rendelet 1. melléklete",
+    ellenorzes_rogzit("kozteruletek", {"forras": "OpenStreetMap; 2/2019. (I.22.) rendelet 1. melléklete; NVI címjegyzék",
                                        "osm_letoltve": ki["osm_letoltve"], "osszes": len(tetelek)})
     return eredmeny
 

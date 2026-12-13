@@ -864,3 +864,16 @@ def test_dokumentumoldal_tervrajz(adattar, monkeypatch):
     assert '<img src="/api/v1/tervrajzok/abc.svg"' in h and 'href="/api/v1/tervrajzok/abc.dxf" download' in h
     assert "GeoJSON (térképre)" in h and "2 réteg" in h and "EOV-koordinátákban" in h
     assert "Tervrajz" not in kliens.get("/dokumentum/rendelet-2026-25").text
+
+
+def test_kozteruletek_nvi_forras_es_irasmod():
+    from pipeline import kozteruletek as kt
+    nvi = {"data": {"kozteruletek": [{"kt_nev": "Vanília", "kt_jelleg": "utca"}, {"kt_nev": "Kőhegy", "kt_jelleg": "undefined"},
+                                     {"kt_nev": "Csepp", "kt_jelleg": "utca"}]}}
+    assert kt.nvi_nevek(nvi) == ["Vanília utca", "Kőhegy", "Csepp utca"]
+    osm = {kt.kulcs("Vanilia utca"): {"nev": "Vanilia utca", "kozeppont": [47.6, 19.0]},
+           kt.kulcs("Fő tér"): {"nev": "Fő tér"}}
+    t = {x["nev"]: x for x in kt.egyesit(osm, ["Fő tér"], kt.nvi_nevek(nvi))}
+    assert t["Vanília utca"]["nev_osm"] == "Vanilia utca" and t["Vanília utca"]["osm"] and t["Vanília utca"]["nvi"]
+    assert t["Csepp utca"]["nvi"] and not t["Csepp utca"]["osm"]          # csak az állami listában: létező utca
+    assert "nev_osm" not in t["Fő tér"] and not t["Fő tér"]["nvi"]
