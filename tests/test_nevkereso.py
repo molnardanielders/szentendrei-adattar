@@ -24,8 +24,9 @@ def test_rovidites_feloldasa():
 
 
 def test_zaj_es_sortores():
-    szoveg = ("Barcsay\nJenő utca 3. HM Dózsa György út. A felújításra sor kerül. Előterjesztés Fürj utca ügyében.")
-    assert kigyujt(szoveg) == ["Barcsay Jenő utca", "Dózsa György út", "Előterjesztés Fürj utca"]
+    szoveg = ("Barcsay\nJenő utca 3. HM Dózsa György út. A felújításra sor kerül. Előterjesztés Fürj utca ügyében. "
+              "A Képviselő-testület sor\nkerül. A TDM Nonprofit Kft. sor")
+    assert kigyujt(szoveg) == ["Barcsay Jenő utca", "Dózsa György út", "Fürj utca"]
 
 
 def test_alak_csak_keresztnevben():

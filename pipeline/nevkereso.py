@@ -27,7 +27,7 @@ RAGOK = {
     "út": r"(?:út(?:on|i|ig|tól|ra|ról|hoz|nál|ba|ból|nak)?|utat|utak|utakon)",   # „útján” = valami által: nem
     "tér": r"(?:tér(?:en|i|re|ről|ig|től|hez|nél|nek)?|terén|terét|teret|tere)",
     "köz": r"köz(?:ben|i|be|ből|re|ről|ig|től|höz|nél|t)?",
-    "sor": r"sor(?:on|i|ról|ig|tól|hoz|nál)?(?![ \t]+kerül)",   # „sorra” (egymás után), „sor kerül”: nem
+    "sor": r"sor(?:on|i|ról|ig|tól|hoz|nál)?(?!\s+kerül)",   # „sorra” (egymás után), „sor kerül”: nem
     "fasor": r"fasor(?:on|i|ra|ról|ig|tól|hoz|nál|ban)?",
     "sétány": r"sétány(?:on|i|ra|ról|ig|tól|hoz|nál|t)?",
     "körút": r"körút(?:on|i|ra|ról|ig|tól|hoz|nál|ja|ját)?",
@@ -50,16 +50,20 @@ ELOTAG = {"a", "az", "egy", "és", "szentendre", "szentendrén", "szentendrei", 
           "lakóhely", "székhely", "telephely", "helyszín", "helyrajzi", "számú", "valamint", "illetve", "továbbá"}
 
 
+INTEZMENY = {"kft", "zrt", "bt", "nonprofit", "kepviselotestulet", "képviselőtestület", "képviselőtestületet",
+             "bizottság", "bizottsága", "hivatal", "hivatala", "önkormányzat", "önkormányzata", "előterjesztés"}
+
+
 def kigyujt(szoveg: str) -> list[str]:
     """A szövegben említett közterületnevek, jelleggel, alapalakban („a Bükkös parton” → „Bükkös part”)."""
     nevek = []
     for m in MINTA.finditer(szoveg):
         szavak = m.group(1).split()
         # mondatkezdő névelő, helynév, felsorolásjel („B”, „D I”) a név előtt
-        while szavak and (szavak[0].lower().strip(",") in ELOTAG or re.fullmatch(r"[A-Z]|[IVX]+|[A-ZÁÉÍÓÖŐÚÜŰ]{2,}\.?", szavak[0])):
+        while szavak and (szavak[0].lower().strip(",") in ELOTAG or re.sub(r"\W", "", szavak[0]).lower() in INTEZMENY or re.fullmatch(r"[A-Z]|[IVX]+|[A-ZÁÉÍÓÖŐÚÜŰ]{2,}\.?", szavak[0])):
             szavak = szavak[1:]
-        if not szavak:
-            continue
+        if not szavak or any(re.sub(r"\W", "", w).lower() in INTEZMENY for w in szavak):
+            continue   # „Képviselő-testület sor”, „TDM Nonprofit Kft. sor”: szövegtöredék, nem közterület
         jelleg = next(JELLEG_SORREND[int(k[1:])] for k, v in m.groupdict().items() if v)
         nevek.append(" ".join(szavak + [jelleg]))
     return nevek
