@@ -94,6 +94,12 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("Hulladéknaptár-figyelő: %s", e)
             futas["lepesek"]["hulladeknaptar"] = {"hiba": str(e)}
+        try:  # közterületnevek a városi dokumentumokban (a javaslatok a névfeloldó jelentésébe és a /javitas oldalra)
+            from . import nevkereso
+            futas["lepesek"]["nevkereso"] = nevkereso.run()["osszesites"]
+        except Exception as e:  # noqa: BLE001
+            log.error("Névkereső: %s", e)
+            futas["lepesek"]["nevkereso"] = {"hiba": str(e)}
         try:  # a hulladéknaptár térképe (a naptár körzetei és utcái az OSM-utcákon); hibája ne állítsa meg a futást
             from . import hulladek_terkep
             futas["lepesek"]["hulladek_terkep"] = hulladek_terkep.run()

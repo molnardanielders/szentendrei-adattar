@@ -195,7 +195,12 @@ def dokumentum_lap(azon: str):
     kapcsolodo = dokumentum_metaadat(t["helyebe_id"]) if t.get("helyebe_id") else None
     kozteruletek = dokumentum_oldal.emlitett_kozteruletek(t.get("szoveg") or "", ADATOK / "kozterulet")
     rajz = dokumentum_oldal.tervrajz(azon, ADATOK / "api" / "v1" / "tervrajzok.json")
-    cim, leiras, tartalom, index = dokumentum_oldal.oldal(t, regi_jelzes(t), kozteruletek, kapcsolodo, rajz)
+    try:  # a közterületnevek értelmezése: hibája ne vigye el az oldalt (a szöveg jelölés nélkül is megjelenik)
+        ert = dokumentum_oldal.ertelmezesek(t.get("szoveg") or "", ADATOK / "kozterulet")
+    except Exception as hiba:  # noqa: BLE001
+        log.warning("Közterületnév-értelmezés (%s): %s", azon, hiba)
+        ert = []
+    cim, leiras, tartalom, index = dokumentum_oldal.oldal(t, regi_jelzes(t), kozteruletek, kapcsolodo, rajz, ert)
     return HTMLResponse(_html_lap(cim, leiras, tartalom, f"/dokumentum/{azon}", index),
                         headers={"Cache-Control": "no-cache"})
 

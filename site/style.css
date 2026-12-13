@@ -439,6 +439,13 @@ i.p-jm-szagg{background:repeating-linear-gradient(90deg,var(--muted) 0 7px,trans
 .dok-kt{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0}
 .dok-rajz img{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px}
 .dok-szoveg p{margin:0 0 .8em;white-space:pre-line;overflow-wrap:anywhere}
+.dok-ert-nev{text-decoration:underline dotted var(--muted);text-underline-offset:3px;text-decoration-thickness:1px}
+.dok-ert-jel{font-size:.7em;vertical-align:super;line-height:1;margin-left:2px;padding:0 4px;border-radius:8px;text-decoration:none;color:var(--ink);background:var(--ochre-soft);white-space:nowrap}
+.dok-ert-jel:hover,.dok-ert-jel:focus{color:var(--danube)}
+.dok-ert-lista{margin:0 0 6px;padding-left:22px;font-size:14.5px}
+.dok-ert-lista li{margin:0 0 6px}
+.dok-ert-lista li:target{background:var(--ochre-soft);border-radius:4px}
+.dok-ert-mod{color:var(--muted)}
 .dok-oldalszam{color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:8px;margin-top:14px!important}
 
 /* --- Hiánylista (/hianylista) ----------------------------------------------------------------------------------- */

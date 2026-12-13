@@ -6,6 +6,13 @@ Az oldal az adattár adatbázisából készül, kérésre (nem tároljuk kétsze
 cím, típus, szám, dátum, a hatályosság jelzése, az eredeti forrás és a mellékletek linkje, a teljes szöveg, és a
 szövegben említett szentendrei közterületek oldalai.
 
+Közterületnevek (pipeline/nevkereso.py, pipeline/nevfeloldas.py): a jogi szöveget soha nem írjuk át. Ha egy említett
+közterület neve nem pontosan egyezik egy létező közterületével (rövidítés, rövid alak, írásmód, elírás), a szövegben az
+eredeti alak halk pontozott aláhúzást és egy jelet kap, amely a „Szerkesztői megjegyzések – nem részei a hivatalos
+szövegnek” dobozra mutat: ott áll az értelmezésünk, a módja, és hogy gépi-e vagy ember döntötte el. Linket csak a biztos
+értelmezés kap; a bizonytalan kérdésként jelenik meg, a /javitas oldalra mutatva. A letöltés és az API az eredeti szöveget
+adja. (Molnár Dániel Ders döntése, 2026-12-13.)
+
 Indexelés: a rendeletek, határozatok, hatályos rendeletek és tervezetek indexelhetők. Az ülésanyagok és a városi cégek
 dokumentumai egyelőre „noindex”: ezekben lakossági nevek is lehetnek (pl. interpelláció, beadvány), és a teljes szöveg
 keresőben való megjelenése más kockázat, mint a saját keresőnkben. Erről külön döntés kell (jogi átnézéssel).
@@ -72,6 +79,79 @@ def emlitett_kozteruletek(szoveg: str, kozterulet_mappa: Path) -> list[tuple[str
     return sorted(((n, slugok[n]) for n in talalt if n in slugok), key=lambda x: x[0])
 
 
+# --- közterületnevek értelmezése a szövegben ---------------------------------------------------------------------
+
+@lru_cache(maxsize=2)
+def _nevtar(_jel: tuple):
+    from pipeline import nevfeloldas
+    return nevfeloldas.Nevtar.betolt()
+
+
+def _jel(*utak: Path) -> tuple:
+    return tuple(u.stat().st_mtime if u.exists() else 0 for u in utak)
+
+
+@lru_cache(maxsize=8192)
+def _feloldas(nev: str, jel: tuple):
+    from pipeline import nevkereso
+    return nevkereso.dokumentum_feloldas(_nevtar(jel), nev)
+
+
+MOD_NEV = {"irasmod": "írásmód (ékezet, kötőjel, kis- és nagybetű)", "alak": "rövid vagy hosszú alak, rövidítés",
+           "jelleg": "más közterület-jelleg (utca, út, köz…)", "elires": "valószínű elírás", "kezi": "emberi döntés"}
+
+
+def ertelmezesek(szoveg: str, kozterulet_mappa: Path) -> list[dict]:
+    """A szöveg nem pontosan egyező közterületnevei: hol (kezdet, vég), az eredeti alak, az értelmezés, és a közterület
+    oldala, ha az értelmezés biztos. A pontos és az ismeretlen nevek nem kapnak jelölést (az ismeretlenek között sok
+    a más település címe és a szövegtöredék)."""
+    from pipeline import nevfeloldas, nevkereso
+    from pipeline.kozteruletek import kulcs
+    if not nevfeloldas.NEVLISTA.exists():
+        return []
+    jel = _jel(nevfeloldas.NEVLISTA, nevfeloldas.DONTESEK)
+    slugok = {}
+    if kozterulet_mappa.exists():
+        _, nev_slug = _kozteruletek(str(kozterulet_mappa), kozterulet_mappa.stat().st_mtime)
+        slugok = {kulcs(n): sl for n, sl in nev_slug.items()}
+    ki = []
+    for a, b, nev in nevkereso.helyek(szoveg[:MAX_SZOVEG]):
+        f = _feloldas(nev, jel)
+        if f.mod in ("pontos", "ismeretlen", "valodi", "nem_kozterulet") or not f.nev:
+            continue
+        ki.append({"a": a, "b": b, "eredeti": szoveg[a:b], "alap": nev, "javitas_id": nevfeloldas.azonosito(nev), "nev": f.nev, "biztos": f.biztos, "mod": f.mod,
+                   "indok": f.indok, "jeloltek": [j for j in f.jeloltek if j != f.nev],
+                   "slug": slugok.get(kulcs(f.nev)) if f.biztos else None})
+    return ki
+
+
+def megjegyzesek_html(ert: list[dict]) -> str:
+    """A „Szerkesztői megjegyzések” doboz: egy sor minden különböző eredeti alakra."""
+    if not ert:
+        return ""
+    sorok, latott = [], {}
+    for x in ert:
+        if x["eredeti"] in latott:
+            continue
+        latott[x["eredeti"]] = len(latott) + 1
+        if x["biztos"]:
+            cel = (f'<a href="/kozterulet/{e(x["slug"])}">{e(x["nev"])}</a>' if x["slug"] else e(x["nev"]))
+            ertelmezes = f"valószínűleg erre a közterületre vonatkozik: {cel}"
+            ki = "ember által ellenőrizve" if x["mod"] == "kezi" else "gépi értelmezés"
+        else:
+            tobb = ", ".join(e(j) for j in [x["nev"], *x["jeloltek"]][:3])
+            ertelmezes = (f"nem egyértelmű, melyik közterületre vonatkozik ({tobb}?). "
+                          f'<a href="/javitas#t-{e(x["javitas_id"])}">Segítsen eldönteni</a>')
+            ki = "ember még nem döntött"
+        sorok.append(f'<li id="ert-{latott[x["eredeti"]]}"><span class="dok-ert-eredeti">„{e(" ".join(x["eredeti"].split()))}”</span>: '
+                     f'{ertelmezes} <span class="dok-ert-mod">({e(MOD_NEV.get(x["mod"], x["mod"]))}; {ki})</span></li>')
+    return ('<section class="dok-resz dok-ert"><h2>Szerkesztői megjegyzések</h2>'
+            '<p class="p-forras">Nem részei a hivatalos szövegnek. A szövegben pontozott aláhúzás jelöli azokat a '
+            'közterületneveket, amelyek nem pontosan egyeznek egy létező szentendrei közterület nevével; a szöveget nem '
+            'írtuk át. Az értelmezés a miénk, nem jogértelmezés; az irányadó mindig az eredeti dokumentum.</p>'
+            f'<ol class="dok-ert-lista">{"".join(sorok)}</ol></section>')
+
+
 # --- tervrajz (DWG/DXF) előnézete és nyílt formátumai ------------------------------------------------------------
 
 @lru_cache(maxsize=2)
@@ -114,10 +194,23 @@ def tervrajz_html(r: dict, cim: str) -> str:
 
 # --- az oldal -------------------------------------------------------------------------------------------------------
 
-def szoveg_html(szoveg: str) -> str:
-    """A kinyert szöveg olvasható HTML-ként: oldalanként (lapdobás), bekezdésenként; a sortörések megmaradnak."""
+JEL_KEZD, JEL_VEG = "\ue000", "\ue001"   # magánhasználatú karakterek: a jelölések helye a szövegben az escape előtt
+
+
+def szoveg_html(szoveg: str, ert: list[dict] | None = None) -> str:
+    """A kinyert szöveg olvasható HTML-ként: oldalanként (lapdobás), bekezdésenként; a sortörések megmaradnak.
+    ert: a közterületnevek jelölései (ertelmezesek()); a szöveg betűi nem változnak, csak köréjük kerül jelölés."""
     levagva = len(szoveg) > MAX_SZOVEG
     szoveg = szoveg[:MAX_SZOVEG]
+    sorszam: dict[str, int] = {}
+    for x in ert or []:
+        sorszam.setdefault(x["eredeti"], len(sorszam) + 1)
+    # a jelöléseket hátulról szúrjuk be, hogy az előttük lévő helyek ne csússzanak el; bekezdésen átnyúlót nem jelölünk
+    for x in sorted(ert or [], key=lambda x: x["a"], reverse=True):
+        darab = szoveg[x["a"]:x["b"]]
+        if "\f" in darab or re.search(r"\n\s*\n", darab) or JEL_KEZD in darab:
+            continue
+        szoveg = f'{szoveg[:x["a"]]}{JEL_KEZD}{sorszam[x["eredeti"]]}{JEL_VEG}{darab}{JEL_VEG}{szoveg[x["b"]:]}'
     oldalak = [o.strip() for o in szoveg.split("\f")]
     ki = []
     for i, o in enumerate(oldalak, 1):
@@ -125,8 +218,18 @@ def szoveg_html(szoveg: str) -> str:
             continue
         bekezdesek = [b.strip() for b in re.split(r"\n\s*\n", o) if b.strip()]
         jel = f'<p class="dok-oldalszam">{i}. oldal</p>' if len(oldalak) > 1 else ""
-        ki.append(jel + "".join(f"<p>{e(b)}</p>" for b in bekezdesek))
+        ki.append(jel + "".join(f"<p>{_jelolt(e(b))}</p>" for b in bekezdesek))
     return "".join(ki), levagva
+
+
+def _jelolt(h: str) -> str:
+    """Az escape-elt bekezdésben a jelölések helyére a pontozott aláhúzás és a megjegyzésre mutató jel kerül. A jel
+    („ⓘ1”) szándékosan nem szögletes zárójeles szám: a rendeletek saját lábjegyzetei „[1]” alakúak."""
+    return re.sub(JEL_KEZD + r"(\d+)" + JEL_VEG + "(.*?)" + JEL_VEG,
+                  lambda m: (f'<span class="dok-ert-nev">{m.group(2)}</span><a class="dok-ert-jel" href="#ert-{m.group(1)}" '
+                             f'aria-label="Szerkesztői megjegyzés {m.group(1)}" title="Szerkesztői megjegyzés: nem része a '
+                             f'hivatalos szövegnek">ⓘ{m.group(1)}</a>'),
+                  h, flags=re.S)
 
 
 def ld_json(t: dict, url: str) -> str:
@@ -148,11 +251,12 @@ def ld_json(t: dict, url: str) -> str:
 
 
 def oldal(t: dict, jelzes: str, kozteruletek: list[tuple[str, str]], kapcsolodo: dict | None,
-          rajz: dict | None = None) -> tuple[str, str, str, bool]:
-    """(cím, leírás, tartalom, indexelhető) a tools/oldalak.lap() számára. t: a dokumentum (szöveggel)."""
+          rajz: dict | None = None, ert: list[dict] | None = None) -> tuple[str, str, str, bool]:
+    """(cím, leírás, tartalom, indexelhető) a tools/oldalak.lap() számára. t: a dokumentum (szöveggel); ert: a
+    közterületnevek jelölései (ertelmezesek())."""
     url = f"{ALAP}/dokumentum/{t['id']}"
     tipus = TIPUS_NEV.get(t["tipus"], t["tipus"])
-    szoveg, levagva = szoveg_html(t.get("szoveg") or "")
+    szoveg, levagva = szoveg_html(t.get("szoveg") or "", ert)
     elso = " ".join((t.get("szoveg") or "").split())[:150]
     leiras = f"{tipus}, Szentendre{', ' + nap_hu(t['datum']) if t.get('datum') else ''}. " + (elso or t["cim"])
     meta = [e(tipus)]
@@ -205,7 +309,7 @@ def oldal(t: dict, jelzes: str, kozteruletek: list[tuple[str, str]], kapcsolodo:
         f'<p class="alcim">{" · ".join(meta)}</p>'
         + "".join(f'<p class="p-figy">{x}</p>' for x in figy)
         + f'<p class="dok-linkek">{" · ".join(linkek)}</p>'
-        f'{tervrajz_html(rajz, t["cim"]) if rajz else ""}{kt}{szoveg_resz}'
+        f'{tervrajz_html(rajz, t["cim"]) if rajz else ""}{kt}{szoveg_resz}{megjegyzesek_html(ert or [])}'
         f'<p class="p-forras">A szöveget változtatás nélkül közöljük, ahogy a város közzétette (gépi szövegkinyeréssel; '
         f'szkennelt anyagnál szövegfelismeréssel, amely hibázhat). Az irányadó mindig az eredeti. Ha jogellenesen '
         f'közzétett személyes adatot lát, <a href="/adatkezeles#ulesanyagok">jelezze</a>.</p>'

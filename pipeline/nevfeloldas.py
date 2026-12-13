@@ -304,9 +304,16 @@ def jelentes_ir(tetelek: list[dict]) -> dict:
     """A nem pontos feloldások nyilvános jelentése és a döntésre várók összesítése (a reggeli levélhez).
     Egy név egy tétel; ha több helyen is szerepel, a „forrasok” mind felsorolja. A nem biztos tételek a /javitas
     oldalra kerülnek, ahol a látogatók segíthetnek eldönteni, melyik közterületről van szó."""
-    from .common import write_json
+    from .common import ADATOK, read_json, write_json
     egyedi: dict = {}
-    for t in tetelek:
+    # a városi dokumentumok javaslatai (pipeline/nevkereso.py): a nem biztos, de létező jelölttel bíró nevek
+    dok = [t for t in (read_json(ADATOK / "nevkereso" / "jelentes.json", {}) or {}).get("tetelek", [])
+           if not t.get("biztos") and t.get("mod") != "ismeretlen" and t.get("nev")]
+    dok_tetelek = [{"eredeti": t["eredeti"], "nev": t["nev"], "mod": t["mod"], "biztos": False, "indok": t["indok"],
+                    "jeloltek": t.get("jeloltek", []), "kozep": None, "dok": True,
+                    "forras": f"városi dokumentum: {c}", "forras_url": f"/dokumentum/{d}"}
+                   for t in dok for d, c in zip(t.get("pelda", []), t.get("pelda_cim") or t.get("pelda", []))]
+    for t in [*tetelek, *dok_tetelek]:
         e = egyedi.setdefault(t["eredeti"], {**t, "id": azonosito(t["eredeti"]), "forrasok": []})
         hely = {"forras": t["forras"], "url": t.get("forras_url", "")}
         if hely not in e["forrasok"]:
@@ -321,9 +328,10 @@ def jelentes_ir(tetelek: list[dict]) -> dict:
                   "át, az eredeti név mindig látszik); a többit ember dönti el, ehhez a /javitas oldalon a látogatók "
                   "segítségét kérjük (pipeline/nevfeloldas.py).",
         "tetelek": lista})
-    varo = [t for t in lista if not t["biztos"]]
+    varo = [t for t in lista if not t["biztos"] and not t.get("dok")]
     return {"javitva": sum(1 for t in lista if t["biztos"] and t["mod"] in ("irasmod", "alak", "jelleg", "elires", "kezi")),
-            "dontesre_var": len(varo), "pelda": [t["eredeti"] for t in varo[:8]]}
+            "dontesre_var": len(varo), "pelda": [t["eredeti"] for t in varo[:8]],
+            "dokumentumbol": sum(1 for t in lista if t.get("dok"))}
 
 
 def tetel(f: Feloldas, forras: str, kozep: tuple | None = None, forras_url: str = "") -> dict:
