@@ -489,3 +489,12 @@ i.p-jm-szagg{background:repeating-linear-gradient(90deg,var(--muted) 0 7px,trans
 .hev .h-mult{color:var(--muted);opacity:.55}
 .hev .h-hirek,.hev .h-dontesek{padding-left:18px}
 .hev .h-hirek li,.hev .h-dontesek li{margin:4px 0}
+
+/* Tájékoztató szakaszok (parkolás, hulladék) */
+.tajekoztato h2{margin-top:0}
+.tajekoztato .tj-hirek ul{padding-left:18px}
+.tajekoztato .tj-szakasz{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:8px 14px;margin:10px 0}
+.tajekoztato .tj-szakasz summary{cursor:pointer;font-weight:700}
+.tajekoztato .tj-tartalom table{width:auto;min-width:0;border-collapse:collapse;margin:8px 0}
+.tajekoztato .tj-tartalom th,.tajekoztato .tj-tartalom td{padding:4px 14px 4px 0;border-bottom:1px solid var(--line);text-align:left;background:none}
+.tajekoztato .tj-tartalom h4{font-size:15px;margin:12px 0 4px}

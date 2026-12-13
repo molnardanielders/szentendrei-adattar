@@ -95,6 +95,7 @@ ALAP = "https://szentendrei.hu"
 PARKOLAS_FEJ = """<link rel="stylesheet" href="/vendor/leaflet-1.9.4/leaflet.css">
 <script src="/vendor/leaflet-1.9.4/leaflet.js" defer></script>
 <script src="/parkolas.js" defer></script>
+<script src="/tajekoztato.js" defer></script>
 """
 JAVITAS_FEJ = PARKOLAS_FEJ.replace("/parkolas.js", "/javitas.js")
 HIANYLISTA_FEJ = '<script src="/hianylista.js" defer></script>\n'
@@ -411,6 +412,7 @@ OLDALAK["parkolas.html"] = ("Parkolási zónák", "Szentendre parkolási zónái
   <details class="p-lista" id="pValtozas" hidden><summary></summary><ul></ul></details>
   <details class="p-lista" id="pKezi"><summary></summary><ul></ul></details>
   <p class="p-javitas"><a class="btn masodlagos" href="/javitas">Hibát lát, vagy tudja, hol van egy hiányzó tétel? Segítsen javítani</a></p>
+  <section class="kt-resz tajekoztato" id="tajekoztato" data-kulcs="parkolas" hidden></section>
   <p class="p-forras">Térképadat: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-közreműködők</a> (ODbL). A zónák besorolása a rendelet 1. mellékletéből, gépi feldolgozással; a területeket a zóna utcáiból számoljuk. Letölthető: <a href="/api/v1/parkolasi-zonak.json">parkolasi-zonak.json</a>, <a href="/api/v1/terkepalap.json">terkepalap.json</a> (ODbL).</p>
 </div>""")
 
@@ -436,6 +438,7 @@ OLDALAK["hulladek.html"] = ("Hulladéknaptár térképen", "Szentendre hulladék
   <div class="p-jm" id="hJelmagyarazat"></div>
   <div class="p-figy" id="hFigyelmeztetes"></div>
   <details class="p-lista" id="hNemRajzolt"><summary></summary><ul></ul></details>
+  <section class="kt-resz tajekoztato" id="tajekoztato" data-kulcs="hulladek" hidden></section>
   <p class="p-forras">Térképadat: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-közreműködők</a> (ODbL). A körzetek és a napok a szolgáltató hulladéknaptárából, gépi feldolgozással; a területeket a körzet utcáiból számoljuk. Letölthető: <a href="/api/v1/hulladek-terkep.json">hulladek-terkep.json</a> (ODbL). Az MI-kereső is tud válaszolni: „Mikor viszik a szelektívet a … utcában?”</p>
 </div>""")
 

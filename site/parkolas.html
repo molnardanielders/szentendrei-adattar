@@ -25,6 +25,7 @@
 <link rel="stylesheet" href="/vendor/leaflet-1.9.4/leaflet.css">
 <script src="/vendor/leaflet-1.9.4/leaflet.js" defer></script>
 <script src="/parkolas.js" defer></script>
+<script src="/tajekoztato.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#tartalom">Ugrás a tartalomra</a>
@@ -82,6 +83,7 @@
   <details class="p-lista" id="pValtozas" hidden><summary></summary><ul></ul></details>
   <details class="p-lista" id="pKezi"><summary></summary><ul></ul></details>
   <p class="p-javitas"><a class="btn masodlagos" href="/javitas">Hibát lát, vagy tudja, hol van egy hiányzó tétel? Segítsen javítani</a></p>
+  <section class="kt-resz tajekoztato" id="tajekoztato" data-kulcs="parkolas" hidden></section>
   <p class="p-forras">Térképadat: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-közreműködők</a> (ODbL). A zónák besorolása a rendelet 1. mellékletéből, gépi feldolgozással; a területeket a zóna utcáiból számoljuk. Letölthető: <a href="/api/v1/parkolasi-zonak.json">parkolasi-zonak.json</a>, <a href="/api/v1/terkepalap.json">terkepalap.json</a> (ODbL).</p>
 </div>
 </main>

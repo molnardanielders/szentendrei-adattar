@@ -106,6 +106,12 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("Ügyintézés: %s", e)
             futas["lepesek"]["ugyintezes"] = {"hiba": str(e)}
+        try:  # tájékoztató szakaszok a parkolás- és a hulladékoldal alá (a város oldalairól, szó szerint)
+            from . import tajekoztatok
+            futas["lepesek"]["tajekoztatok"] = tajekoztatok.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Tájékoztatók: %s", e)
+            futas["lepesek"]["tajekoztatok"] = {"hiba": str(e)}
         try:  # a HÉV-oldal adatai (BKK menetrend, forgalmi hírek, a város HÉV-ről szóló döntései); az adattár után
             from . import kozlekedes
             futas["lepesek"]["hev"] = kozlekedes.run()
