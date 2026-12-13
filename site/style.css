@@ -253,6 +253,11 @@ main:has(.csevego){display:flex;flex-direction:column}
 @media (max-width:600px){.bevitel-sor{font-size:12px}.bevitel .mod-valto [role=tab]{padding:6px 10px}}
 .ideas[hidden]{display:none}
 
+/* A fejléc jobb oldala: AI gomb (vissza a címlapra, az AI-keresőhöz) és a Megjelenés menü */
+.fej-gombok{display:flex;align-items:center;gap:8px}
+.ai-gomb{display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;letter-spacing:.02em;color:var(--surface);
+  background:var(--danube);border:1px solid var(--danube);border-radius:10px;padding:8px 12px;min-height:40px;min-width:44px;text-decoration:none}
+.ai-gomb:hover,.ai-gomb:focus-visible{filter:brightness(1.12);color:var(--surface)}
 /* Megjelenés menü (a fejléc jobb oldalán) */
 .megjelenes{position:relative}
 .megjelenes-gomb{display:inline-flex;align-items:center;gap:6px;font:inherit;font-weight:600;font-size:14px;color:var(--ink);background:var(--surface);

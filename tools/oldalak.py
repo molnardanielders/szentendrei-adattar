@@ -18,6 +18,8 @@ FEJLEC = f"""<a class="skip" href="#tartalom">Ugrás a tartalomra</a>
       {LOGO}
       <span><span class="word">szentendrei.hu</span><span class="slogan">Ami nyilvános, az kereshető.</span></span>
     </a>
+    <div class="fej-gombok">
+    <a class="ai-gomb" href="/" aria-label="AI-kereső a címlapon" title="Vissza a címlapra, az AI-keresőhöz">AI</a>
     <div class="megjelenes">
       <button type="button" class="megjelenes-gomb" id="megjelenesGomb" aria-expanded="false" aria-controls="megjelenesPanel">Megjelenés</button>
       <div class="megjelenes-panel" id="megjelenesPanel" role="group" aria-label="Megjelenési beállítások" hidden>
@@ -41,6 +43,7 @@ FEJLEC = f"""<a class="skip" href="#tartalom">Ugrás a tartalomra</a>
           <label class="kapcsolo"><input type="checkbox" id="jogaszMod"> <span><b>Jogász mód</b><br><small>Keresés dokumentumtípus szerint (rendelet, határozat, tervezet)</small></span></label>
         </fieldset>
       </div>
+    </div>
     </div>
   </div>
 </header>"""
