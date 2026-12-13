@@ -232,6 +232,8 @@ def tetel_anonimizalasa(t: dict, dontes: dict | None = None) -> dict:
         t.pop("nev_eltakarva", None)
         t.pop("nev_dontesre_var", None)
         return t
+    if d:
+        t.pop("nev_dontesre_var", None)            # döntés született („eltakar”): már nem vár
     uj, valtozott = cim_anonimizalasa(t.get("cim", ""))
     if valtozott:
         if ketes(t["cim"]) and not d:

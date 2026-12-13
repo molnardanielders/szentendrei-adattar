@@ -274,7 +274,11 @@ def run(minden: bool = False) -> dict:
         utolso = allapot.get(kulcs, {}).get("ellenorizve")
         friss = utolso and (ma - datetime.date.fromisoformat(utolso)).days < REGI_EVFOLYAM_NAP
         path = ADATOK / "hatarozatok" / f"{kulcs}.json"
-        if ev < ma.year - 1 and friss and path.exists() and not minden:
+        # Ha egy kétes névkitakarásban azóta döntés született, az évfolyamot újra letöltjük: a „marad” döntéshez
+        # az eredeti cím kell, a tárolt már eltakart.
+        dontesre_var = [t["id"] for t in read_json(path, []) if t.get("nev_dontesre_var")] if path.exists() else []
+        uj_dontes = any(i in nev_dontesek for i in dontesre_var)
+        if ev < ma.year - 1 and friss and path.exists() and not minden and not uj_dontes:
             osszesito["kihagyva"] += 1
             tetelek = read_json(path, [])
         else:

@@ -141,3 +141,11 @@ def test_epites_masodik_futasnal_is_jelez(tmp_path, monkeypatch):
     masodik = {**t, "szoveg": (tmp_path / "szoveg" / "h1.txt").read_text(encoding="utf-8")}
     del masodik["nev_eltakarva"]
     assert epites.szovegek_anonimizalasa([masodik]) == 1 and masodik["nev_eltakarva"]
+
+
+def test_dontes_torli_a_regi_varakozo_jelzest():
+    # a tárolt (régi futásból való) tételen még ott a „döntésre vár” jelzés; az „eltakar” döntés után el kell tűnnie
+    regi = {"id": "h", "cim": "28/2010. – magánszemély és a Somogyi és Fiai Kft. ügye", "nev_eltakarva": True,
+            "nev_dontesre_var": True}
+    t = tetel_anonimizalasa(dict(regi), {"h": {"dontes": "eltakar"}})
+    assert "nev_dontesre_var" not in t and t["nev_eltakarva"]
