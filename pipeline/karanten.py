@@ -9,7 +9,8 @@ Gyanús (karanténba kerül) az ülésanyag-fájl, ha a ZIP-en belüli útvonal�
   – biztonsági szempontból érzékeny épület (óvoda, bölcsőde, iskola, kollégium, idősotthon, gondozási központ,
     rendőrség, tűzoltóság, kórház, rendelő, egészségház, uszoda …), és
   – tervjelleg: alaprajz, metszet, homlokzat, villamos, gépészet, tűzvédelem, statika, konszignáció, kiviteli vagy
-    engedélyezési terv, tervdokumentáció, fotó (vagy képfájl, tervrajzfájl).
+    engedélyezési terv, tervdokumentáció, fotó (vagy képfájl, tervrajzfájl); vagy a fájl kinyert szövege rajzolt
+    tervlapra vall (2026-12-13: egy óvoda alaprajza „útkoncepció” néven csúszott át).
 Kivétel: a döntés és a közpénz iratai (előterjesztés, határozat, szerződés, költségvetés, költségbecslés, árazott/
 árazatlan kiírás, közbeszerzési iratok) a fájlnevük alapján nem kerülnek karanténba: ezek közérdekből nyilvánosak.
 
@@ -67,10 +68,37 @@ def gyanus(t: dict) -> str | None:
     if KIVETEL.search(nev):
         return None
     e = ERZEKENY.search(teljes)
+    if not e:
+        return None
     j = TERVJELLEG.search(teljes)
-    if e and j:
+    if j:
         return f"érzékeny épület ({e.group(0)}) + tervjelleg ({j.group(0).strip()})"
+    if t.get("id") and tervlap_szoveg(_szoveg(t["id"])):
+        return f"érzékeny épület ({e.group(0)}) + tervlap a kinyert szöveg alapján"
     return None
+
+
+def _szoveg(azon: str) -> str:
+    p = ADATOK / "szoveg" / f"{azon}.txt"
+    try:
+        return p.read_text(encoding="utf-8", errors="replace")[:200_000]
+    except OSError:
+        return ""
+
+
+def tervlap_szoveg(szoveg: str) -> bool:
+    """Rajzolt tervlapból (alaprajz, helyszínrajz, metszet) kinyert szöveg-e.
+
+    A rajz feliratai szétesnek: sok egy-három betűs töredék (a függőleges vagy elforgatott feliratok betűi, pl.
+    „te / lek / ha / tár”), méretszámok és helyiségcímkék, de alig van összefüggő mondat. A helyiséglista, az
+    állapotleírás vagy a műszaki leírás mondatokból, illetve táblázatsorokból áll, azt nem fogja meg
+    (döntés, 2026-12-13: a rajz rejtett, a szöveges leírás és a felsorolás nyilvános)."""
+    sorok = [s.strip() for s in szoveg.splitlines() if s.strip()]
+    if len(sorok) < 30:
+        return False
+    toredek = sum(1 for s in sorok if len(s) <= 3)
+    mondat = sum(1 for s in sorok if len(s) >= 60 and s.count(" ") >= 6)
+    return toredek / len(sorok) >= 0.25 and mondat / len(sorok) < 0.1
 
 
 @lru_cache(maxsize=4)
@@ -84,8 +112,9 @@ def feloldva(t: dict) -> bool:
     if not DONTESEK.exists():
         return False
     ut = t.get("belso_ut") or ""
+    alakok = (ut, _ekezet_nelkul(ut).replace(" ", "_"), _ekezet_nelkul(ut))  # ékezetes és ékezet nélküli minta is jó
     for minta, _ in _dontesek(str(DONTESEK), DONTESEK.stat().st_mtime):
-        if minta.search(ut) or minta.fullmatch(t.get("id", "")):
+        if any(minta.search(a) for a in alakok) or minta.fullmatch(t.get("id", "")):
             return True
     return False
 

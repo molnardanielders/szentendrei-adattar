@@ -83,7 +83,12 @@ def minta_szerint_rejtett(t: dict, rejtett: dict) -> bool:
     """A „minta:<reguláris kifejezés>” kulcsú elrejtés a ZIP-en belüli útvonalra illik (pl. egy teljes tervdokumentáció
     mappája): python -m pipeline.rejtes elrejt-minta <minta> --ok "…"."""
     ut = t.get("belso_ut") or ""
-    return bool(ut) and any(re.search(k[6:], ut, re.I) for k in rejtett if k.startswith("minta:"))
+    if not ut:
+        return False
+    # A minta illeszkedhet az eredeti (ékezetes) útvonalra és az ékezet nélküli alakjára is: a „rejtes keres” ékezet
+    # nélkül listáz, ezért a minta gyakran ékezet nélküli („peticio”), a fájlnév viszont ékezetes („petíció”).
+    alakok = (ut, _ekezet_nelkul(ut, alahuzas=True))
+    return any(re.search(k[6:], a, re.I) for k in rejtett if k.startswith("minta:") for a in alakok)
 
 
 # Biztonsági szempontból érzékeny épületek tervrajza (alaprajz: bejáratok, helyiségek, rácsok): akkor sem tesszük közzé,
@@ -94,10 +99,12 @@ ERZEKENY_EPULET = re.compile(r"(?<![a-z])(ovi|ovoda|ovod|bolcsode|bolcsi|iskola|
 TERVRAJZ_KIT = (".dwg", ".dxf", ".dwf", ".dgn")
 
 
-def _ekezet_nelkul(s: str) -> str:
+def _ekezet_nelkul(s: str, alahuzas: bool = False) -> str:
+    """Kisbetűs, ékezet nélküli alak; alapból az aláhúzásból szóköz lesz (alahuzas=True: marad)."""
     import unicodedata
     s = unicodedata.normalize("NFKD", s.lower())
-    return "".join(c for c in s if not unicodedata.combining(c)).replace("_", " ")
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    return s if alahuzas else s.replace("_", " ")
 
 
 def erzekeny_tervrajz(t: dict) -> bool:

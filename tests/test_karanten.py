@@ -85,3 +85,84 @@ def test_napi_jelentes_uj_es_hatarido(tmp_path, monkeypatch):
     (tmp_path / "karanten-allapot.json").write_text(json.dumps({f"2024-02-21|{OVI}/EPITESZ/Fotok": regi}),
                                                      encoding="utf-8")
     assert "karanten:hatarido" in karanten.run()["gondok"]
+
+
+TERVLAP = """IRATTÁR
+14,280 m2
+WC
+7,560 m2
+db
+TAKSZER.
+2,255 m2
+n
+be
+em
+üt
+n
+be
+ülö
+-k
+em
+s
+üt
+té
+pí
+ön
+ül
+aé
+rd
+-k
+g
+Já
+sé
+tő
+he
+le
+NŐI WC
+7,018 m2
+ELŐTÉR
+3,690 m2
+KÖZL.
+8,746 m2
+TERASZ
+103,708 m2
+15
+2.0
+0
+tel
+ek
+ha
+tár
+"""
+
+LEIRAS = "\n".join(["Műszaki leírás és helyiséglista az óvoda épületéről, a jelenlegi állapot szerint, a felmérés alapján."] * 5
+                   + [f"Csoportszoba {i}.  {40 + i},5 m2  parketta, jó állapotú" for i in range(30)])
+
+
+def test_tervlap_felismerese_szovegbol():
+    from pipeline import karanten
+    assert karanten.tervlap_szoveg(TERVLAP)
+    assert not karanten.tervlap_szoveg(LEIRAS)            # helyiséglista, leírás: nyilvános
+    assert not karanten.tervlap_szoveg("rövid\nszöveg")
+
+
+def test_karanten_szoveg_alapjan(tmp_path, monkeypatch):
+    from pipeline import karanten
+    monkeypatch.setattr(karanten, "ADATOK", tmp_path)
+    (tmp_path / "szoveg").mkdir()
+    (tmp_path / "szoveg" / "u1.txt").write_text(TERVLAP, encoding="utf-8")
+    (tmp_path / "szoveg" / "u2.txt").write_text(LEIRAS, encoding="utf-8")
+    ut = "Surgossegi_katolikus_ovi_HONLAPRA_2022_01_31/3_melleklet/Valaszok/TRSZ 2. melléklet Ut_KONCEPCIO_2021_0527.pdf"
+    assert "tervlap" in karanten.gyanus({"id": "u1", "tipus": "ulesanyag", "belso_ut": ut})
+    assert karanten.gyanus({"id": "u2", "tipus": "ulesanyag", "belso_ut": ut}) is None
+    # érzékeny épület nélkül a tervlap sem kerül karanténba (pl. egy útfelújítás helyszínrajza)
+    assert karanten.gyanus({"id": "u1", "tipus": "ulesanyag", "belso_ut": "Utfelujitas/helyszin.pdf"}) is None
+
+
+def test_elrejtesi_minta_ekezet_nelkul_is_illik():
+    from pipeline import epites
+    t = {"belso_ut": "Ovi/1_Okoparty/petíció az ízbégre tervezett óvóda ellen.docx"}
+    assert epites.minta_szerint_rejtett(t, {"minta:1_Okoparty/peticio": {}})
+    assert epites.minta_szerint_rejtett(t, {"minta:1_Okoparty/petíció": {}})
+    assert not epites.minta_szerint_rejtett({"belso_ut": "Ovi/1_Okoparty/Ökoparty vélemény.pdf"},
+                                            {"minta:1_Okoparty/peticio": {}})
