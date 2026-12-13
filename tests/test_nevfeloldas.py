@@ -43,7 +43,8 @@ def test_nem_biztos_vagy_ismeretlen():
     assert not n.felold("Fürk köz").biztos
     f = n.felold("Apáti Abrakovics utca")         # rövid alak + elütés: csak javaslat
     assert f.nev == "Apáti Abkarovics Béla utca" and not f.biztos
-    assert n.felold("Réti u./sétány").nev is None  # mindkét írásmód létezik: nem dönthető
+    f = n.felold("Réti u./sétány")                 # mindkét írásmód létezik: nem dönthető, a kettő a jelölt
+    assert not f.biztos and set(f.jeloltek) == {"Réti sétány", "Réti utca"}
     f = n.felold("Cinke köz")                     # rövid név, 2 betű (Csipke köz?): csak javaslat
     assert f.mod == "elires" and f.nev == "Csipke köz" and not f.biztos
     assert n.felold("Vak Bottyán köz").mod == "ismeretlen"
@@ -86,3 +87,23 @@ def test_ket_betus_elires():
     assert f.mod == "elires" and not f.biztos
     # három hiba: nem javaslunk
     assert n.felold("Mrgrtéa utca").mod == "ismeretlen"
+
+
+def test_jelleg_cim_es_kornyezet_pontjai():
+    n = Nevtar({"Dózsa György út": (47.665, 19.068), "Kálvária út": None, "Kálvária tér": None, "Kölcsey utca": (47.67, 19.07),
+                "Dr. Cséby Antal utca": None, "Pipacs utca": (47.667, 19.064)})
+    kornyezet = [(47.668, 19.066), (47.70, 19.05)]          # a körzet ismert utcái (az egyik közel, a másik messze)
+    assert (n.felold("Dózsa György utca", kornyezet).nev, n.felold("Dózsa György utca", kornyezet).biztos) == ("Dózsa György út", True)
+    assert not n.felold("Dózsa György utca").biztos       # környezet nélkül csak javaslat
+    f = n.felold("Kálvária utca", kornyezet)               # út és tér is van
+    assert not f.biztos and set(f.jeloltek) == {"Kálvária út", "Kálvária tér"}
+    f = n.felold("Kölcsey Ferenc", kornyezet)              # hiányzó jelleg: csak javaslat
+    assert f.nev == "Kölcsey utca" and not f.biztos
+    n2 = Nevtar({"Körte utca": (47.668, 19.066)})
+    assert not n2.felold("Körte köz", kornyezet).biztos    # a köz lehet külön közterület
+    f = n.felold("Cséby Antal utca")
+    assert (f.nev, f.biztos) == ("Dr. Cséby Antal utca", True)
+    # nagy (összevont) körzet: a középpontja messze lehet, de a jelölt mellett van a körzet egy ismert utcája
+    nagy = [(47.667, 19.065), (47.72, 19.04)]
+    assert n.felold("Piapcs utca", nagy).biztos
+    assert not n.felold("Piapcs utca", [(47.72, 19.04)]).biztos

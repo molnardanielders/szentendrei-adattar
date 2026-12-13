@@ -76,7 +76,8 @@ class Naptar:
         for i, k in enumerate(adat.get("korzetek", [])):
             # a körzet közepe: a pontosan azonosított utcáiból (az elütésjavítás ezzel ellenőrzi, hogy a jelölt a
             # körzetben van-e)
-            kozep = nevfeloldas.kozeppont([pontok.get(nev_kulcs(u)) for u in k["utcak"] if nev_kulcs(u) in self.osm])
+            kozep = [pontok.get(nev_kulcs(u)) for u in k["utcak"] if nev_kulcs(u) in self.osm and pontok.get(nev_kulcs(u))]
+            kozep = kozep or None
             for u in k["utcak"]:
                 m = re.search(r"\((.*?)\)", u)
                 self.korzet_nevek[self._kulcs(u, kozep, f"{adat.get('ev')}. évi hulladéknaptár, {k['korzet']} körzet")
