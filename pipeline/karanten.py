@@ -44,6 +44,10 @@ TERVJELLEG = re.compile(
     r"alaprajz|metszet|homlokzat|villamos|epuletvillamossag|gepesz|tuzved|statika|konszignacio|kiviteli|"
     r"engedelyezesi|tervdok|tervek|tervmelleklet|tender terv|helyszinrajz|foto|kepek|(?<![a-z])img |(?<![a-z])dsc|"
     r"\.(jpe?g|png|heic|tiff?|dwg|dxf|dwf|dgn)$")
+HELYISEG = re.compile(
+    r"(?<![a-z])(wc|eloter|terasz|oltozo|mosdo|iroda|irattar|konyha|teakonyha|lepcso|lepcsohaz|folyoso|tarolo|"
+    r"kozlekedo|kozl|szelfogo|csoportszoba|foglalkoztato|tornaterem|kazanhaz|raktar|furdo|zuhanyzo|haloszoba|"
+    r"nappali|kamra|taksz|takariteszkoz|pihenoszoba|elkulonito|orvosi szoba)(?![a-z])")
 KIVETEL = re.compile(
     r"eloterjeszt|hatarozat|szerzodes|koltsegvet|koltsegbecsl|arazott|arazatlan|kozbesz|ajanlat|felhivas|"
     r"bontasi jegyzokonyv|bontasi jkv|ertekeles|osszegezes|jegyzokonyv|meghivo|kiiras")
@@ -98,7 +102,12 @@ def tervlap_szoveg(szoveg: str) -> bool:
         return False
     toredek = sum(1 for s in sorok if len(s) <= 3)
     mondat = sum(1 for s in sorok if len(s) >= 60 and s.count(" ") >= 6)
-    return toredek / len(sorok) >= 0.25 and mondat / len(sorok) < 0.1
+    if not (toredek / len(sorok) >= 0.25 and mondat / len(sorok) < 0.1):
+        return False
+    # Térkép (szabályozási terv) és diagram szövege is töredezett; az épület alaprajzát a helyiségnevek és a
+    # négyzetméterek különböztetik meg tőlük.
+    sima = _ekezet_nelkul(szoveg)
+    return len(HELYISEG.findall(sima)) >= 3 or len(re.findall(r"\bm2\b|m²", sima)) >= 5
 
 
 @lru_cache(maxsize=4)

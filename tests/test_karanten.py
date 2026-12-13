@@ -166,3 +166,14 @@ def test_elrejtesi_minta_ekezet_nelkul_is_illik():
     assert epites.minta_szerint_rejtett(t, {"minta:1_Okoparty/petíció": {}})
     assert not epites.minta_szerint_rejtett({"belso_ut": "Ovi/1_Okoparty/Ökoparty vélemény.pdf"},
                                             {"minta:1_Okoparty/peticio": {}})
+
+
+def test_terkep_es_diagram_nem_tervlap():
+    from pipeline import karanten
+    # szabályozási tervlap: töredezett feliratok, övezeti jelek, utcanevek, de nincs helyiségnév és m2
+    terkep = "\n".join(["Lk-1", "Vt", "ut", "ca", "Ko", "sút", "h", "ér", "sz", "Gksz", "1:2000", "M", "Z", "SZ-1",
+                        "Ady", "End", "re", "ut", "ca", "Ek", "Ev", "Kö", "u", "Vi", "Lke", "t", "telekhatár", "ö", "v"] * 2)
+    assert not karanten.tervlap_szoveg(terkep)
+    diagram = "\n".join(["2024", "2025", "120", "98", "%", "db", "I.", "II.", "III.", "IV.", "0", "20", "40", "60", "80",
+                         "Bűncselekmények száma", "ab", "cd", "x", "y"] * 2)
+    assert not karanten.tervlap_szoveg(diagram)
