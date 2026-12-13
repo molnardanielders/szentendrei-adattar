@@ -21,3 +21,16 @@ def test_rovidites_feloldasa():
     f = n.felold("Toldi F. köz")                                      # csak a rövidítés elhagyásával illik
     assert f.nev == "Toldi köz" and not f.biztos
     assert n.felold("II. Rákóczi Ferenc utca").nev == "Rákóczi Ferenc utca"
+
+
+def test_zaj_es_sortores():
+    szoveg = ("Barcsay\nJenő utca 3. HM Dózsa György út. A felújításra sor kerül. Előterjesztés Fürj utca ügyében.")
+    assert kigyujt(szoveg) == ["Barcsay Jenő utca", "Dózsa György út", "Előterjesztés Fürj utca"]
+
+
+def test_alak_csak_keresztnevben():
+    n = Nevtar({"Munkácsy utca": None, "György utca": None, "Tegez utca": None, "Széchenyi István tér": None})
+    assert n.felold("Munkácsy Mihály utca").biztos
+    assert n.felold("Széchenyi tér").biztos
+    assert not n.felold("György Aladár utca").biztos      # a György maga is keresztnév
+    assert not n.felold("Tegez-Táltos utca").biztos       # két utca, nem a Tegez utca hosszú alakja

@@ -50,6 +50,18 @@ JELLEGEK = ("utca", "út", "útja", "tér", "tere", "köz", "sor", "fasor", "sé
             "kert", "lakótelep", "sikátor", "domb")
 ROVIDITES = {"u": "utca", "u.": "utca", "krt": "körút", "krt.": "körút", "ltp": "lakótelep", "ltp.": "lakótelep",
              "ú": "út", "ú.": "út", "stny": "sétány", "stny.": "sétány", "uca": "utca"}
+# Gyakori magyar keresztnevek (ékezet nélkül): a rövid és hosszú alak csak akkor biztos, ha a két alak csak
+# keresztnévben tér el („Hunyadi János utca” ↔ Hunyadi utca), és a megmaradó első szó maga nem keresztnév
+# („György Aladár utca” nem a György utca; „Tegez-Táltos utca” két utca, nem a Tegez utca).
+KERESZTNEVEK = set("""
+abel adam adolf agoston akos aladar albert alfred andor andras antal arpad arnold attila balazs balint bela
+benedek bence bertalan boldizsar dezso domokos denes elek elemer emil endre erno erik ferenc frigyes gabor
+gaspar gedeon gellert geza gusztav gyorgy gyula henrik ignac imre istvan jakab jakov janos jeno jozsef kalman
+karoly kazmer kelemen kristof laszlo lajos lorinc lukacs marton matyas mihaly miklos mor nandor norbert oszkar
+otto pal peter rezso richard robert rudolf samuel sandor sebestyen szilard tamas tibor tihamer tivadar vazul
+vencel viktor vilmos zoltan zsigmond demeter aurel ottokar barnabas ede orban szabolcs zsolt
+agnes anna erzsebet eva ilona irma iren judit julia katalin klara margit maria piroska rozsa sara terez zsofia
+""".split())
 TAVOLSAG_KM = 2.0     # ha a környezet egyetlen pont (középpont): ennél messzebb eső jelölt nem biztos
 KOZEL_KM = 1.0        # ha a környezet pontok listája (pl. a körzet azonosított utcái): a jelölt ennyin belül legyen
                       # a legközelebbihez. Ez a jobb mérce: egy nagy vagy összevont körzet közepe messze lehet a szélétől.
@@ -195,6 +207,12 @@ class Nevtar:
             # a rövidített szó elhagyásával illik csak („Toldi F. köz” → Toldi köz?): javaslat
             return Feloldas(nev, alak[0], "alak", False, "a rövidített szó nélkül illik; ember döntsön", alak)
         if len(alak) == 1:
+            nsz = self.reszek[alak[0]][0]
+            rovid, hosszu = (szavak, nsz) if len(szavak) < len(nsz) else (nsz, szavak)
+            elter = [w for w in hosszu if w not in rovid]
+            if elter and (rovid[0] in KERESZTNEVEK or not all(w in KERESZTNEVEK for w in elter)):
+                return Feloldas(nev, alak[0], "alak", False, "rövid és hosszú alak, de nem csak keresztnévben tér el; "
+                                                            "ember döntsön", alak)
             return self._hely(Feloldas(nev, alak[0], "alak", True, "rövid és hosszú alak"), kozep)
         if len(alak) > 1 and rovid_szo:
             return Feloldas(nev, alak[0], "alak", False, "rövidítés, több lehetséges név; ember döntsön", alak[:3])

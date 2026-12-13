@@ -27,7 +27,7 @@ RAGOK = {
     "út": r"(?:út(?:on|i|ig|tól|ra|ról|hoz|nál|ba|ból|nak)?|utat|utak|utakon)",   # „útján” = valami által: nem
     "tér": r"(?:tér(?:en|i|re|ről|ig|től|hez|nél|nek)?|terén|terét|teret|tere)",
     "köz": r"köz(?:ben|i|be|ből|re|ről|ig|től|höz|nél|t)?",
-    "sor": r"sor(?:on|i|ról|ig|tól|hoz|nál)?",   # „sorra” (egymás után): nem
+    "sor": r"sor(?:on|i|ról|ig|tól|hoz|nál)?(?![ \t]+kerül)",   # „sorra” (egymás után), „sor kerül”: nem
     "fasor": r"fasor(?:on|i|ra|ról|ig|tól|hoz|nál|ban)?",
     "sétány": r"sétány(?:on|i|ra|ról|ig|tól|hoz|nál|t)?",
     "körút": r"körút(?:on|i|ra|ról|ig|tól|hoz|nál|ja|ját)?",
@@ -40,7 +40,7 @@ RAGOK = {
 }
 _SZO = rf"(?:Dr\.|Id\.|Ifj\.|[{NAGY}][{KIS}{NAGY}]*(?:-[{NAGY}{KIS}][{KIS}]*)?\.?)"
 MINTA = re.compile(
-    rf"(?<![\w{KIS}{NAGY}])((?:{_SZO}[ \t]+){{1,4}})(" + "|".join(f"(?P<{_k}>{_r})" for _k, _r in
+    rf"(?<![\w{KIS}{NAGY}])((?:{_SZO}[ \t]*\n?[ \t]+|{_SZO}[ \t]*\n){{1,4}})(" + "|".join(f"(?P<{_k}>{_r})" for _k, _r in
                                                            [(f"j{i}", r) for i, r in enumerate(RAGOK.values())]) +
     rf")(?![\w{KIS}{NAGY}])")
 JELLEG_SORREND = list(RAGOK)
@@ -56,7 +56,7 @@ def kigyujt(szoveg: str) -> list[str]:
     for m in MINTA.finditer(szoveg):
         szavak = m.group(1).split()
         # mondatkezdő névelő, helynév, felsorolásjel („B”, „D I”) a név előtt
-        while szavak and (szavak[0].lower().strip(",") in ELOTAG or re.fullmatch(r"[A-Z]|[IVX]+", szavak[0])):
+        while szavak and (szavak[0].lower().strip(",") in ELOTAG or re.fullmatch(r"[A-Z]|[IVX]+|[A-ZÁÉÍÓÖŐÚÜŰ]{2,}\.?", szavak[0])):
             szavak = szavak[1:]
         if not szavak:
             continue
@@ -78,6 +78,19 @@ def run(tipusok=("rendelet", "hatarozat", "hatalyos"), peldak: int = 3) -> dict:
     tetelek, mod_db = [], collections.Counter()
     for nev, doks in emlites.items():
         fl = nevtar.felold(nev)
+        # A név előtt álló szó gyakran nem a név része („Előterjesztés Fürj utca”, „Püspökmajor Radnóti Miklós
+        # utca”, „Dunakorzó Kert utca”): ha a név az első szavai nélkül pontosan létezik, azt vesszük.
+        if fl.mod != "pontos" and not fl.biztos:
+            szavak = nev.split()
+            for i in range(1, len(szavak) - 1):
+                f2 = nevtar.felold(" ".join(szavak[i:]))
+                if f2.mod == "pontos":
+                    fl = f2
+                    break
+        # Rövid név két betű eltéréssel a dokumentumokban szinte mindig egy másik szó, nem elütés („Jenő utca”, „Vár
+        # utca”): nem javasoljuk.
+        if fl.mod == "elires" and "2 betű" in fl.indok and len(re.sub(r"\W", "", nev)) < 12:
+            fl = nevfeloldas.Feloldas(nev, None, "ismeretlen", False, "csak távoli hasonló név van", fl.jeloltek)
         # Jogi dokumentumban szigorúbban: környezet (körzet) nincs, és a szövegben más település címe is állhat
         # („Növény utca”, „Kornis utca”), ezért az elütés és a jellegcsere itt soha nem automatikus, csak javaslat.
         if fl.biztos and fl.mod in ("elires", "jelleg"):
