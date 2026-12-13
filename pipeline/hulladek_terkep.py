@@ -97,7 +97,8 @@ class Naptar:
             return k
         f = self.nevtar.felold(u, kozep)
         if f.mod not in ("pontos",):
-            self.feloldasok.append(nevfeloldas.tetel(f, forras))
+            self.feloldasok.append(nevfeloldas.tetel(f, forras, kozep,
+                                                     self.adat.get("forras_oldal") or self.adat.get("forras", "")))
         if f.biztos and f.nev and nev_kulcs(f.nev) in self.osm:
             return nev_kulcs(f.nev)
         return k
@@ -235,7 +236,7 @@ def run(ma: datetime.date | None = None) -> dict:
     if nevek["dontesre_var"]:
         gondok["kozterulet_nevek"] = (f"{nevek['dontesre_var']} közterületnév a hulladéknaptárban nem azonosítható "
                                       f"biztosan (elütés, hiányzó vagy nem létező név), pl. {', '.join(nevek['pelda'][:6])}. "
-                                      "A lista: python -m pipeline.nevfeloldas --lista; döntés: "
+                                      "A látogatók segítségét a /javitas oldalon kérjük. A lista: python -m pipeline.nevfeloldas --lista; döntés: "
                                       "pipeline/forrasok/kozterulet-nevek.json.")
     valtozott = write_json(SITE_API / KIMENET, {
         "evek": terkepek,

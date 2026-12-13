@@ -778,9 +778,16 @@ def _tiszta(s: str) -> str:
 
 def javaslat_level(j: Javaslat, tetel: dict) -> tuple[str, str]:
     """A levél tárgya és szövege (sima szöveg; a beküldött tartalmat nem értelmezzük, csak továbbítjuk)."""
-    sorok = [f"Tétel: {tetel.get('cim', j.tetel)} ({tetel.get('rendelet', '')} {', '.join(tetel.get('sorok', []))})",
-             f"Azonosító: {j.tetel}", "", f"Válasz: {_tiszta(j.valasz) or '(nincs kiválasztva)'}", "",
-             "Megjegyzés:", _tiszta(j.szoveg) or "(nincs)", ""]
+    nevtetel = j.tetel.startswith("nev-")
+    if nevtetel:  # közterületnév a /javitas oldal „Közterületnevek” részéből
+        hol = "; ".join(f"{h['forras']} {h.get('url', '')}".strip() for h in tetel.get("forrasok", []))
+        fej = [f"Közterületnév: „{tetel.get('eredeti', j.tetel)}”", f"Hol szerepel: {hol}",
+               f"Gépi feloldás: {tetel.get('nev') or '–'} ({tetel.get('indok', '')})",
+               f"Jelöltek: {', '.join(tetel.get('jeloltek', [])) or '–'}"]
+    else:
+        fej = [f"Tétel: {tetel.get('cim', j.tetel)} ({tetel.get('rendelet', '')} {', '.join(tetel.get('sorok', []))})"]
+    sorok = fej + [f"Azonosító: {j.tetel}", "", f"Válasz: {_tiszta(j.valasz) or '(nincs kiválasztva)'}", "",
+                   "Megjegyzés:", _tiszta(j.szoveg) or "(nincs)", ""]
     if j.pont:
         lat, lon = j.pont
         sorok += [f"Jelölt pont: {lat:.6f}, {lon:.6f}",
@@ -788,8 +795,11 @@ def javaslat_level(j: Javaslat, tetel: dict) -> tuple[str, str]:
                   f"  Google műholdkép: https://www.google.com/maps/@{lat:.6f},{lon:.6f},19z/data=!3m1!1e3", ""]
     sorok += [f"Válaszcím: {_tiszta(j.email)}" if j.email else "Válaszcím: nincs (névtelen beküldés)", "",
               "A szentendrei.hu /javitas oldaláról küldve. A szerver a javaslatot nem tárolja.",
-              "Ha a javaslat helyes: pipeline/forrasok/parkolasi-zonak-javitas.json, „elfogadva” mező."]
-    targy = " ".join(f"[szentendrei.hu javítás] {tetel.get('cim', j.tetel)}".split())[:180]
+              ("Ha a javaslat helyes: pipeline/forrasok/kozterulet-nevek.json (helyes / valodi / nem_kozterulet)."
+               if nevtetel else
+               "Ha a javaslat helyes: pipeline/forrasok/parkolasi-zonak-javitas.json, „elfogadva” mező.")]
+    cim = f"közterületnév: {tetel.get('eredeti', j.tetel)}" if nevtetel else tetel.get('cim', j.tetel)
+    targy = " ".join(f"[szentendrei.hu javítás] {cim}".split())[:180]
     return targy, "\n".join(sorok)
 
 
@@ -825,12 +835,15 @@ def javaslat_kuld(targy: str, szoveg: str, valaszcim: str = "") -> bool:
 
 @app.post("/api/v1/javaslat")
 def javaslat(j: Javaslat, request: Request):
-    """Javítási javaslat a parkolási zónatérkép egy bizonytalan tételéhez; e-mailben megy a projektnek."""
+    """Javítási javaslat a /javitas oldalról (a parkolási zónatérkép egy bizonytalan tétele, vagy egy nem azonosítható
+    közterületnév); e-mailben megy a projektnek."""
     from pipeline.common import SITE_API, read_json
     javaslat_korlat(kliens_ip(request))
     if j.weboldal or j.kitoltve_mp < 3:  # robot: úgy teszünk, mintha sikerült volna
         return {"ok": True, "uzenet": "Köszönjük a javaslatot!"}
     tetelek = {t["id"]: t for t in (read_json(SITE_API / "parkolasi-zonak.json") or {}).get("javitas", [])}
+    tetelek.update({t["id"]: t for t in (read_json(SITE_API / "kozterulet-nevek.json") or {}).get("tetelek", [])
+                    if t.get("id") and not t.get("biztos")})
     if j.tetel not in tetelek:
         raise HTTPException(422, "Ismeretlen tétel. Kérjük, frissítse az oldalt.")
     if not (_tiszta(j.valasz) or _tiszta(j.szoveg) or j.pont):

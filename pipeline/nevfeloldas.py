@@ -225,25 +225,43 @@ def kozeppont(pontok: list[tuple]) -> tuple | None:
 
 
 def jelentes_ir(tetelek: list[dict]) -> dict:
-    """A nem pontos feloldások nyilvános jelentése és a döntésre várók összesítése (a reggeli levélhez)."""
+    """A nem pontos feloldások nyilvános jelentése és a döntésre várók összesítése (a reggeli levélhez).
+    Egy név egy tétel; ha több helyen is szerepel, a „forrasok” mind felsorolja. A nem biztos tételek a /javitas
+    oldalra kerülnek, ahol a látogatók segíthetnek eldönteni, melyik közterületről van szó."""
     from .common import write_json
-    egyedi = {}
+    egyedi: dict = {}
     for t in tetelek:
-        egyedi.setdefault((t["eredeti"], t.get("nev")), t)
-    lista = sorted(egyedi.values(), key=lambda t: (t["mod"], t["eredeti"]))
+        e = egyedi.setdefault(t["eredeti"], {**t, "id": azonosito(t["eredeti"]), "forrasok": []})
+        hely = {"forras": t["forras"], "url": t.get("forras_url", "")}
+        if hely not in e["forrasok"]:
+            e["forrasok"].append(hely)
+    lista = sorted(egyedi.values(), key=lambda t: (t["biztos"], t["mod"], t["eredeti"]))
+    for t in lista:
+        t.pop("forras", None)
+        t.pop("forras_url", None)
     write_json(JELENTES, {
         "leiras": "Közterületnevek a forrásokban, amelyek nem pontosan egyeznek egy létező szentendrei közterület nevével: "
-                  "a javított név, a javítás módja és oka. A biztos javításokat alkalmazzuk, a többit ember dönti el "
-                  "(pipeline/nevfeloldas.py).",
+                  "a javított név, a javítás módja és oka. A biztos javításokat alkalmazzuk (a forrás szövegét nem írjuk "
+                  "át, az eredeti név mindig látszik); a többit ember dönti el, ehhez a /javitas oldalon a látogatók "
+                  "segítségét kérjük (pipeline/nevfeloldas.py).",
         "tetelek": lista})
     varo = [t for t in lista if not t["biztos"]]
     return {"javitva": sum(1 for t in lista if t["biztos"] and t["mod"] in ("irasmod", "alak", "elires", "kezi")),
             "dontesre_var": len(varo), "pelda": [t["eredeti"] for t in varo[:8]]}
 
 
-def tetel(f: Feloldas, forras: str) -> dict:
+def tetel(f: Feloldas, forras: str, kozep: tuple | None = None, forras_url: str = "") -> dict:
+    """Egy feloldás a jelentéshez: hol láttuk (forrás, link), és a környezet közepe (a /javitas oldal térképéhez)."""
     return {"eredeti": f.eredeti, "nev": f.nev, "mod": f.mod, "biztos": f.biztos, "indok": f.indok,
-            "jeloltek": f.jeloltek, "forras": forras}
+            "jeloltek": f.jeloltek, "forras": forras, "forras_url": forras_url,
+            "kozep": [round(kozep[0], 5), round(kozep[1], 5)] if kozep else None}
+
+
+def azonosito(eredeti: str) -> str:
+    """A tétel azonosítója a /javitas oldalon és a javaslat-végponton: „nev-” + ékezet nélküli, kötőjeles név."""
+    a = unicodedata.normalize("NFKD", eredeti.lower())
+    a = "".join(c for c in a if not unicodedata.combining(c))
+    return ("nev-" + re.sub(r"[^a-z0-9]+", "-", a).strip("-"))[:80]
 
 
 if __name__ == "__main__":
@@ -252,7 +270,8 @@ if __name__ == "__main__":
         if "--lista" in sys.argv and t["biztos"]:
             continue
         jel = "✓" if t["biztos"] else "?"
-        print(f"{jel} {t['eredeti']!r:45} → {t['nev'] or '–':35} {t['mod']:10} {t['indok']}  [{t['forras']}]"
+        hol = "; ".join(h["forras"] for h in t.get("forrasok", []))
+        print(f"{jel} {t['eredeti']!r:45} → {t['nev'] or '–':35} {t['mod']:10} {t['indok']}  [{hol}]"
               + (f"  jelöltek: {', '.join(t['jeloltek'])}" if t.get("jeloltek") and not t["biztos"] else ""))
     print("\nDöntés: pipeline/forrasok/kozterulet-nevek.json – pl. "
           + json.dumps({"Barackis köz": {"helyes": "Barackos köz", "indok": "elütés", "datum": "2026-12-13"}}, ensure_ascii=False))

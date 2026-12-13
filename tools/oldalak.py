@@ -278,7 +278,7 @@ OLDALAK = {
       <tr><td>A választott MI-modell, a saját böngészőjében</td><td>Az Ön kérésére jegyezzük meg, hogy legközelebb is az legyen kiválasztva; a szerverre csak a kérdéssel együtt jut el</td><td>Amíg a böngészőben nem törli</td></tr>
       <tr><td>Az MI-kereső napi költsége (összeg és a kérdések száma naponta)</td><td>A költségkeret betartása; személyes adatot nem tartalmaz</td><td>Az elszámoláshoz szükséges ideig</td></tr>
       <tr><td>„Segítek!” hozzászólás a <a href="/hianylista">Hiánylista</a> oldalon: a téma, hogy hol látta a dokumentumot, a megjegyzés, és ha választ kér, az e-mail-címe</td><td>A hiányzó dokumentumok felkutatása és a keresés módszerének javítása; a szerver a hozzászólást e-mailben továbbítja nekünk, és nem tárolja. Az e-mail-címet csak a válaszhoz használjuk, az Ön hozzájárulásával (GDPR 6. cikk (1) a), amelyet bármikor visszavonhat. Az IP-címét csak a memóriában számoljuk (hány üzenet érkezett), sehová nem írjuk</td><td>A levél a postafiókunkban a feldolgozás után legfeljebb egy évig; az IP-alapú számláló legfeljebb egy napig, a memóriában</td></tr>
-      <tr><td>Javítási javaslat a <a href="/javitas">Javítás</a> oldalon: a választott lehetőség, a megjegyzés, a térképen jelölt pont, és ha választ kér, az e-mail-címe</td><td>A térképek pontosítása; a szerver a javaslatot e-mailben továbbítja nekünk, és nem tárolja. Az e-mail-címet csak a válaszhoz használjuk, az Ön hozzájárulásával (GDPR 6. cikk (1) a), amelyet bármikor visszavonhat. A visszaélések kivédésére az IP-címét csak a memóriában számoljuk (hány javaslat érkezett), sehová nem írjuk</td><td>A levél a postafiókunkban a javaslat feldolgozása után legfeljebb egy évig; az IP-alapú számláló legfeljebb egy napig, a memóriában</td></tr>
+      <tr><td>Javítási javaslat a <a href="/javitas">Javítás</a> oldalon: a választott lehetőség, a megjegyzés, a térképen jelölt pont, és ha választ kér, az e-mail-címe</td><td>A térképek és a közterületnevek pontosítása; a szerver a javaslatot e-mailben továbbítja nekünk, és nem tárolja. Az e-mail-címet csak a válaszhoz használjuk, az Ön hozzájárulásával (GDPR 6. cikk (1) a), amelyet bármikor visszavonhat. A visszaélések kivédésére az IP-címét csak a memóriában számoljuk (hány javaslat érkezett), sehová nem írjuk</td><td>A levél a postafiókunkban a javaslat feldolgozása után legfeljebb egy évig; az IP-alapú számláló legfeljebb egy napig, a memóriában</td></tr>
       <tr><td>A választott megjelenés (téma, betűméret, kocka és jogász mód), a saját böngészőjében</td><td>A kérésére jegyezzük meg; a szerverre nem jut el</td><td>Amíg a böngészőben nem törli</td></tr>
     </tbody>
   </table></div>
@@ -471,12 +471,18 @@ OLDALAK["hianylista.html"] = ("Hiánylista", "Szentendrei önkormányzati dokume
   <p class="p-forras">Adat: <a href="/api/v1/hianylista.json">hianylista.json</a> (CC BY 4.0). A lista éjjelente frissül.</p>
 </div>""")
 
-OLDALAK["javitas.html"] = ("Javítás", "Segítsen pontosítani a szentendrei.hu térképeit: a parkolási zónatérkép bizonytalan tételei, térképpel és javaslatküldéssel.", """<div class="wrap page javitas">
+OLDALAK["javitas.html"] = ("Javítás", "Segítsen pontosítani a szentendrei.hu térképeit és a közterületneveket: a parkolási zónatérkép bizonytalan tételei és a dokumentumokban elírt utcanevek, térképpel és javaslatküldéssel.", """<div class="wrap page javitas">
   <h1>Javítás</h1>
   <p>A térképeinket a város rendeleteiből gép rajzolja az OpenStreetMap utcáira. Ahol a rendelet és a térkép nem egyezik, vagy a hely nem egyértelmű, ott a helyismeretére van szükségünk.</p>
-  <p class="alcim" id="jOsszegzes">A tételek betöltése…</p>
   <p class="j-adatvedelem">A javaslatot e-mailben kapjuk meg; a szerver nem tárolja. E-mail-címet csak akkor adjon meg, ha választ kér. Részletek: <a href="/adatkezeles">adatkezelés</a>.</p>
+  <h2 id="parkolas">Parkolási zónák</h2>
+  <p class="alcim" id="jOsszegzes">A tételek betöltése…</p>
   <div id="jTetelek"></div>
+  <h2 id="kozteruletnevek">Közterületnevek</h2>
+  <p>A város és a szolgáltatók dokumentumait emberek írják, a beszkennelt szöveget gép olvassa ki, és mindkettő hibázhat. Az elírt utcaneveket rögzített szabályok szerint a létező közterületekhez kötjük („Barackis köz” → Barackos köz); a dokumentum szövegét nem írjuk át, az eredeti név mindig látszik. Ahol a szabályaink szerint nem dönthető el, melyik közterületről van szó, vagy ilyen nevű helyet nem ismerünk, ott Önt kérdezzük. A pontos közterületnév közérdek: ha egy rendeletben vagy határozatban elírt név több helyre is illhet, az egy vitás ügyben gondot okozhat.</p>
+  <p class="alcim" id="jNevOsszegzes">A nevek betöltése…</p>
+  <div id="jNevek"></div>
+  <p class="p-forras">Gépi formában: <a href="/api/v1/kozterulet-nevek.json">kozterulet-nevek.json</a> (CC BY 4.0): minden nem pontosan egyező név, a javításunk és annak oka.</p>
   <p class="p-forras">Térképadat: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-közreműködők</a> (ODbL). Ha valami az OpenStreetMapben hiányzik vagy hibás, azt ott is javíthatja: <a href="https://www.openstreetmap.org/">openstreetmap.org</a>.</p>
 </div>""")
 

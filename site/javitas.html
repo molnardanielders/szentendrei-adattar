@@ -5,14 +5,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Javítás – szentendrei.hu</title>
-<meta name="description" content="Segítsen pontosítani a szentendrei.hu térképeit: a parkolási zónatérkép bizonytalan tételei, térképpel és javaslatküldéssel.">
+<meta name="description" content="Segítsen pontosítani a szentendrei.hu térképeit és a közterületneveket: a parkolási zónatérkép bizonytalan tételei és a dokumentumokban elírt utcanevek, térképpel és javaslatküldéssel.">
 <meta name="color-scheme" content="light dark">
 <link rel="canonical" href="https://szentendrei.hu/javitas">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="hu_HU">
 <meta property="og:site_name" content="szentendrei.hu">
 <meta property="og:title" content="Javítás – szentendrei.hu">
-<meta property="og:description" content="Segítsen pontosítani a szentendrei.hu térképeit: a parkolási zónatérkép bizonytalan tételei, térképpel és javaslatküldéssel.">
+<meta property="og:description" content="Segítsen pontosítani a szentendrei.hu térképeit és a közterületneveket: a parkolási zónatérkép bizonytalan tételei és a dokumentumokban elírt utcanevek, térképpel és javaslatküldéssel.">
 <meta property="og:url" content="https://szentendrei.hu/javitas">
 <meta property="og:image" content="https://szentendrei.hu/megosztas.png">
 <meta property="og:image:width" content="1200">
@@ -66,9 +66,15 @@
 <div class="wrap page javitas">
   <h1>Javítás</h1>
   <p>A térképeinket a város rendeleteiből gép rajzolja az OpenStreetMap utcáira. Ahol a rendelet és a térkép nem egyezik, vagy a hely nem egyértelmű, ott a helyismeretére van szükségünk.</p>
-  <p class="alcim" id="jOsszegzes">A tételek betöltése…</p>
   <p class="j-adatvedelem">A javaslatot e-mailben kapjuk meg; a szerver nem tárolja. E-mail-címet csak akkor adjon meg, ha választ kér. Részletek: <a href="/adatkezeles">adatkezelés</a>.</p>
+  <h2 id="parkolas">Parkolási zónák</h2>
+  <p class="alcim" id="jOsszegzes">A tételek betöltése…</p>
   <div id="jTetelek"></div>
+  <h2 id="kozteruletnevek">Közterületnevek</h2>
+  <p>A város és a szolgáltatók dokumentumait emberek írják, a beszkennelt szöveget gép olvassa ki, és mindkettő hibázhat. Az elírt utcaneveket rögzített szabályok szerint a létező közterületekhez kötjük („Barackis köz” → Barackos köz); a dokumentum szövegét nem írjuk át, az eredeti név mindig látszik. Ahol a szabályaink szerint nem dönthető el, melyik közterületről van szó, vagy ilyen nevű helyet nem ismerünk, ott Önt kérdezzük. A pontos közterületnév közérdek: ha egy rendeletben vagy határozatban elírt név több helyre is illhet, az egy vitás ügyben gondot okozhat.</p>
+  <p class="alcim" id="jNevOsszegzes">A nevek betöltése…</p>
+  <div id="jNevek"></div>
+  <p class="p-forras">Gépi formában: <a href="/api/v1/kozterulet-nevek.json">kozterulet-nevek.json</a> (CC BY 4.0): minden nem pontosan egyező név, a javításunk és annak oka.</p>
   <p class="p-forras">Térképadat: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-közreműködők</a> (ODbL). Ha valami az OpenStreetMapben hiányzik vagy hibás, azt ott is javíthatja: <a href="https://www.openstreetmap.org/">openstreetmap.org</a>.</p>
 </div>
 </main>

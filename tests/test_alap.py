@@ -808,6 +808,19 @@ def test_javaslat_vegpont(tmp_path, monkeypatch):
     monkeypatch.setattr(a, "javaslat_kuld", lambda *x, **k: False)
     r = c.post("/api/v1/javaslat", json=alap)
     assert r.status_code == 503 and "johogy@szentendrei.hu" in r.json()["detail"]  # nem ment el: nem mondjuk, hogy igen
+    # közterületnév-tétel: csak a nem biztos tételhez lehet javaslatot küldeni
+    (tmp_path / "kozterulet-nevek.json").write_text(json.dumps({"tetelek": [
+        {"id": "nev-cinke-koz", "eredeti": "Cinke köz", "nev": "Csipke köz", "biztos": False, "indok": "elütés",
+         "jeloltek": ["Csipke köz"], "forrasok": [{"forras": "2027. évi hulladéknaptár, SZ3 körzet", "url": "https://pelda.hu/n.pdf"}]},
+        {"id": "nev-barackis-koz", "eredeti": "Barackis köz", "nev": "Barackos köz", "biztos": True}]}), encoding="utf-8")
+    monkeypatch.setattr(a, "_javaslatok", __import__("collections").defaultdict(__import__("collections").deque))
+    monkeypatch.setattr(a, "javaslat_kuld", lambda targy, szoveg, valaszcim="": elkuldott.append((targy, szoveg, valaszcim)) or True)
+    r = c.post("/api/v1/javaslat", json={"tetel": "nev-cinke-koz", "valasz": "Létező közterület, pontosan így hívják", "kitoltve_mp": 9})
+    assert r.status_code == 200
+    targy, szoveg, _ = elkuldott[-1]
+    assert targy == "[szentendrei.hu javítás] közterületnév: Cinke köz"
+    assert "2027. évi hulladéknaptár, SZ3 körzet https://pelda.hu/n.pdf" in szoveg and "kozterulet-nevek.json" in szoveg
+    assert c.post("/api/v1/javaslat", json={"tetel": "nev-barackis-koz", "valasz": "x", "kitoltve_mp": 9}).status_code == 422
 
 
 def test_dokumentumoldal(adattar, monkeypatch):
