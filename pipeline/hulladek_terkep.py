@@ -20,6 +20,7 @@ import re
 from collections import defaultdict
 
 from .kozteruletek import kulcs
+from . import nevfeloldas
 from .parkolasi_zonak import FOUT, Utcak, _kerekit
 
 KIMENET = "hulladek-terkep.json"
@@ -65,26 +66,48 @@ class Naptar:
       3. nagyon kis írásmód-eltérés („Móricz Zsigmnd”), azonos jelleggel, ugyanezzel a feltétellel.
     A 2. és 3. eset jelölve kerül a térképre (szaggatott vonal, „a naptárban: …”), hogy ember ellenőrizhesse."""
 
-    def __init__(self, adat: dict, osm_kulcsok: set[str] = frozenset()):
+    def __init__(self, adat: dict, osm_kulcsok: set[str] = frozenset(), nevtar=None):
         self.adat = adat
         self.osm = set(osm_kulcsok)  # a térkép utcáinak kulcsai: ezek a naptárnevek csak pontosan párosíthatók
+        self.nevtar = nevtar
+        self.feloldasok: list[dict] = []   # a nem pontos névfeloldások (elütés, rövid alak…) a jelentéshez
+        pontok = {nev_kulcs(n): p for n, p in (nevtar.nevek.items() if nevtar else []) if p}
         self.korzet_nevek: dict[str, list[tuple[str, str, int]]] = defaultdict(list)  # kulcs → [(név, szakasz, körzet)]
         for i, k in enumerate(adat.get("korzetek", [])):
+            # a körzet közepe: a pontosan azonosított utcáiból (az elütésjavítás ezzel ellenőrzi, hogy a jelölt a
+            # körzetben van-e)
+            kozep = nevfeloldas.kozeppont([pontok.get(nev_kulcs(u)) for u in k["utcak"] if nev_kulcs(u) in self.osm])
             for u in k["utcak"]:
                 m = re.search(r"\((.*?)\)", u)
-                self.korzet_nevek[nev_kulcs(u)].append((u, m.group(1) if m else "", i))
+                self.korzet_nevek[self._kulcs(u, kozep, f"{adat.get('ev')}. évi hulladéknaptár, {k['korzet']} körzet")
+                                  ].append((u, m.group(1) if m else "", i))
         self.vegyes_nevek: dict[str, list[tuple[str, str]]] = defaultdict(list)  # kulcs → [(név, nap)]
         for nap, utcak in (adat.get("vegyes") or {}).get("napok", {}).items():
             for u in utcak:
                 for resz in u.split(","):
                     if resz.strip():
-                        self.vegyes_nevek[nev_kulcs(resz)].append((resz.strip(), nap))
+                        self.vegyes_nevek[self._kulcs(resz.strip(), None, f"{adat.get('ev')}. évi hulladéknaptár, kommunális, {nap}")
+                                          ].append((resz.strip(), nap))
+
+    def _kulcs(self, u: str, kozep, forras: str) -> str:
+        """A naptárnév kulcsa; ha nincs ilyen utca a térképen, de a névfeloldó biztosan azonosítja (elütés, rövid
+        alak), a létező utca kulcsa. A nem biztos esetek a jelentésbe kerülnek, a térképre nem."""
+        k = nev_kulcs(u)
+        if k in self.osm or not self.nevtar:
+            return k
+        f = self.nevtar.felold(u, kozep)
+        if f.mod not in ("pontos",):
+            self.feloldasok.append(nevfeloldas.tetel(f, forras))
+        if f.biztos and f.nev and nev_kulcs(f.nev) in self.osm:
+            return nev_kulcs(f.nev)
+        return k
 
     def _keres(self, index: dict, nev: str) -> tuple[list, str]:
         """(találatok, egyeztetés). Az egyeztetés üres, ha a név pontosan egyezik."""
         k = nev_kulcs(nev)
         if k in index:
-            return index[k], ""
+            elterok = list(dict.fromkeys(e[0] for e in index[k] if nev_kulcs(e[0]) != k))
+            return index[k], (f"a naptárban: {', '.join(elterok)} (a névfeloldó javította)" if elterok else "")
         szabad = [x for x in index if x not in self.osm]  # naptárnevek, amelyeknek nincs pontos párjuk a térképen
         alap, jelleg = alap_kulcs(nev), _jelleg(nev)
         # Más jelleg csak akkor ugyanaz az utca, ha a naptár nem ír jelleget, vagy utca/út a különbség: a „Szőlő köz”
@@ -107,9 +130,9 @@ def _vonal(v: list[tuple]) -> list[list[float]]:
     return [[round(lon, 6), round(lat, 6)] for lat, lon in v]
 
 
-def ev_terkep(adat: dict, utcak: Utcak) -> dict:
+def ev_terkep(adat: dict, utcak: Utcak, nevtar=None) -> dict:
     """Egy év naptára térképre: utcavonalak (körzet, szakasz, kommunális nap), körzet-területek, nem rajzolt nevek."""
-    n = Naptar(adat, {nev_kulcs(v) for v in utcak.nevek.values()})
+    n = Naptar(adat, {nev_kulcs(v) for v in utcak.nevek.values()}, nevtar)
     jellemzok, hasznalt_korzet, hasznalt_vegyes = [], set(), set()
     for k, osm_nev in sorted(utcak.nevek.items(), key=lambda x: x[1]):
         if k in FOUT:
@@ -146,6 +169,7 @@ def ev_terkep(adat: dict, utcak: Utcak) -> dict:
         "utcak": {"type": "FeatureCollection", "features": jellemzok},
         "teruletek": teruletek(jellemzok),
         "nem_rajzolt": nem_rajzolt, "vegyes_nem_rajzolt": vegyes_nem,
+        "_feloldasok": n.feloldasok,
     }
 
 
@@ -197,7 +221,10 @@ def run(ma: datetime.date | None = None) -> dict:
         return {"hiba": "nincs OpenStreetMap-utcaadat (pipeline.kozteruletek)"}
     utcak = Utcak(osm)
     naptarak = {ev: adat for ev, (_, adat) in hu.naptarfajlok().items()}
-    terkepek = [ev_terkep(naptarak[ev], utcak) for ev in evek(ma, naptarak)]
+    nevtar = nevfeloldas.Nevtar.betolt()
+    terkepek = [ev_terkep(naptarak[ev], utcak, nevtar) for ev in evek(ma, naptarak)]
+    feloldasok = [f for t in terkepek for f in t.pop("_feloldasok", [])]
+    nevek = nevfeloldas.jelentes_ir(feloldasok)
     osszesites = {t["ev"]: {"utca": len(t["utcak"]["features"]), "nem_rajzolt": len(t["nem_rajzolt"])} for t in terkepek}
     gondok = {}
     for t in terkepek:
@@ -205,6 +232,11 @@ def run(ma: datetime.date | None = None) -> dict:
         if osszes and len(t["nem_rajzolt"]) > osszes * 0.15:
             gondok[f"hulladek_terkep:{t['ev']}"] = (f"A {t['ev']}. évi hulladéknaptár utcáinak nagy része nem tehető a "
                                                    f"térképre ({len(t['nem_rajzolt'])} név): nézze át a naptár kiolvasását.")
+    if nevek["dontesre_var"]:
+        gondok["kozterulet_nevek"] = (f"{nevek['dontesre_var']} közterületnév a hulladéknaptárban nem azonosítható "
+                                      f"biztosan (elütés, hiányzó vagy nem létező név), pl. {', '.join(nevek['pelda'][:6])}. "
+                                      "A lista: python -m pipeline.nevfeloldas --lista; döntés: "
+                                      "pipeline/forrasok/kozterulet-nevek.json.")
     valtozott = write_json(SITE_API / KIMENET, {
         "evek": terkepek,
         "licenc": "Vonalak és területek: ODbL-1.0 (© OpenStreetMap-közreműködők); besorolás: a szolgáltató hulladéknaptára"},

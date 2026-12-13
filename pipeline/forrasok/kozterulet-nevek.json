@@ -1,0 +1,23 @@
+{
+  "_leiras": "Kézi döntések a közterületnév-feloldóhoz (pipeline/nevfeloldas.py); mindent felülírnak. Kulcs: a dokumentumban látott név. Érték: {\"helyes\": \"Létező név\"} = elírás, erre javítjuk; {\"valodi\": true} = létező közterület, csak a listánkból hiányzik; {\"nem_kozterulet\": true} = pl. dűlő, telep, külterület. Mellé: \"indok\", \"datum\". Lista: python -m pipeline.nevfeloldas --lista",
+  "Felhő köz": {
+    "helyes": "Felső köz",
+    "indok": "elírás (Molnár Dániel Ders döntése)",
+    "datum": "2026-12-13"
+  },
+  "Fürk köz": {
+    "helyes": "Fürj köz",
+    "indok": "elírás (Molnár Dániel Ders döntése)",
+    "datum": "2026-12-13"
+  },
+  "Apáti Abrakovics utca": {
+    "helyes": "Apáti Abkarovics Béla utca",
+    "indok": "elírás (Molnár Dániel Ders döntése)",
+    "datum": "2026-12-13"
+  },
+  "Füves köz": {
+    "helyes": "Füzes köz",
+    "indok": "elírás (Molnár Dániel Ders döntése)",
+    "datum": "2026-12-13"
+  }
+}

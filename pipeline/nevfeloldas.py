@@ -1,0 +1,258 @@
+# SPDX-License-Identifier: EUPL-1.2
+"""Közterületnevek feloldása: elütések, szövegfelismerési hibák és írásmód-változatok a hivatalos névlistára.
+
+A város és a szolgáltatók dokumentumait emberek írják, a PDF-ekből gép olvassa ki a szöveget: mindkettő hibázhat
+(„Barackis köz” → Barackos köz, „Piapcs utca” → Pipacs utca, „Szilvafa so r”). Ez a modul egy névről eldönti, melyik
+létező szentendrei közterületre vonatkozik, mennyire biztosan, és miért.
+
+A névlista (a „létező” közterületek): pipeline/kozteruletek.py kimenete, az OpenStreetMap utcái és a város saját
+közterület-jegyzéke együtt. Az emberi döntések: pipeline/forrasok/kozterulet-nevek.json (ezek mindent felülírnak).
+
+A szabályok, ebben a sorrendben (az első találat dönt):
+  0. kézi döntés: a döntési fájl szerint (helyes név, vagy „valódi”: létező, csak a listánkból hiányzik, vagy
+     „nem_kozterulet”: pl. dűlő, telep, külterület);
+  1. pontos egyezés (kis- és nagybetű, rövidítés nélkül: „u.” → utca, „krt.” → körút, „ltp.” → lakótelep);
+  2. ékezet- vagy írásjel-eltérés („LÉvai” → Lévai, „Jókai mór” → Jókai Mór): biztos;
+  3. rövid és hosszú alak („Hunyadi János utca” ↔ Hunyadi utca, „Stromfeld utca” ↔ Stromfeld Aurél utca,
+     „Ilosvai Varga I. utca” → Ilosvai Varga István utca): azonos vezetéknév és jelleg, egyetlen jelölt: biztos;
+  4. elütés: azonos jelleg (utca, köz, tér…), ékezet nélkül legfeljebb 2 betű eltérés; a betűcsere is egynek
+     számít („Piapcs” / „Pipacs”). Biztos, ha 1 betű az eltérés, a név legalább 6 betű, és nincs hozzá hasonlóan
+     közeli másik jelölt; 2 betűnél csak akkor, ha a név legalább 8 betű, egyetlen jelölt van, és az a környezetébe
+     (pl. a körzet többi utcája mellé) illik. Különben „valószínű” (ember dönt). 3 vagy több betű: nem javaslunk.
+     A határok mérése (2026-12-13, 792 név, két véletlen hiba): 4–7 betűnél 26% több jelölt, 8 betűtől 3% alatt;
+     rövid névből két hibával könnyen másik létező utca lesz (Bárány → Sármány, Bagoly → Fogoly);
+  5. ha van környezet (pl. a hulladéknaptárban ugyanannak a körzetnek a többi utcája), a jelölt helye is számít:
+     ha messze esik a körzettől, nem biztos;
+  6. különben ismeretlen: lehet valódi, de hiányzik a listáinkból (új utca, külterület), vagy annyira elírt, hogy
+     nem dönthető el. Ezek a reggeli levélbe kerülnek döntésre.
+A javított név mellett mindig megmarad az eredeti („a forrásban: …”), hogy bárki ellenőrizhesse.
+
+Futtatás kézzel (a döntésre váró nevek listája): python -m pipeline.nevfeloldas --lista
+"""
+import json
+import math
+import re
+import sys
+import unicodedata
+from dataclasses import dataclass, field
+
+from .common import ROOT, SITE_API, read_json
+
+DONTESEK = ROOT / "pipeline" / "forrasok" / "kozterulet-nevek.json"
+NEVLISTA = SITE_API / "kozteruletek.json"
+JELENTES = SITE_API / "kozterulet-nevek.json"
+
+JELLEGEK = ("utca", "út", "útja", "tér", "tere", "köz", "sor", "fasor", "sétány", "körút", "part", "korzó", "lépcső",
+            "dűlő", "park", "liget", "átjáró", "ösvény", "udvar", "sánc", "hegy", "lejtő", "árok", "rakpart", "telep",
+            "kert", "lakótelep", "sikátor", "domb")
+ROVIDITES = {"u": "utca", "u.": "utca", "krt": "körút", "krt.": "körút", "ltp": "lakótelep", "ltp.": "lakótelep",
+             "ú": "út", "ú.": "út", "stny": "sétány", "stny.": "sétány", "uca": "utca"}
+TAVOLSAG_KM = 2.0     # a környezet (pl. körzet) közepétől ennél messzebb eső jelölt nem biztos
+
+
+@dataclass
+class Feloldas:
+    eredeti: str
+    nev: str | None            # a létező közterület neve, vagy None
+    mod: str                   # pontos | kezi | irasmod | alak | elires | ismeretlen | valodi | nem_kozterulet
+    biztos: bool
+    indok: str = ""
+    jeloltek: list = field(default_factory=list)
+
+
+def _ekezet_nelkul(s: str) -> str:
+    s = unicodedata.normalize("NFD", s.lower())
+    return "".join(c for c in s if unicodedata.category(c) != "Mn")
+
+
+def tisztit(nev: str) -> str:
+    """Zárójeles megjegyzés, felesleges szóköz nélkül, a rövidítések kiírva („Dunakanyar krt.” → Dunakanyar körút)."""
+    nev = re.sub(r"\(.*?\)|\(.*$", "", nev)
+    nev = re.sub(r"\s+", " ", nev).strip(" ,;")
+    szavak = nev.split(" ")
+    jellegek = {_ekezet_nelkul(j) for j in JELLEGEK}
+    if len(szavak) >= 3 and len(szavak[-1]) == 1 and _ekezet_nelkul(szavak[-2] + szavak[-1]) in jellegek:
+        szavak = szavak[:-2] + [szavak[-2] + szavak[-1]]   # szövegfelismerési hiba: „Szilvafa so r” → „Szilvafa sor”
+    if szavak and szavak[-1].lower() in ROVIDITES:
+        szavak[-1] = ROVIDITES[szavak[-1].lower()]
+    return " ".join(szavak)
+
+
+def _reszek(nev: str) -> tuple[list[str], str]:
+    """(névszavak ékezet nélkül, jelleg ékezet nélkül) – „Bartók Béla utca” → (["bartok", "bela"], "utca")."""
+    szavak = [_ekezet_nelkul(x).strip(".") for x in re.split(r"[\s\-–]+", tisztit(nev)) if x.strip(".")]
+    jellegek = {_ekezet_nelkul(j) for j in JELLEGEK}
+    if szavak and szavak[-1] in jellegek:
+        return szavak[:-1], szavak[-1]
+    return szavak, ""
+
+
+def damerau(a: str, b: str, felso: int = 3) -> int:
+    """Damerau–Levenshtein-távolság (a szomszédos betűk cseréje is egy lépés); felso fölött csak felso+1-et ad."""
+    if abs(len(a) - len(b)) > felso:
+        return felso + 1
+    elozo2, elozo = None, list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        akt = [i] + [0] * len(b)
+        for j, cb in enumerate(b, 1):
+            akt[j] = min(elozo[j] + 1, akt[j - 1] + 1, elozo[j - 1] + (ca != cb))
+            if elozo2 is not None and i > 1 and j > 1 and ca == b[j - 2] and a[i - 2] == cb:
+                akt[j] = min(akt[j], elozo2[j - 2] + 1)
+        elozo2, elozo = elozo, akt
+    return elozo[-1]
+
+
+def _km(a: tuple, b: tuple) -> float:
+    dy = (a[0] - b[0]) * 111.32
+    dx = (a[1] - b[1]) * 111.32 * math.cos(math.radians(a[0]))
+    return math.hypot(dx, dy)
+
+
+class Nevtar:
+    """A létező közterületek listája (név → középpont, ha ismert) és az emberi döntések."""
+
+    def __init__(self, nevek: dict[str, tuple | None], dontesek: dict | None = None):
+        self.nevek = dict(nevek)
+        self.pontos = {tisztit(n).lower(): n for n in self.nevek}
+        self.ekezet = {}
+        for n in self.nevek:
+            self.ekezet.setdefault(re.sub(r"[^a-z0-9]", "", _ekezet_nelkul(tisztit(n))), []).append(n)
+        self.reszek = {n: _reszek(n) for n in self.nevek}
+        self.dontesek = {k.lower(): v for k, v in (dontesek or {}).items() if not k.startswith("_")}
+
+    @classmethod
+    def betolt(cls) -> "Nevtar":
+        lista = (read_json(NEVLISTA, {}) or {}).get("kozteruletek", [])
+        return cls({k["nev"]: tuple(k["kozeppont"]) if k.get("kozeppont") else None for k in lista},
+                   read_json(DONTESEK, {}) or {})
+
+    def felold(self, nev: str, kozep: tuple | None = None) -> Feloldas:
+        """Melyik létező közterület ez a név? kozep: a környezet középpontja (pl. a körzet többi utcájáé)."""
+        t = tisztit(nev)
+        if "/" in t and not (self.dontesek.get(t.lower()) or self.dontesek.get(nev.lower())):
+            # „Réti u./sétány”: két írásmód egyben; ha pontosan az egyik létezik, az az
+            elotte, _, utana = t.rpartition("/")
+            alapszavak = elotte.split(" ")[:-1]
+            valtozatok = [elotte, " ".join(alapszavak + [utana.strip()])]
+            letezo = [self.pontos[tisztit(v).lower()] for v in valtozatok if tisztit(v).lower() in self.pontos]
+            if len(set(letezo)) == 1:
+                return self._hely(Feloldas(nev, letezo[0], "alak", True, "két írásmód egyben, az egyik létezik"), kozep)
+        d = self.dontesek.get(t.lower()) or self.dontesek.get(nev.lower())
+        if d:
+            if d.get("helyes"):
+                return Feloldas(nev, d["helyes"], "kezi", True, d.get("indok", "kézi döntés"))
+            mod = "nem_kozterulet" if d.get("nem_kozterulet") else "valodi"
+            return Feloldas(nev, t if mod == "valodi" else None, mod, True, d.get("indok", "kézi döntés"))
+        if t.lower() in self.pontos:
+            return Feloldas(nev, self.pontos[t.lower()], "pontos", True)
+        kulcs = re.sub(r"[^a-z0-9]", "", _ekezet_nelkul(t))
+        if len(self.ekezet.get(kulcs, [])) == 1:
+            return Feloldas(nev, self.ekezet[kulcs][0], "irasmod", True, "ékezet- vagy írásjel-eltérés")
+        szavak, jelleg = _reszek(t)
+        if not szavak:
+            return Feloldas(nev, None, "ismeretlen", False, "üres név")
+        # 3. rövid és hosszú alak
+        alak = []
+        for n, (nsz, nj) in self.reszek.items():
+            if nj != jelleg or not nsz or nsz[0] != szavak[0] or nsz == szavak:
+                continue
+            rovid, hosszu = (szavak, nsz) if len(szavak) < len(nsz) else (nsz, szavak)
+            if len(rovid) < len(hosszu) and _reszsorozat(rovid, hosszu):
+                alak.append(n)
+            elif len(szavak) == len(nsz) and all(a == b or (len(a) == 1 and b.startswith(a)) or (len(b) == 1 and a.startswith(b))
+                                                 for a, b in zip(szavak, nsz)):
+                alak.append(n)   # monogram: „Ilosvai Varga I.” ↔ „Ilosvai Varga István”
+        if len(alak) == 1:
+            return self._hely(Feloldas(nev, alak[0], "alak", True, "rövid és hosszú alak"), kozep)
+        # 3b. rövid-hosszú alak és elütés együtt („Apáti Abrakovics utca” → Apáti Abkarovics Béla utca): csak javaslat
+        kozeli = [n for n, (nsz, nj) in self.reszek.items() if nj == jelleg and len(nsz) > len(szavak) >= 2
+                  and nsz[0] == szavak[0] and all(any(_szo_kozel(a, b) for b in nsz[1:]) for a in szavak[1:])]
+        if len(kozeli) == 1:
+            return Feloldas(nev, kozeli[0], "alak", False, "rövid alak elütéssel; ember döntsön", kozeli)
+        # 4. elütés
+        alap = "".join(szavak)
+        tav = []
+        for n, (nsz, nj) in self.reszek.items():
+            if nj != jelleg or not nsz:
+                continue
+            d_ = damerau(alap, "".join(nsz), 2)
+            if d_ <= 2:
+                tav.append((d_, n))
+        tav.sort()
+        if tav:
+            # 1 betű: biztos, ha a név legalább 6 betű és egyetlen jelölt van;
+            # 2 betű: biztos csak legalább 8 betűnél, egyetlen jelölttel ÉS ha a jelölt a környezetébe illik
+            #   (a rövid neveknél két hibából könnyen másik létező utca lesz: Bárány → Sármány, Bagoly → Fogoly);
+            # 3 vagy több betű: nem javaslunk (lásd lent).
+            legjobb, n = tav[0]
+            egyetlen = len(tav) == 1
+            p = self.nevek.get(n)
+            if legjobb == 1:
+                biztos = len(alap) >= 6 and (egyetlen or tav[1][0] > 1)
+            else:
+                biztos = (len(alap) >= 8 and egyetlen and kozep is not None and p is not None
+                          and _km(kozep, p) <= TAVOLSAG_KM)
+            indok = f"elütés ({legjobb} betű eltérés)" + ("" if biztos else "; nem egyértelmű, ember döntsön")
+            return self._hely(Feloldas(nev, n, "elires", biztos, indok, [x[1] for x in tav[:3]]), kozep)
+        return Feloldas(nev, None, "ismeretlen", False, "nincs hasonló név a listákban (legfeljebb 2 betű eltéréssel)")
+
+    def _hely(self, f: Feloldas, kozep: tuple | None) -> Feloldas:
+        """A környezet (pl. körzet) közepétől messze eső jelölt nem biztos."""
+        p = self.nevek.get(f.nev)
+        if f.biztos and kozep and p and _km(kozep, p) > TAVOLSAG_KM:
+            f.biztos = False
+            f.indok += f"; a jelölt {_km(kozep, p):.1f} km-re esik a környezetétől"
+        return f
+
+
+def _szo_kozel(a: str, b: str) -> bool:
+    return a == b or (len(a) >= 6 and damerau(a, b, 2) <= (2 if len(a) >= 9 else 1))
+
+
+def _reszsorozat(rovid: list, hosszu: list) -> bool:
+    """A rövid alak szavai sorrendben megvannak a hosszúban, az első és az utolsó egyezik („hunyadi” ⊂ „hunyadi janos”)."""
+    if rovid[0] != hosszu[0]:
+        return False
+    it = iter(hosszu)
+    return all(any(x == y for y in it) for x in rovid)
+
+
+def kozeppont(pontok: list[tuple]) -> tuple | None:
+    pontok = [p for p in pontok if p]
+    if not pontok:
+        return None
+    return (sum(p[0] for p in pontok) / len(pontok), sum(p[1] for p in pontok) / len(pontok))
+
+
+def jelentes_ir(tetelek: list[dict]) -> dict:
+    """A nem pontos feloldások nyilvános jelentése és a döntésre várók összesítése (a reggeli levélhez)."""
+    from .common import write_json
+    egyedi = {}
+    for t in tetelek:
+        egyedi.setdefault((t["eredeti"], t.get("nev")), t)
+    lista = sorted(egyedi.values(), key=lambda t: (t["mod"], t["eredeti"]))
+    write_json(JELENTES, {
+        "leiras": "Közterületnevek a forrásokban, amelyek nem pontosan egyeznek egy létező szentendrei közterület nevével: "
+                  "a javított név, a javítás módja és oka. A biztos javításokat alkalmazzuk, a többit ember dönti el "
+                  "(pipeline/nevfeloldas.py).",
+        "tetelek": lista})
+    varo = [t for t in lista if not t["biztos"]]
+    return {"javitva": sum(1 for t in lista if t["biztos"] and t["mod"] in ("irasmod", "alak", "elires", "kezi")),
+            "dontesre_var": len(varo), "pelda": [t["eredeti"] for t in varo[:8]]}
+
+
+def tetel(f: Feloldas, forras: str) -> dict:
+    return {"eredeti": f.eredeti, "nev": f.nev, "mod": f.mod, "biztos": f.biztos, "indok": f.indok,
+            "jeloltek": f.jeloltek, "forras": forras}
+
+
+if __name__ == "__main__":
+    adat = read_json(JELENTES, {}) or {}
+    for t in adat.get("tetelek", []):
+        if "--lista" in sys.argv and t["biztos"]:
+            continue
+        jel = "✓" if t["biztos"] else "?"
+        print(f"{jel} {t['eredeti']!r:45} → {t['nev'] or '–':35} {t['mod']:10} {t['indok']}  [{t['forras']}]"
+              + (f"  jelöltek: {', '.join(t['jeloltek'])}" if t.get("jeloltek") and not t["biztos"] else ""))
+    print("\nDöntés: pipeline/forrasok/kozterulet-nevek.json – pl. "
+          + json.dumps({"Barackis köz": {"helyes": "Barackos köz", "indok": "elütés", "datum": "2026-12-13"}}, ensure_ascii=False))
