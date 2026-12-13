@@ -144,8 +144,10 @@ def ev_terkep(adat: dict, utcak: Utcak, nevtar=None) -> dict:
         vegyes = list(dict.fromkeys(nap for _, nap in vegyes_talalat))
         if not korzet and not vegyes:
             continue
-        hasznalt_korzet.update(nev_kulcs(u) for u, _, _ in korzet)
-        hasznalt_vegyes.update(nev_kulcs(u) for u, _ in vegyes_talalat)
+        # a találat listája maga az indexbeli lista: a kulcsa jelöli felhasználtnak (a névfeloldó által javított név
+        # kulcsa a létező utcáé, nem az eredeti naptárnévé, ezért nem a nevekből számoljuk)
+        hasznalt_korzet.update(kk for kk, lista in n.korzet_nevek.items() if lista is korzet)
+        hasznalt_vegyes.update(kk for kk, lista in n.vegyes_nevek.items() if lista is vegyes_talalat)
         indexek = sorted({i for _, _, i in korzet})
         szakasz = "; ".join(f"{adat['korzetek'][i]['korzet']}: {m}" for _, m, i in korzet if m)
         tul = {"n": osm_nev, "k": indexek, "v": vegyes}

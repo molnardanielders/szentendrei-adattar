@@ -49,3 +49,15 @@ def test_mutatott_evek():
     naptarak = {2025: {}, 2026: {}, 2027: {}}
     assert ht.evek(datetime.date(2026, 12, 11), naptarak) == [2026, 2027]
     assert ht.evek(datetime.date(2028, 1, 2), naptarak) == [2027]  # ha idei még nincs: a legutóbbi
+
+
+def test_javitott_nev_nem_kerul_a_nem_rajzoltak_koze():
+    """A névfeloldó által javított naptárnév a térképre kerül, és nem szerepel a „nem rajzolt” listán."""
+    from pipeline.nevfeloldas import Nevtar
+    adat = {**NAPTAR, "korzetek": [{**NAPTAR["korzetek"][0], "utcak": ["Piapcs utca", "Hajós utca"]}], "vegyes": {}}
+    utcak = _utcak("Pipacs utca", "Hajós utca")
+    nevtar = Nevtar({"Pipacs utca": (47.66, 19.07), "Hajós utca": (47.661, 19.07)})
+    t = ht.ev_terkep(adat, utcak, nevtar)
+    rajzolt = {f["properties"]["n"]: f["properties"] for f in t["utcak"]["features"]}
+    assert "Pipacs utca" in rajzolt and "Piapcs utca" in rajzolt["Pipacs utca"].get("e", "")
+    assert t["nem_rajzolt"] == []
