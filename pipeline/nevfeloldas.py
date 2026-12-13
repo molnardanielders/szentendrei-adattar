@@ -86,8 +86,8 @@ def tisztit(nev: str) -> str:
 def _reszek(nev: str) -> tuple[list[str], str]:
     """(névszavak ékezet nélkül, jelleg ékezet nélkül) – „Bartók Béla utca” → (["bartok", "bela"], "utca")."""
     szavak = [_ekezet_nelkul(x).strip(".") for x in re.split(r"[\s\-–]+", tisztit(nev)) if x.strip(".")]
-    if len(szavak) > 1 and szavak[0] in ("dr", "ifj", "id"):
-        szavak = szavak[1:]   # „Dr. Cséby Antal utca” = „Cséby Antal utca” (a cím nem része a névnek az azonosításban)
+    if len(szavak) > 1 and (szavak[0] in ("dr", "ifj", "id") or re.fullmatch(r"[ivx]{1,4}", szavak[0])):
+        szavak = szavak[1:]   # „Dr. Cséby Antal utca” = „Cséby Antal utca”, „II. Rákóczi Ferenc” = „Rákóczi Ferenc”
     jellegek = {_ekezet_nelkul(j) for j in JELLEGEK}
     if szavak and szavak[-1] in jellegek:
         return szavak[:-1], szavak[-1]
@@ -172,7 +172,10 @@ class Nevtar:
         if not szavak:
             return Feloldas(nev, None, "ismeretlen", False, "üres név")
         # 3. rövid és hosszú alak
-        alak = []
+        # rövidített szavak („Kossuth L.”, „Dózsa Gy.”): a pont előtti legfeljebb 3 betű, vagy egyetlen betű
+        rovid_szo = {_ekezet_nelkul(x).rstrip(".") for x in t.split() if x.endswith(".") and len(x) <= 4}
+        rovid_szo |= {x for x in szavak if len(x) == 1}
+        alak, monogram = [], []
         for n, (nsz, nj) in self.reszek.items():
             if nj != jelleg or not nsz or nsz[0] != szavak[0]:
                 continue
@@ -180,13 +183,21 @@ class Nevtar:
                 alak.append(n)
                 continue
             rovid, hosszu = (szavak, nsz) if len(szavak) < len(nsz) else (nsz, szavak)
-            if len(rovid) < len(hosszu) and _reszsorozat(rovid, hosszu):
+            if len(szavak) == len(nsz) and all(a == b or (a in rovid_szo and b.startswith(a)) or (len(b) == 1 and a.startswith(b))
+                                               for a, b in zip(szavak, nsz)):
+                monogram.append(n)   # „Ilosvai Varga I.” ↔ „Ilosvai Varga István”, „Kossuth L.” ↔ „Kossuth Lajos”
+            elif len(rovid) < len(hosszu) and _reszsorozat(rovid, hosszu):
                 alak.append(n)
-            elif len(szavak) == len(nsz) and all(a == b or (len(a) == 1 and b.startswith(a)) or (len(b) == 1 and a.startswith(b))
-                                                 for a, b in zip(szavak, nsz)):
-                alak.append(n)   # monogram: „Ilosvai Varga I.” ↔ „Ilosvai Varga István”
+        if len(monogram) == 1:   # a kiírt rövidítés erősebb, mint a rövid alak („József A. utca”: József Attila, nem József)
+            return self._hely(Feloldas(nev, monogram[0], "alak", True, "rövidítés kiírva"), kozep)
+        alak += monogram
+        if len(alak) == 1 and rovid_szo and len(self.reszek[alak[0]][0]) < len(szavak):
+            # a rövidített szó elhagyásával illik csak („Toldi F. köz” → Toldi köz?): javaslat
+            return Feloldas(nev, alak[0], "alak", False, "a rövidített szó nélkül illik; ember döntsön", alak)
         if len(alak) == 1:
             return self._hely(Feloldas(nev, alak[0], "alak", True, "rövid és hosszú alak"), kozep)
+        if len(alak) > 1 and rovid_szo:
+            return Feloldas(nev, alak[0], "alak", False, "rövidítés, több lehetséges név; ember döntsön", alak[:3])
         # 3c. más jelleg vagy hiányzó jelleg („Dózsa György utca” → Dózsa György út, „Kölcsey Ferenc” → Kölcsey utca):
         # biztos csak egyetlen jelölttel, és ha a környezet megerősíti; különben javaslat
         # Biztos csak az utca ↔ út csere lehet: a köz, tér, sor, dűlő gyakran külön közterület ugyanazzal a névvel
@@ -211,7 +222,9 @@ class Nevtar:
                   and nsz[0] == szavak[0] and all(any(_szo_kozel(a, b) for b in nsz[1:]) for a in szavak[1:])]
         if len(kozeli) == 1:
             return Feloldas(nev, kozeli[0], "alak", False, "rövid alak elütéssel; ember döntsön", kozeli)
-        # 4. elütés
+        # 4. elütés (rövidített névnél nem: a „József A.” nem elütése a „József”-nek)
+        if rovid_szo:
+            return Feloldas(nev, None, "ismeretlen", False, "rövidített név, nincs hozzá illő létező név")
         alap = "".join(szavak)
         tav = []
         for n, (nsz, nj) in self.reszek.items():

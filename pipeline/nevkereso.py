@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: EUPL-1.2
+"""Közterületnevek a város dokumentumaiban: kigyűjtés és feloldás (próbafutás).
+
+A rendeletek, határozatok és a hatályos rendeletek szövegéből kigyűjti a közterület-neveket (nagybetűs névszavak +
+közterület-jelleg, ragozva is: „a Bükkös parton”, „a Kossuth Lajos utcai”), és mindegyiket a névfeloldóval
+(pipeline/nevfeloldas.py) a létező közterületekhez köti. A cél: megtudni, hány név nem egyezik pontosan, mennyit
+javít a gép biztosan, és mennyi vár emberi döntésre – mielőtt a bizonytalanokat a /javitas oldalra tennénk.
+
+Jogi dokumentumról van szó: a szöveget soha nem írjuk át. Ez a futás semmit nem tesz közzé; a jelentés belső:
+<adattár>/nevkereso/jelentes.json.
+
+Futtatás: python -m pipeline.nevkereso [--tipus rendelet,hatarozat,hatalyos] [--peldak 3]
+"""
+import collections
+import json
+import re
+import sys
+
+from . import nevfeloldas
+from .common import ADATOK, write_json
+
+NAGY = "A-ZÁÉÍÓÖŐÚÜŰ"
+KIS = "a-záéíóöőúüű"
+# jelleg → a ragozott alakjai (a kezdőbetű kis; csak ezek számítanak, hogy a „sorszám”, „közgyűlés”, „partner” ne)
+RAGOK = {
+    "utca": r"utc[aá](?:i|ban|ba|ból|n|ra|ról|t|ig|tól|hoz|nál|nak|k|kon|kban)?",
+    "út": r"(?:út(?:on|i|ig|tól|ra|ról|hoz|nál|ba|ból|nak)?|utat|utak|utakon)",   # „útján” = valami által: nem
+    "tér": r"(?:tér(?:en|i|re|ről|ig|től|hez|nél|nek)?|terén|terét|teret|tere)",
+    "köz": r"köz(?:ben|i|be|ből|re|ről|ig|től|höz|nél|t)?",
+    "sor": r"sor(?:on|i|ról|ig|tól|hoz|nál)?",   # „sorra” (egymás után): nem
+    "fasor": r"fasor(?:on|i|ra|ról|ig|tól|hoz|nál|ban)?",
+    "sétány": r"sétány(?:on|i|ra|ról|ig|tól|hoz|nál|t)?",
+    "körút": r"körút(?:on|i|ra|ról|ig|tól|hoz|nál|ja|ját)?",
+    "part": r"part(?:on|i|ra|ról|ig|tól|hoz|nál|ja|ján)?",
+    "lépcső": r"lépcső(?:n|i|re|ről|höz|nél)?",
+    "dűlő": r"dűlő(?:n|i|ben|re|ről|ig|től|höz|nél)?",
+    "lakótelep": r"lakótelep(?:en|i|re|ről|ig|től|hez|nél)?",
+    "liget": r"liget(?:ben|i|be|ből|re|ről|ig|től|hez|nél)?",
+    "sánc": r"sánc(?:on|i|ra|ról|ig|tól|hoz|nál)?",
+}
+_SZO = rf"(?:Dr\.|Id\.|Ifj\.|[{NAGY}][{KIS}{NAGY}]*(?:-[{NAGY}{KIS}][{KIS}]*)?\.?)"
+MINTA = re.compile(
+    rf"(?<![\w{KIS}{NAGY}])((?:{_SZO}[ \t]+){{1,4}})(" + "|".join(f"(?P<{_k}>{_r})" for _k, _r in
+                                                           [(f"j{i}", r) for i, r in enumerate(RAGOK.values())]) +
+    rf")(?![\w{KIS}{NAGY}])")
+JELLEG_SORREND = list(RAGOK)
+# a név elejéről levágandó szavak (mondatkezdő névelő, helynév, megszólítás)
+ELOTAG = {"a", "az", "egy", "és", "szentendre", "szentendrén", "szentendrei", "szentendre,", "város", "városi",
+          "budapest", "pest", "megyei", "magyarország", "ingatlan", "ingatlanok", "hrsz", "hrsz.", "cím", "címe",
+          "lakóhely", "székhely", "telephely", "helyszín", "helyrajzi", "számú", "valamint", "illetve", "továbbá"}
+
+
+def kigyujt(szoveg: str) -> list[str]:
+    """A szövegben említett közterületnevek, jelleggel, alapalakban („a Bükkös parton” → „Bükkös part”)."""
+    nevek = []
+    for m in MINTA.finditer(szoveg):
+        szavak = m.group(1).split()
+        # mondatkezdő névelő, helynév, felsorolásjel („B”, „D I”) a név előtt
+        while szavak and (szavak[0].lower().strip(",") in ELOTAG or re.fullmatch(r"[A-Z]|[IVX]+", szavak[0])):
+            szavak = szavak[1:]
+        if not szavak:
+            continue
+        jelleg = next(JELLEG_SORREND[int(k[1:])] for k, v in m.groupdict().items() if v)
+        nevek.append(" ".join(szavak + [jelleg]))
+    return nevek
+
+
+def run(tipusok=("rendelet", "hatarozat", "hatalyos"), peldak: int = 3) -> dict:
+    nevtar = nevfeloldas.Nevtar.betolt()
+    emlites: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)  # név → dokumentum → db
+    fajlok = 0
+    for f in sorted((ADATOK / "szoveg").glob("*.txt")):
+        if not f.stem.startswith(tuple(f"{t}-" for t in tipusok)):
+            continue
+        fajlok += 1
+        for nev in kigyujt(f.read_text(encoding="utf-8", errors="replace")):
+            emlites[nev][f.stem] += 1
+    tetelek, mod_db = [], collections.Counter()
+    for nev, doks in emlites.items():
+        fl = nevtar.felold(nev)
+        # Jogi dokumentumban szigorúbban: környezet (körzet) nincs, és a szövegben más település címe is állhat
+        # („Növény utca”, „Kornis utca”), ezért az elütés és a jellegcsere itt soha nem automatikus, csak javaslat.
+        if fl.biztos and fl.mod in ("elires", "jelleg"):
+            fl.biztos = False
+            fl.indok += "; dokumentumban csak javaslat"
+        mod = fl.mod
+        mod_db[(mod, fl.biztos)] += 1
+        if mod == "pontos":
+            continue
+        tetelek.append({"eredeti": nev, "nev": fl.nev, "mod": fl.mod, "biztos": fl.biztos, "indok": fl.indok,
+                        "jeloltek": fl.jeloltek, "dokumentumok": len(doks), "emlites": sum(doks.values()),
+                        "pelda": [d for d, _ in doks.most_common(peldak)]})
+    tetelek.sort(key=lambda t: (t["biztos"], -t["dokumentumok"], t["eredeti"]))
+    osszes = {"fajl": fajlok, "egyedi_nev": len(emlites), "pontos": mod_db[("pontos", True)],
+              "biztos_javitas": sum(v for (m, b), v in mod_db.items() if b and m != "pontos"),
+              "javaslat": sum(v for (m, b), v in mod_db.items() if not b and m != "ismeretlen"),
+              "ismeretlen": mod_db[("ismeretlen", False)]}
+    write_json(ADATOK / "nevkereso" / "jelentes.json", {"osszesites": osszes, "tetelek": tetelek})
+    return {"osszesites": osszes, "tetelek": tetelek}
+
+
+if __name__ == "__main__":
+    tip = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--tipus=")), "rendelet,hatarozat,hatalyos")
+    e = run(tuple(tip.split(",")))
+    print(json.dumps(e["osszesites"], ensure_ascii=False))
+    for cim, felt in [("BIZTOS JAVÍTÁS", lambda t: t["biztos"]),
+                      ("JAVASLAT (ember dönt)", lambda t: not t["biztos"] and t["mod"] != "ismeretlen"),
+                      ("ISMERETLEN", lambda t: t["mod"] == "ismeretlen")]:
+        lista = [t for t in e["tetelek"] if felt(t)]
+        print(f"\n== {cim}: {len(lista)} név ==")
+        for t in sorted(lista, key=lambda t: -t["dokumentumok"])[:60]:
+            print(f"  {t['eredeti']!r:40} → {t['nev'] or '–':32} {t['dokumentumok']:4} dok  {t['indok']}"
+                  + (f"  [{', '.join(t['jeloltek'][:3])}]" if t["jeloltek"] and not t["biztos"] else ""))
