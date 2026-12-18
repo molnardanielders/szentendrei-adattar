@@ -13,7 +13,7 @@ import traceback
 from . import (epites, forrasfigyelo, hatalyos, hatarozatok, hulladek_figyelo, kozteruletek, rendeletek, szovegek,
                tervezetek, ulesanyagok, ulesdokumentumok)
 from .cegek import dokumentumok as cegdokumentumok
-from .common import ADATOK, VERSION, log, setup_logging, write_json
+from .common import ADATOK, VERSION, ellenorzes_rogzit, log, setup_logging, write_json
 
 
 def main() -> int:
@@ -124,6 +124,13 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("HÉV: %s", e)
             futas["lepesek"]["hev"] = {"hiba": str(e)}
+        try:  # az időjárás-gyűjtő külön, 15 percenként fut (szentendrei-idojaras.timer); itt csak az állapotát nézzük
+            from . import idojaras
+            futas["lepesek"]["idojaras"] = idojaras.napi_ellenorzes()
+            ellenorzes_rogzit("idojaras", {"gondok": len(futas["lepesek"]["idojaras"]["gondok"])})
+        except Exception as e:  # noqa: BLE001
+            log.error("Időjárás: %s", e)
+            futas["lepesek"]["idojaras"] = {"hiba": str(e)}
         try:  # nyilvános hiánylista: a közzé nem tett határozatok átfésülésének naplója
             from . import hianylista
             futas["lepesek"]["hianylista"] = hianylista.run()

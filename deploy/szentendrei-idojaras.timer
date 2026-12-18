@@ -1,0 +1,11 @@
+[Unit]
+Description=szentendrei.hu idojaras - negyedorankent
+
+[Timer]
+OnCalendar=*:0/15
+RandomizedDelaySec=90
+AccuracySec=30s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

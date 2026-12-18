@@ -27,7 +27,7 @@ cd "$ADATOK"
 # Az ülésanyagok szövege (kb. 1 GB, sok ezer fájl) nem kerül a gitbe: az archívumból bármikor újra előáll, és így egy
 # elrejtett (személyesadat-jelzés miatt levett) dokumentum szövege sem marad meg a nyilvános git-történetben.
 git add -A rendeletek hatarozatok tervezetek hatalyos cegdokumentumok figyelo ulesanyagok ulesdokumentumok szervezetek szoveg api \
-  ':!api/v1/ellenorzes.json' ':!szoveg/ules-*' ':!api/v1/ulesdokumentumok/*' 2>/dev/null || true
+  ':!api/v1/ellenorzes.json' ':!api/v1/idojaras.json' ':!szoveg/ules-*' ':!api/v1/ulesdokumentumok/*' 2>/dev/null || true
 if ! git diff --cached --quiet; then
   git add -A futasok api/v1/ellenorzes.json 2>/dev/null || true
   UJ=$(python3 -c "import json; d=json.load(open('futasok/$(date -u +%F).json')); r=d['lepesek'].get('rendeletek',{}); print(len(r.get('uj',[])))" 2>/dev/null || echo "?")

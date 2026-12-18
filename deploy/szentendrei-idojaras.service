@@ -1,0 +1,30 @@
+[Unit]
+Description=szentendrei.hu idojaras: elorejelzes (Open-Meteo) es figyelmeztetes (HungaroMet)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=szentendrei
+WorkingDirectory=/srv/szentendrei/repo
+EnvironmentFile=/etc/szentendrei/env
+ExecStart=/srv/szentendrei/repo/.venv/bin/python -m pipeline.idojaras
+TimeoutStartSec=5min
+Nice=10
+IOSchedulingClass=idle
+# Ugyanaz az elzárás, mint a napi futásnál: csak az adatmappákba és a naplóba írhat, MI-kulcsot nem lát.
+# A riasztó levélhez kell az SMTP-beállítás, ezért a beállítófájl tartalma (a környezeti változók) megmarad.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ReadOnlyPaths=/srv/szentendrei/repo
+ReadWritePaths=/srv/szentendrei/repo/data /srv/szentendrei/repo/logs /srv/szentendrei/adatok
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+UnsetEnvironment=ANTHROPIC_API_KEY MISTRAL_API_KEY
+InaccessiblePaths=/etc/szentendrei

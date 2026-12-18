@@ -44,7 +44,7 @@ cp deploy/szentendrei-*.service deploy/szentendrei-*.timer /etc/systemd/system/
 cp deploy/Caddyfile /etc/caddy/Caddyfile
 mkdir -p /var/log/caddy && chown caddy:caddy /var/log/caddy
 systemctl daemon-reload
-systemctl enable --now szentendrei-api.service szentendrei-napi.timer
+systemctl enable --now szentendrei-api.service szentendrei-napi.timer szentendrei-idojaras.timer
 # Az adatigénylés időzítője csak a postafiók beállítása után: systemctl enable --now szentendrei-adatigenyles.timer
 # A mentés időzítője a MENTES_REPO és a RESTIC_PASSWORD beállítása után: systemctl enable --now szentendrei-mentes.timer
 systemctl reload caddy
