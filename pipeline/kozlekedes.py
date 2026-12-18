@@ -6,6 +6,7 @@ Források (mind naponta, gépi úton):
     de a BKK adatbázisában benne van). A ~70 MB-os fájlt csak akkor töltjük le, ha megváltozott (ETag), és csak a H5
     adatait őrizzük meg belőle (data/kozlekedes/h5.json);
   - hírek: a BKK forgalmi hírei (weboldal), a MÁVINFORM RSS-e és a város hírei, a H5-re és a szentendrei HÉV-re szűrve;
+    ha a cím megnevezi az esemény napját („december 12-én”, „január 5–9.”), a hír a nap elmúltával lekerül;
   - döntések: a saját adattárunk, a HÉV-et a címében említő rendeletek, határozatok és ülésanyagok.
 
 Nincs csendes kihagyás: ha egy forrás nem érhető el vagy a szerkezete megváltozott, a reggeli levél szól, és az előző
@@ -42,6 +43,11 @@ NAPOK_ELORE = 8                                      # ennyi napra adjuk ki az i
 LEJARAT_FIGYELMEZTETES = 10                          # ha a menetrend ennyi napon belül lejár: riasztás
 HIR_MINTA = re.compile(r"\bH5\b|szentendrei HÉV|HÉV.*Szentendr|Szentendr.*HÉV", re.I)
 HIR_NAPOK = 45
+HONAPOK = {n: i for i, n in enumerate(["január", "február", "március", "április", "május", "június", "július",
+                                       "augusztus", "szeptember", "október", "november", "december"], 1)}
+# „december 12-én”, „december 12.”, „január 5–9.”, „január 5-től 9-ig”, „március 3. és 4.”
+NAP_MINTA = re.compile(r"\b(" + "|".join(HONAPOK) + r")\s+(\d{1,2})\.?(-[a-zéáóöőúüű]+)?"
+                       r"(?:\s*(?:[-–]|és|,)\s*(\d{1,2})\.?(?:-[a-zéáóöőúüű]+)?|\s+(\d{1,2})-ig)?", re.I)
 
 MAPPA = DATA / "kozlekedes"
 H5_FAJL = MAPPA / "h5.json"
@@ -215,7 +221,32 @@ def hirek_frissites(ma: datetime.date, gondok: dict, letolto=http_get) -> list[d
     hatar = (ma - datetime.timedelta(days=HIR_NAPOK)).isoformat()
     hirek = sorted((h for h in regi.values() if h["datum"] >= hatar), key=lambda h: h["datum"], reverse=True)
     write_json(HIR_FAJL, hirek)
-    return hirek
+    ki = []
+    for h in hirek:                          # az elmúlt eseményről szóló hír nem kerül az oldalra
+        vege = esemeny_vege(h["cim"], h["datum"])
+        if vege and vege < ma.isoformat():
+            continue
+        ki.append({**h, "vege": vege} if vege else h)
+    return ki
+
+
+def esemeny_vege(cim: str, megjelent: str) -> str | None:
+    """A címben megnevezett esemény utolsó napja (ÉÉÉÉ-HH-NN), vagy None, ha a cím nem nevez meg lezárt napot
+    (pl. csak kezdőnapot: „december 12-től”). Az év a megjelenés évéből jön; ha a hónap jóval korábbi, a következő év."""
+    pub = datetime.date.fromisoformat(megjelent)
+    vegek = []
+    for m in NAP_MINTA.finditer(cim):
+        honap, nap, rag, nap2 = HONAPOK[m[1].lower()], int(m[2]), (m[3] or "").lower(), m[4] or m[5]
+        if nap2:
+            nap = int(nap2)
+        elif rag in ("-tól", "-től", "-tol", "-tõl"):
+            return None                      # nyitott vége: nem tudjuk, meddig tart
+        ev = pub.year + (1 if honap < pub.month - 2 else 0)
+        try:
+            vegek.append(datetime.date(ev, honap, nap))
+        except ValueError:
+            continue
+    return max(vegek).isoformat() if vegek else None
 
 
 # --- A város döntései (saját adattár) ---

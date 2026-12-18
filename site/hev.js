@@ -83,17 +83,36 @@
       return;
     }
     most = budapest();
-    const hirek = adat.hirek || [];
-    document.getElementById("hHirek").innerHTML = hirek.length
-      ? "<ul class=\"h-hirek\">" + hirek.map((h) => `<li><b>${esc(h.datum)}</b> – <a href="${esc(h.url)}">${esc(h.cim)}</a> <span class="h-kiado">(${esc(h.kiado)})</span></li>`).join("") + "</ul>"
-      : "<p>Az utóbbi hetekben nem jelent meg hír a H5-ös HÉV-ről.</p>";
-    document.getElementById("hDontesek").innerHTML = (adat.dontesek || []).length
-      ? "<ul class=\"h-dontesek\">" + adat.dontesek.map((d) => `<li><a href="${esc(d.url)}">${esc(d.cim)}</a> <span class="h-kiado">(${esc(d.datum)})</span></li>`).join("") + "</ul>"
-      : "<p>Nincs ilyen dokumentum az adattárban.</p>";
+    // Hírek: ami a címe szerint már lezajlott, az nem kell (a gyűjtő is kiszűri, de éjjel fut).
+    const hirek = (adat.hirek || []).filter((h) => !h.vege || h.vege >= most.datum);
+    if (hirek.length) {
+      document.getElementById("hHirek").innerHTML = "<ul class=\"h-hirek\">" + hirek.map((h) => `<li><b>${esc(h.datum)}</b> – <a href="${esc(h.url)}">${esc(h.cim)}</a> <span class="h-kiado">(${esc(h.kiado)})</span></li>`).join("") + "</ul>";
+      document.getElementById("hHirekResz").hidden = false;
+    }
+    // Döntések: az elmúlt egy év látszik, a korábbiak egy gombbal nyílnak.
+    const evHatar = `${+most.datum.slice(0, 4) - 1}${most.datum.slice(4)}`;
+    const dont = adat.dontesek || [];
+    const friss = dont.filter((d) => d.datum >= evHatar), regi = dont.filter((d) => d.datum < evHatar);
+    const elem = (d) => `<li><a href="${esc(d.url)}">${esc(d.cim)}</a> <span class="h-kiado">(${esc(d.datum)})</span></li>`;
+    document.getElementById("hDontesek").innerHTML = !dont.length
+      ? "<p>Nincs ilyen dokumentum az adattárban.</p>"
+      : (friss.length ? `<ul class="h-dontesek">${friss.map(elem).join("")}</ul>`
+                      : `<p class="h-csendes">Az elmúlt egy évben nem született HÉV-ről szóló döntés. A legutóbbi: ${esc(dont[0].datum.replaceAll("-", ". "))}.</p>`) +
+        (regi.length ? `<details class="h-korabbi"><summary>Korábbi döntések (${regi.length})</summary><ul class="h-dontesek">${regi.map(elem).join("")}</ul></details>` : "");
     if (adat.menetrend?.napok) rajzol();
     else document.getElementById("hMenetrend").innerHTML = "<p>A menetrend most nem érhető el.</p>";
+    // Frissítés: alul; felül csak akkor, ha baj van (régi adat, lejáró menetrend).
     const ig = adat.menetrend?.ervenyes_ig;
-    allapot.textContent = `Frissítve: ${adat.frissitve}.` + (ig ? ` A menetrend-adatbázis ${ig.slice(0, 4)}. ${ig.slice(4, 6)}. ${ig.slice(6)}-ig érvényes.` : "");
+    const igDatum = ig ? `${ig.slice(0, 4)}-${ig.slice(4, 6)}-${ig.slice(6)}` : null;
+    const pont = (d) => d.replaceAll("-", ". ") + ".";
+    document.getElementById("hFrissitve").textContent = `Frissítve: ${pont(adat.frissitve)}` +
+      (igDatum ? ` A menetrend-adatbázis ${igDatum.replaceAll("-", ". ")}-ig érvényes.` : "");
+    const napja = Math.round((new Date(most.datum + "T12:00:00") - new Date(adat.frissitve + "T12:00:00")) / 864e5);
+    const gond = [];
+    if (napja >= 2) gond.push(`Az adatok ${napja} napja nem frissültek (utoljára: ${pont(adat.frissitve)}).`);
+    if (igDatum && igDatum < most.datum) gond.push("A menetrend-adatbázis érvényessége lejárt, az indulások eltérhetnek.");
+    if (gond.length) { allapot.textContent = gond.join(" ") + " Az aktuális menetrendet a BKK FUTÁR-ban is megnézheti."; allapot.classList.add("h-hiba"); }
+    else allapot.hidden = true;
   }
   indul();
 })();

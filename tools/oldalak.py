@@ -503,16 +503,131 @@ OLDALAK["ugyintezes.html"] = ("Ügyintézés Szentendrén",
 </div>""")
 UGYINTEZES_FEJ = '<script src="/ugyintezes.js" defer></script>\n'
 
+def _hev_utas(tipus: str, x: float, y: float, i: int) -> str:
+    """Egy mosolygós utas az ablakban (x, y: a fej közepe)."""
+    bor = ["hv-b1", "hv-b2", "hv-b3", "hv-b4"][i % 4]
+
+    def arc(x, y, b, ruha="", r=8):
+        return (f'<path class="hv-ruha {ruha}" d="M{x-12} {y+22} q0-12 12-12 q12 0 12 12 z"/>'
+                f'<circle class="{b}" cx="{x}" cy="{y}" r="{r}"/>'
+                f'<circle class="hv-szem" cx="{x-2.9}" cy="{y-0.8}" r="1.1"/><circle class="hv-szem" cx="{x+2.9}" cy="{y-0.8}" r="1.1"/>'
+                f'<path class="hv-szaj" d="M{x-2.7} {y+2.8} q2.7 2.4 5.4 0"/>')
+    if tipus == "konty":
+        return f'<circle class="hv-haj2" cx="{x}" cy="{y-10}" r="4"/>' + arc(x, y, bor, "hv-r2") + \
+               f'<path class="hv-haj2" d="M{x-8} {y-1} a8 8 0 0 1 16 0 q-8-5-16 0 z"/>'
+    if tipus == "sapka":
+        return arc(x, y, bor, "hv-r1") + f'<path class="hv-sapka" d="M{x-8} {y-2.5} a8 8 0 0 1 16 0 z M{x+5} {y-3.5} h6 v2.2 h-6 z"/>'
+    if tipus == "kalap":
+        return arc(x, y, bor, "hv-r3") + f'<path class="hv-haj1" d="M{x-12} {y-5} h24 v2.2 h-24 z M{x-6.5} {y-5} v-6 h13 v6 z"/>'
+    if tipus == "olvas":
+        return arc(x, y, bor, "hv-r1") + f'<path class="hv-haj1" d="M{x-8} {y-2} a8 8 0 0 1 16 0 q-4-3.5-8-3.5 q-4 0-8 3.5 z"/>' + \
+               f'<path class="hv-konyv" d="M{x-9} {y+8} l9 2.6 l9-2.6 v7 l-9 2.6 l-9-2.6 z"/>'
+    if tipus == "fulhallgato":
+        return arc(x, y, bor, "hv-r2") + f'<path class="hv-haj2" d="M{x-8} {y-2} a8 8 0 0 1 16 0 z"/>' + \
+               f'<path class="hv-fejhall" d="M{x-9} {y} a9 9 0 0 1 18 0"/><rect class="hv-fejhall-k" x="{x-11}" y="{y-2}" width="3.6" height="6" rx="1.8"/><rect class="hv-fejhall-k" x="{x+7.4}" y="{y-2}" width="3.6" height="6" rx="1.8"/>'
+    if tipus == "szemuveg":
+        return arc(x, y, bor, "hv-r3") + f'<path class="hv-haj3" d="M{x-8} {y-2} a8 8 0 0 1 16 0 q-5-2.5-16 0 z"/>' + \
+               f'<circle class="hv-szemuveg" cx="{x-3}" cy="{y-0.8}" r="2.5"/><circle class="hv-szemuveg" cx="{x+3}" cy="{y-0.8}" r="2.5"/>'
+    if tipus == "gyerekek":
+        b2, b3 = ["hv-b1", "hv-b2", "hv-b3", "hv-b4"][(i + 1) % 4], ["hv-b1", "hv-b2", "hv-b3", "hv-b4"][(i + 2) % 4]
+        return arc(x - 7, y + 5, b2, "hv-r2", 6) + arc(x + 7, y + 4, b3, "hv-r1", 6) + f'<path class="hv-haj1" d="M{x-13} {y+3.5} a6 6 0 0 1 12 0 z"/>'
+    if tipus == "kutya":
+        return (arc(x - 6, y, bor, "hv-r3") + f'<path class="hv-haj1" d="M{x-14} {y-2} a8 8 0 0 1 16 0 z"/>'
+                f'<ellipse class="hv-kutya" cx="{x+9}" cy="{y+9}" rx="6" ry="5.2"/>'
+                f'<ellipse class="hv-kutya-ful" cx="{x+4}" cy="{y+8}" rx="2" ry="4"/><ellipse class="hv-kutya-ful" cx="{x+14}" cy="{y+8}" rx="2" ry="4"/>'
+                f'<circle class="hv-szem" cx="{x+7.2}" cy="{y+8}" r="1"/><circle class="hv-szem" cx="{x+10.8}" cy="{y+8}" r="1"/><circle class="hv-szem" cx="{x+9}" cy="{y+10.6}" r="1.3"/>')
+    if tipus == "ures":
+        return f'<path class="hv-kapaszkodo" d="M{x-6} {y-9} v6 a2.6 2.6 0 0 0 5.2 0 M{x+4} {y-9} v6 a2.6 2.6 0 0 0 5.2 0"/>'
+    return arc(x, y, bor)
+
+
+def hev_rajz() -> str:
+    """Díszrajz a HÉV-oldal tetejére: a szentendrei HÉV kétkocsis, zöld (retró festésű) szerelvénye oldalról, az
+    ablakokban utasokkal. Csak dísz (aria-hidden); a színek a style.css .hv-* osztályaiból jönnek."""
+    W = 34                                                    # ablakszélesség
+    kocsik = [(40, 392), (402, 754)]
+    ajtok = [104, 220, 336, 446, 562, 678]
+    ablakok = [140, 178, 256, 294, 482, 520, 598, 636]
+    utasok = ["konty", "sapka", "olvas", "kutya", "fulhallgato", "gyerekek", "kalap", "szemuveg"]
+    talpfak = "".join(f'<rect class="hv-talpfa" x="{x}" y="134" width="18" height="5" rx="1"/>' for x in range(4, 760, 34))
+    test = "".join(f'<rect class="hv-teto" x="{a+4}" y="34" width="{b-a-8}" height="8" rx="3"/>'
+                   f'<rect class="hv-test" x="{a}" y="40" width="{b-a}" height="78" rx="6"/>'
+                   f'<rect class="hv-feher-sav" x="{a+1.2}" y="90" width="{b-a-2.4}" height="16"/>' for a, b in kocsik)
+    klip = "".join(f'<rect x="{x}" y="52" width="{W}" height="34" rx="3"/>' for x in ablakok)
+    uveg = "".join(f'<rect class="hv-uveg" x="{x}" y="52" width="{W}" height="34" rx="3"/>' for x in ablakok)
+    nepek = "".join(_hev_utas(t, x + W / 2, 70, i) for i, (x, t) in enumerate(zip(ablakok, utasok)))
+    keretek = "".join(f'<rect class="hv-keret" x="{x}" y="52" width="{W}" height="34" rx="3"/>' for x in ablakok)
+    ajto = "".join(f'<rect class="hv-ajto" x="{x}" y="48" width="32" height="68" rx="2"/>'
+                   f'<rect class="hv-uveg" x="{x+4}" y="54" width="10" height="28" rx="2"/><rect class="hv-uveg" x="{x+18}" y="54" width="10" height="28" rx="2"/>'
+                   f'<line class="hv-keret-v" x1="{x+16}" y1="48" x2="{x+16}" y2="116"/>' for x in ajtok)
+    kerekek = "".join(f'<rect class="hv-forgo" x="{x-22}" y="116" width="44" height="6" rx="3"/>'
+                      f'<circle class="hv-kerek" cx="{x-12}" cy="125" r="8"/><circle class="hv-agy" cx="{x-12}" cy="125" r="2.4"/>'
+                      f'<circle class="hv-kerek" cx="{x+12}" cy="125" r="8"/><circle class="hv-agy" cx="{x+12}" cy="125" r="2.4"/>'
+                      for x in (90, 344, 452, 706))
+    return (
+        '<svg class="hev-rajz" viewBox="0 0 760 144" aria-hidden="true" focusable="false">'
+        f'<defs><clipPath id="hvAblak">{klip}</clipPath></defs>'
+        '<line class="hv-vezetek" x1="0" y1="8" x2="760" y2="8"/>'
+        '<path class="hv-aramszedo" d="M150 34 h44 M156 34 l22-13 l-12-12 M156 9 h22"/>'
+        f'{talpfak}<line class="hv-sin" x1="0" y1="134" x2="760" y2="134"/>{test}'
+        '<rect class="hv-kapcsolo" x="392" y="88" width="10" height="16"/>'
+        # vezetőfülkék: elöl a vezetővel, hátul üresen; sárga figyelmeztető csík a homlokon
+        '<rect class="hv-uveg" x="44" y="50" width="44" height="38" rx="3"/>'
+        '<path class="hv-ruha hv-r1" d="M56 88 q0-11 11-11 q11 0 11 11 z"/><circle class="hv-b2" cx="67" cy="69" r="7.5"/>'
+        '<path class="hv-sapka" d="M59.5 67 a7.5 7.5 0 0 1 15 0 z M56 66 h6 v2 h-6 z"/><circle class="hv-szem" cx="64" cy="69" r="1"/><path class="hv-szaj" d="M62 72.5 q2.4 2 4.8 0"/>'
+        '<rect class="hv-keret" x="44" y="50" width="44" height="38" rx="3"/>'
+        '<rect class="hv-uveg" x="714" y="50" width="36" height="38" rx="3"/><rect class="hv-keret" x="714" y="50" width="36" height="38" rx="3"/>'
+        '<circle class="hv-zarofeny" cx="45" cy="98" r="2.6"/><circle class="hv-lampa" cx="52" cy="98" r="2.6"/><circle class="hv-lampa" cx="744" cy="98" r="2.6"/><circle class="hv-zarofeny" cx="751" cy="98" r="2.6"/>'
+        f'{uveg}<g clip-path="url(#hvAblak)">{nepek}</g>{keretek}{ajto}'
+        '<g class="hv-felirat"><rect x="44" y="42" width="44" height="7" rx="1.5"/><text x="66" y="48" text-anchor="middle">H5</text></g>'
+        f'{kerekek}</svg>')
+
+
+def hev_ikon() -> str:
+    """A szentendrei HÉV szemből, kerek ikonként: zöld homlok, fehér sáv a jellegzetes dupla lámpákkal és szárnyas
+    kerékkel, középen ülő vezető, fölül a célkijelző. aria-hidden: a felirat a környező szövegben van."""
+    return (
+        '<svg class="hev-ikon" viewBox="0 0 120 120" aria-hidden="true" focusable="false">'
+        '<circle class="hi-hatter" cx="60" cy="60" r="58"/>'
+        '<path class="hv-aramszedo" d="M44 21 h32 M48 21 l16-9 l-12-7 M46 5 h18"/>'
+        '<rect class="hv-teto" x="34" y="18" width="52" height="6" rx="2"/>'
+        # a kocsiszekrény: lekerekített teteje, fehér sáv, zöld alja
+        '<path class="hv-test" d="M24 40 q0-17 17-17 h38 q17 0 17 17 v54 h-70 z"/>'
+        '<rect class="hv-feher-sav" x="25.2" y="68" width="69.6" height="15"/>'
+        '<rect class="hi-kijelzo" x="44" y="28" width="32" height="6" rx="3"/><text class="hi-szoveg" x="60" y="33" text-anchor="middle">Szentendre</text>'
+        # szélvédő három táblával, középen a vezető
+        '<rect class="hi-szelvedo" x="29" y="38" width="62" height="27" rx="4"/>'
+        '<rect class="hv-uveg" x="31" y="40" width="15" height="23" rx="2"/><rect class="hv-uveg" x="48" y="40" width="24" height="23" rx="2"/><rect class="hv-uveg" x="74" y="40" width="15" height="23" rx="2"/>'
+        '<path class="hv-ruha hv-r1" d="M51 63 q0-10 9-10 q9 0 9 10 z"/><circle class="hv-b2" cx="60" cy="50" r="6.2"/>'
+        '<path class="hv-sapka" d="M53.8 48.5 a6.2 6.2 0 0 1 12.4 0 z M56 48 h8 v1.6 h-8 z"/>'
+        '<circle class="hv-szem" cx="57.6" cy="50.6" r="0.9"/><circle class="hv-szem" cx="62.4" cy="50.6" r="0.9"/><path class="hv-szaj" d="M57.8 53.4 q2.2 1.8 4.4 0"/>'
+        '<path class="hv-ablaktorlo" d="M38 62 l6-9 M80 62 l6-9"/>'
+        # dupla lámpák és a szárnyas kerék
+        '<circle class="hv-zarofeny" cx="33" cy="75.5" r="3"/><circle class="hv-lampa" cx="41" cy="75.5" r="3"/>'
+        '<circle class="hv-lampa" cx="79" cy="75.5" r="3"/><circle class="hv-zarofeny" cx="87" cy="75.5" r="3"/>'
+        '<path class="hi-szarny" d="M58 75.5 q-5-4-13-3 q4 2 6 3 q-2 1-6 3 q8 1 13-3 z M62 75.5 q5-4 13-3 q-4 2-6 3 q2 1 6 3 q-8 1-13-3 z"/>'
+        '<circle class="hi-kerek" cx="60" cy="75.5" r="3.6"/><circle class="hv-agy" cx="60" cy="75.5" r="1.2"/>'
+        '<rect class="hv-kapcsolo" x="54" y="88" width="12" height="10" rx="1.5"/>'
+        '<rect class="hv-forgo" x="30" y="94" width="60" height="5" rx="2"/>'
+        '<line class="hv-sin" x1="12" y1="101" x2="108" y2="101"/><path class="hv-sin" d="M44 101 l-10 14 M76 101 l10 14"/>'
+        '</svg>')
+
+
 OLDALAK["hev.html"] = ("HÉV Szentendrén (H5)",
                        "A H5-ös HÉV indulásai Szentendréről és Pannóniatelepről a következő hét napra, a HÉV-et érintő forgalmi hírek és a város HÉV-ről szóló döntései, naponta frissítve.",
                        """<div class="wrap page hev">
   <h1>HÉV Szentendrén (H5)</h1>
-  <p class="alcim">A H5-ös HÉV indulásai Szentendréről és Pannóniatelepről, a HÉV-et érintő friss hírek és a város döntései. A menetrend a BKK nyilvános menetrend-adatbázisából, a hírek a BKK, a MÁVINFORM és a város oldaláról jönnek, minden éjjel frissítve. Késésekről és élő helyzetről a <a href="https://futar.bkk.hu/">BKK FUTÁR</a> és a MÁV alkalmazása tájékoztat.</p>
   <p class="p-uzenet" id="hBetolt" role="status" aria-live="polite">Betöltés…</p>
-  <section class="kt-resz"><h2>Hírek</h2><div id="hHirek"></div></section>
-  <section class="kt-resz"><h2>Menetrend</h2><div id="hMenetrend"></div></section>
-  <section class="kt-resz"><h2>A város döntései a HÉV-ről</h2><p class="u-megj">Az adattárunk rendeletei, határozatai és ülésanyagai, amelyek címében szerepel a HÉV.</p><div id="hDontesek"></div></section>
+  <section class="kt-resz h-hirek-resz" id="hHirekResz" aria-labelledby="hHirekCim" hidden>""" + hev_ikon() + """<div><h2 id="hHirekCim">Hírek a HÉV-ről</h2><div id="hHirek"></div></div></section>
+  <section class="kt-resz" aria-labelledby="hMenetrendCim"><h2 id="hMenetrendCim">Menetrend</h2><div id="hMenetrend"></div></section>
+  """ + hev_rajz() + """
+  <section class="kt-resz" aria-labelledby="hDontesekCim"><h2 id="hDontesekCim">A város döntései a HÉV-ről</h2><div id="hDontesek"></div></section>
+  <section class="kt-resz" aria-labelledby="hForrasCim"><h2 id="hForrasCim">Honnan jön az adat?</h2>
+    <p>A menetrend a BKK nyilvános menetrend-adatbázisából (GTFS) jön, a hírek a BKK, a MÁVINFORM és a város oldaláról; minden éjjel frissítjük. Késésekről és élő helyzetről a <a href="https://futar.bkk.hu/">BKK FUTÁR</a> és a MÁV alkalmazása tájékoztat.</p>
+    <p>A hírek közül azt, amelyiknek a címe megnevezi az esemény napját, a nap elmúltával levesszük. A döntések az adattárunk rendeletei, határozatai és ülésanyagai, amelyek címében szerepel a HÉV.</p>
+  </section>
   <noscript><p class="err">Az oldalhoz JavaScript kell. Az adatok enélkül is elérhetők: <a href="/api/v1/hev.json">hev.json</a>.</p></noscript>
+  <p class="h-frissitve" id="hFrissitve"></p>
   <p class="p-forras">Forrás: <a href="https://bkk.hu/bkk-partnerek/egyeb/gtfs-menetrendi-adatok-programozoknak/">BKK menetrendi adatok (GTFS)</a>, <a href="https://bkk.hu/menetrend-utazastervezes/forgalmi-hirek/">BKK forgalmi hírek</a>, <a href="https://www.mavcsoport.hu/mavinform">MÁVINFORM</a>, <a href="https://szentendre.hu/hirek">szentendre.hu</a>. Gépi formában: <a href="/api/v1/hev.json" download>hev.json</a>. Hibát talált? Írjon: <a href="mailto:johogy@szentendrei.hu">johogy@szentendrei.hu</a>.</p>
 </div>""")
 HEV_FEJ = '<script src="/hev.js" defer></script>\n'

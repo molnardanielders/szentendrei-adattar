@@ -107,3 +107,12 @@ def test_run(tmp_path, monkeypatch):
                gtfs_letolto=lambda url, headers: R304())
     assert e2["menetrend"] == "2900.20261212" and "hev:menetrend" not in e2["gondok"]
 
+
+
+def test_esemeny_vege():
+    assert k.esemeny_vege("Éjszakai munkavégzés a szentendrei HÉV-végállomáson december 12-én", "2026-12-10") == "2026-12-12"
+    assert k.esemeny_vege("Pótlóbusz a H5 helyett január 5–9.", "2026-12-20") == "2027-01-09"
+    assert k.esemeny_vege("Pótlóbusz a H5 helyett január 5-től 9-ig", "2026-12-20") == "2027-01-09"
+    assert k.esemeny_vege("Március 3. és 4. között nem jár a H5", "2027-02-25") == "2027-03-04"
+    assert k.esemeny_vege("December 12-től rövidített útvonalon jár a H5", "2026-12-10") is None
+    assert k.esemeny_vege("Rövidített útvonalon jár a H5-ös HÉV", "2026-12-04") is None

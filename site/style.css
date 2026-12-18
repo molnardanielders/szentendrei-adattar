@@ -501,6 +501,52 @@ i.p-jm-szagg{background:repeating-linear-gradient(90deg,var(--muted) 0 7px,trans
 .hev .h-mult{color:var(--muted);opacity:.55}
 .hev .h-hirek,.hev .h-dontesek{padding-left:18px}
 .hev .h-hirek li,.hev .h-dontesek li{margin:4px 0}
+.hev .h-csendes{color:var(--muted)}
+.hev .h-korabbi{margin-top:8px}
+.hev .h-korabbi summary{display:inline-block;cursor:pointer;font-size:14px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--danube);list-style:none}
+.hev .h-korabbi summary::-webkit-details-marker{display:none}
+.hev .h-korabbi summary::after{content:" ▾"}
+.hev .h-korabbi[open] summary::after{content:" ▴"}
+.hev .h-frissitve{color:var(--muted);font-size:14px;margin:18px 0 4px}
+.hev .h-frissitve:empty{display:none}
+.hev #hBetolt.h-hiba{background:#F7D9CA;color:#161616}
+/* HÉV-díszrajz: a szentendrei HÉV zöld-fehér festésben; a háttér vonalai a témát követik */
+.hev-rajz{display:block;width:100%;height:auto;margin:6px 0 18px}
+.hv-vezetek,.hv-sin{stroke:var(--lead);stroke-width:2;fill:none}
+.hv-aramszedo{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round}
+.hv-talpfa{fill:var(--line)}
+.hv-teto{fill:#B9BDB6;stroke:#1C1C1C;stroke-width:1.6}
+.hv-test{fill:#0F9469;stroke:#1C1C1C;stroke-width:2.4;stroke-linejoin:round}
+.hv-feher-sav{fill:#ECEAE4}
+.hv-kapcsolo,.hv-forgo{fill:#3A3A37}
+.hv-uveg{fill:#CFE0F5}
+.hv-keret{fill:none;stroke:#1C1C1C;stroke-width:3}
+.hv-keret-v{stroke:#1C1C1C;stroke-width:1.6}
+.hv-ajto{fill:#0C8660;stroke:#1C1C1C;stroke-width:2}
+.hv-lampa{fill:#FFF6C8;stroke:#5A5A55;stroke-width:1}.hv-zarofeny{fill:#C9473A;stroke:#5A5A55;stroke-width:1}
+.hv-kerek{fill:#2E2E2B}.hv-agy{fill:#A8A8A2}
+.hv-felirat rect{fill:#1C1C1C}.hv-felirat text{fill:#FFB000;font:700 6.5px "Public Sans",system-ui,sans-serif}
+.hi-kijelzo{fill:#F4F2EC;stroke:#1C1C1C;stroke-width:1}.hi-szoveg{fill:#1C1C1C;font:600 4.4px "Public Sans",system-ui,sans-serif}
+.hi-szelvedo{fill:#1C1C1C}
+.hi-szarny{fill:#0F9469}.hi-kerek{fill:#0F9469;stroke:#ECEAE4;stroke-width:.8}
+.hv-ablaktorlo{stroke:#1C1C1C;stroke-width:1.8;stroke-linecap:round}
+.hev-ikon{width:120px;height:120px}
+.hev .h-hirek-resz{display:flex;gap:16px;align-items:flex-start}
+.hev .h-hirek-resz[hidden]{display:none}
+.hev .h-hirek-resz .hev-ikon{flex:0 0 auto;width:84px;height:84px}
+.hev .h-hirek-resz>div{min-width:0}
+@media (max-width:520px){.hev .h-hirek-resz .hev-ikon{width:56px;height:56px}}
+.hi-hatter{fill:var(--danube-soft)}
+.hv-b1{fill:#F3C9A5}.hv-b2{fill:#E0A97E}.hv-b3{fill:#B97A52}.hv-b4{fill:#8A5A3B}
+.hv-szem{fill:#2B2B2B}.hv-szaj{fill:none;stroke:#2B2B2B;stroke-width:1.2;stroke-linecap:round}
+.hv-ruha{fill:#5C7BC6}.hv-ruha.hv-r1{fill:#C0392B}.hv-ruha.hv-r2{fill:#E2B007}.hv-ruha.hv-r3{fill:#7B5BA6}
+.hv-haj1{fill:#3B2A20}.hv-haj2{fill:#7A4A22}.hv-haj3{fill:#9A9A94}
+.hv-sapka{fill:#23408E}
+.hv-konyv{fill:#fff;stroke:#2B2B2B;stroke-width:1.2}
+.hv-fejhall{fill:none;stroke:#2B2B2B;stroke-width:2}.hv-fejhall-k{fill:#2B2B2B}
+.hv-szemuveg{fill:none;stroke:#2B2B2B;stroke-width:1.1}
+.hv-kutya{fill:#C99B62}.hv-kutya-ful{fill:#8A5A3B}
+.hv-kapaszkodo{fill:none;stroke:#7D7D78;stroke-width:1.6}
 
 /* Tájékoztató szakaszok (parkolás, hulladék) */
 .tajekoztato h2{margin-top:0}
