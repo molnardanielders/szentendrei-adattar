@@ -63,9 +63,6 @@
       html += `<div class="i-figy i-f1" role="alert"><p class="i-f-cim">A HungaroMet figyelmeztetést adott ki az ország egyes részeire.</p>
         <p>Hogy Szentendrét vagy Pest megyét érinti-e, a <a href="${esc(f.oldal)}">HungaroMet veszélyjelző oldalán</a> nézheti meg; a fájljukból ezt most nem tudtuk biztosan kiolvasni.</p>${forras}</div>`;
     }
-    if (!vanok.length && !ismeretlen.length && tetelek.length) {
-      html += `<p class="i-figy-nincs">Szentendrére és Pest megyére most nincs érvényben HungaroMet-figyelmeztetés <span class="i-halk">(ellenőrizve: ${esc(idopont(f.frissitve))}; ${esc(f.hivatkozas)})</span>.</p>`;
-    }
     return html;
   }
 
@@ -124,7 +121,14 @@
       allapot.textContent = "Az időjárás-adatok most nem tölthetők be. Próbálja újra később, vagy nézze meg a HungaroMet oldalát (met.hu).";
       return;
     }
-    document.getElementById("iFigyelmeztetes").innerHTML = figyelmeztetes(adat.figyelmeztetes);
+    const f = adat.figyelmeztetes;
+    document.getElementById("iFigyelmeztetes").innerHTML = figyelmeztetes(f);
+    // A lap alján: mikor frissült, és ha nincs figyelmeztetés, azt is csak itt, halkan.
+    const alul = [];
+    const fAllapotok = f ? ["riasztas", "ma", "holnap"].map((k) => f[k]?.allapot).filter(Boolean) : [];
+    if (fAllapotok.length && fAllapotok.every((a) => a === "nincs")) {
+      alul.push(`Szentendrére és Pest megyére nincs érvényben HungaroMet-figyelmeztetés (ellenőrizve: ${esc(idopont(f.frissitve))}).`);
+    }
     document.getElementById("iSzoveges").innerHTML = szoveges(adat.figyelmeztetes);
     const e = adat.elorejelzes;
     if (e?.most) {
@@ -136,12 +140,18 @@
       document.getElementById("iNapok").innerHTML = napok(e);
       document.querySelectorAll(".i-sav-ertek").forEach((s) => { s.style.left = s.dataset.bal + "%"; s.style.width = s.dataset.szel + "%"; });
       const p = percek(e.frissitve);
-      allapot.textContent = `Frissítve: ${idopont(e.frissitve)} (${kor(e.frissitve)}).` +
-        (p > 120 ? " Az előrejelzés most nem frissül, ezért a legutóbbi adatot látja." : "");
-      allapot.classList.toggle("i-regi", p > 120);
+      alul.unshift(`Frissítve: ${esc(idopont(e.frissitve))} (${esc(kor(e.frissitve))}).`);
+      if (p > 120) {
+        // Hiba esetén felül is szólunk: a látogató ne higgye frissnek a régi adatot.
+        allapot.textContent = `Az előrejelzés ${kor(e.frissitve)} nem frissült, ezért a legutóbbi adatot látja (${idopont(e.frissitve)}).`;
+        allapot.classList.add("i-regi");
+      } else {
+        allapot.hidden = true;
+      }
     } else {
       allapot.textContent = "Az előrejelzés most nem érhető el.";
     }
+    document.getElementById("iFrissitve").innerHTML = alul.join(" ");
   }
   indul();
 })();

@@ -521,7 +521,6 @@ OLDALAK["idojaras.html"] = ("Időjárás Szentendrén",
                             "Időjárás Szentendrén: a mostani idő, óránkénti és 7 napos előrejelzés, valamint a HungaroMet figyelmeztetései a Szentendrei járásra és Pest megyére, negyedóránként frissítve.",
                             """<div class="wrap page idojaras">
   <h1>Időjárás Szentendrén</h1>
-  <p class="alcim">A mostani idő és az előrejelzés az <a href="https://open-meteo.com/">Open-Meteo</a> adataiból, a figyelmeztetések a <a href="https://www.met.hu/idojaras/veszelyjelzes/">HungaroMet</a> veszélyjelző rendszeréből, változtatás nélkül. Negyedóránként frissítjük.</p>
   <p class="p-uzenet" id="iBetolt" role="status" aria-live="polite">Betöltés…</p>
   <div id="iFigyelmeztetes"></div>
   <section class="i-most" id="iMost" aria-labelledby="iMostCim" hidden></section>
@@ -533,6 +532,7 @@ OLDALAK["idojaras.html"] = ("Időjárás Szentendrén",
     <p>A figyelmeztetéseket a HungaroMet Nonprofit Zrt. nyílt adattárából vesszük: a riasztást a Szentendrei járásra a következő órákra, a figyelmeztető előrejelzést Pest megyére mára és holnapra. Ezeket a HungaroMet feltételei szerint csak változtatás nélkül közölhetjük, ezért a jelenség nevét és a fokozatot úgy írjuk ki, ahogy a fájlban áll. Adatbázis: Meteorológiai Adattár, HungaroMet Nonprofit Zrt. Vitás esetben a <a href="https://www.met.hu/idojaras/veszelyjelzes/">HungaroMet oldala</a> a mérvadó.</p>
   </section>
   <noscript><p class="err">Az oldalhoz JavaScript kell. Az adatok enélkül is elérhetők: <a href="/api/v1/idojaras.json">idojaras.json</a>.</p></noscript>
+  <p class="i-frissitve" id="iFrissitve"></p>
   <p class="p-forras">Forrás: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), <a href="https://odp.met.hu/">HungaroMet – Meteorológiai Adattár</a>. Gépi formában: <a href="/api/v1/idojaras.json" download>idojaras.json</a>. Hibát talált? Írjon: <a href="mailto:johogy@szentendrei.hu">johogy@szentendrei.hu</a>.</p>
 </div>""")
 IDOJARAS_FEJ = '<script src="/idojaras.js" defer></script>\n'

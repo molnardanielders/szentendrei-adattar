@@ -530,6 +530,8 @@ i.p-jm-szagg{background:repeating-linear-gradient(90deg,var(--muted) 0 7px,trans
 .i-ikon .ik-csillag{fill:var(--i-csillag)}
 .idojaras .i-halk{color:var(--muted);font-size:14px}
 .idojaras #iBetolt.i-regi{background:var(--i-f2)}
+.idojaras .i-frissitve{color:var(--muted);font-size:14px;margin:18px 0 4px}
+.idojaras .i-frissitve:empty{display:none}
 .i-most{background:var(--i-eg);border-radius:20px;padding:22px 24px;display:flex;flex-wrap:wrap;gap:20px 28px;align-items:center;margin:0 0 16px}
 .i-most.ejjel{background:var(--i-eg-ejjel);color:#EDEDE8}
 .i-most.ejjel .i-halk,.i-most.ejjel dt,.i-most.ejjel .i-most-cim{color:#C9CBD2}
@@ -566,7 +568,6 @@ i.p-jm-szagg{background:repeating-linear-gradient(90deg,var(--muted) 0 7px,trans
 .i-figy ul{margin:4px 0;padding-left:20px}
 .i-f-cim{font-weight:700}
 .i-f-kiadva,.i-f-forras{font-size:13.5px;color:var(--muted)}
-.i-figy-nincs{font-size:15px;margin:0 0 14px}
 .i-szoveges p{margin:8px 0}
 .i-sz-cim{font-weight:700}
 @media (max-width:600px){.i-most{padding:18px}.i-most-hom{font-size:46px}.i-nap{width:84px}.i-sav{flex-basis:100%}}
