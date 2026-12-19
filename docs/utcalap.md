@@ -5,7 +5,7 @@ szentendrei közterületről szól, a modell egy **utcalapot** is kap: minden fo
 fókusza szerint válogatva. Ez a leírás azt rögzíti, miért készült, hogyan működik, hogyan lehet új forrást bekötni,
 és hogyan ellenőrizzük.
 
-*Utoljára frissítve: 2026. december 19. Kód: `api/utcalap.py`. Tesztek: `tests/test_utcalap.py`.*
+*Utoljára frissítve: 2026. december 19. (második hibajegy után). Kód: `api/utcalap.py`. Tesztek: `tests/test_utcalap.py`.*
 
 ## Miért kellett?
 
@@ -20,6 +20,14 @@ Hibajegy, 2026. december 19. Három kérdés egy beszélgetésben:
 A régi működés a kérdés **témájából** indult ki: minden forráshoz külön kulcsszavas szabály tartozott. Ez az
 első két hibát okozta, és minden új forrásnál újra előjött volna: egy később bekötött adat (pl. útfelújítás,
 fakivágás, közvilágítás) csak akkor jelent volna meg, ha a kérdező épp a hozzá tartozó kulcsszót használja.
+
+Második hibajegy, ugyanaznap: „Acél utcáról mondj valamit.” A válasz a belső lefedettségi sort ismételte
+(„mindenről van adat, de nem küldtük el”), adat nélkül, és a közterület oldalának címe nem volt kattintható. Az ok:
+a „mondj valamit” fordulatot a kód nem ismerte fel általános kérdésnek, ezért mellékes említésnek vette, és a modell
+csak a lefedettségi sort kapta; a kulcsszavas keresés közben nyolc, a kérdéshez nem illő dokumentumot is mellé tett.
+A javítás: minden forrás rövid sora **mindig** a modell elé kerül (a téma csak a részletes blokkot dönti el), az
+általános fordulatok listája bővült („mondj”, „írj”, „mesélj”, „valamit”, „mi ez az”, „mit érdemes” …), az
+utasítás tiltja a lefedettségi sor idézését, és a válaszokban a webcímek kattinthatók (`site/app.js`, `formaz`).
 
 ## A megoldás röviden
 
@@ -54,8 +62,8 @@ A cél: az utcás kérdések teljes választ kapjanak, a többi kérdés ne kapj
 | Fókusz | Példa | Mi kerül a modell elé |
 |---|---|---|
 | **általános** | „Mit tudsz a Tavasz utcáról?”, „Mi van a Bogdányi úton?”, „Tavasz utca?” | minden forrás rövid sora; a kulcsszavas dokumentumkeresés ilyenkor elmarad, mert csak zajt hozna („tavasz” mint évszak) – a dokumentumokat az utcát a nevével említők listája adja |
-| **téma** | „Mikor viszik a kukát a Tavasz utcában?” | a témához illő forrás részletes blokkja, a közterület sora röviden; a többi forrás csak a lefedettségi sorban („van adat, de nem küldtük el”) |
-| **mellékes** | „Mennyi a távhő díja a Tavasz utcában?” | a közterület sora és a lefedettségi sor; a többi forrás nem, mert a kérdés nem róluk szól |
+| **téma** | „Mikor viszik a kukát a Tavasz utcában?” | a témához illő forrás részletes blokkja, a többi forrás rövid sora |
+| **mellékes** | „Mennyi a távhő díja a Tavasz utcában?” | minden forrás rövid sora; a kulcsszavas dokumentumkeresés megmarad, mert a kérdés másról szól |
 | **nincs utca** | „Mennyibe kerül a parkolás a belvárosban?” | semmi változás: ugyanaz, mint az utcalap előtt (témakérdésnél a forrás általános blokkja) |
 
 Egy kérdés akkor **általános**, ha általános kérdőfordulat van benne („mit tudsz”, „mi van”, „mit lehet tudni”,
@@ -63,11 +71,12 @@ Egy kérdés akkor **általános**, ha általános kérdőfordulat van benne (�
 **Téma**, ha legalább egy forrás témájába vág (a „Mit tudsz a Tavasz utca parkolásáról?” is). **Mellékes**, ha egyik
 sem. Az utcalap legfeljebb három közterületről ad adatot egy kérdéshez.
 
-A tervezéskor felmerült kockázat: ha egy utca csak mellékesen szerepel (pl. egy ingatlan címeként egy döntésről
-szóló kérdésben), a modell hajlamos lenne felhasználni a mellé tett, de nem kért adatot (hulladéknap, parkolási
-zóna). Ezért a téma- és a mellékes kérdésnél a nem kért források csak a lefedettségi sorban jelennek meg, és az
-utasítás is kimondja: konkrét kérdésre csak arra válaszoljon, a többit legfeljebb egy mondatban, a közterület
-oldalára utalva.
+A rövid sorok mindig benne vannak: utcánként egy-egy mondat forrásonként, ez kevés szöveg, és így a fókusz hibás
+felismerése (lásd a második hibajegyet) sem hagyhatja adat nélkül a modellt. Az első változatban a téma- és a
+mellékes kérdésnél a nem kért források csak a lefedettségi sorban szerepeltek, attól tartva, hogy a modell
+felhasználná a nem kért adatot (hulladéknap, parkolási zóna) egy döntésről szóló kérdésben. Ezt most az utasítás
+kezeli: konkrét kérdésre csak arra válaszoljon, a többit legfeljebb egy mondatban, a közterület oldalára utalva;
+általános kérdésnél viszont forrásonként mondja el a tényleges adatot.
 
 ## Aktív utca: mikor öröklődik az előző kérdés utcája
 
@@ -89,12 +98,14 @@ a kérdés nem egyértelmű, a válasz egy mondatban megmondja, melyik utcára v
 Az első utcalap-blokk így kezdődik (példa):
 
 ```
-Utcalap: Tavasz utca. Ellenőrzött források: közterület (térkép és jegyzék): van adat, röviden lent;
-parkolás (a parkolási rendelet 1. melléklete): van adat, de nem küldtük el, mert a kérdés nem erről szól;
-hulladékszállítás (a szolgáltató naptára): van adat, részletesen lent; a közterületet említő városi
-dokumentumok: nincs adat erről a közterületről. Minden adat egy helyen, a közterület oldalán:
-https://szentendrei.hu/kozterulet/tavasz-utca
+Utcalap: Tavasz utca. Ellenőrzött források: közterület (térkép és jegyzék): van adat;
+parkolás (a parkolási rendelet 1. melléklete): van adat; hulladékszállítás (a szolgáltató naptára): van adat
+(részletesen); a közterületet említő városi dokumentumok: nincs adat erről a közterületről. Minden adat egy
+helyen, a közterület oldalán: https://szentendrei.hu/kozterulet/tavasz-utca
 ```
+
+Ez a sor a modellnek szól. Az utasítás szerint nem idézheti és nem magyarázhatja a kérdezőnek („van adat”,
+„részletesen”), hanem az adatot kell elmondania.
 
 Az MI utasítása szerint ha egy forrásnál „nincs adat” áll, azt kell mondania, hogy a szentendrei.hu adataiban nincs
 róla adat, nem azt, hogy a dolog nem létezik. Általános szabályként is bekerült: ha valamit nem talál a

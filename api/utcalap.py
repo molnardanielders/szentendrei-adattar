@@ -12,11 +12,9 @@ Az utcalap a kérdésben szereplő *közterületből* indul ki:
   1. Forrásnyilvántartás: minden közterületi adatforrás ugyanabban a formában jelentkezik be (Forras): egy rövid sort
      ad egy utcáról, és ha a kérdés róla szól, részletes blokkot. Új forrás = egy regisztrált Forras; onnantól minden
      utcás kérdésnél benne van, külön szabály nélkül (a tests/test_utcalap.py ezt minden forrásra ellenőrzi).
-  2. Az utca a kiindulópont: a téma csak azt dönti el, melyik forrás részletes.
-       - általános kérdés („Mit tudsz a … utcáról?”, „Mi van a … úton?”): minden forrás rövid sora;
-       - témakérdés („Mikor viszik a kukát a … utcában?”): a témához tartozó forrás részletesen, a közterület sora
-         röviden; a többi forrás csak a lefedettségi sorban (hogy van róla adat, de nem küldtük el);
-       - mellékes említés (az utca csak cím egy másról szóló kérdésben): a közterület sora és a lefedettségi sor.
+  2. Az utca a kiindulópont: minden forrás rövid sora mindig bekerül; a téma csak azt dönti el, melyik forrás
+     részletes („Mikor viszik a kukát a … utcában?”: a hulladékszállítás). Általános kérdésnél („Mit tudsz a …
+     utcáról?”) a kulcsszavas dokumentumkeresés elmarad, mert csak zajt hozna.
   3. Aktív utca: ha az új kérdésben nincs utcanév, rövid visszakérdezésnél („És a zöldhulladékot?”, „Biztos?”,
      „És ott?”) az előző kérdések utcája marad érvényben; ha az új kérdés más helyről vagy témáról szól („És mikor van
      nyitva az okmányiroda?”), nem öröklődik.
@@ -260,11 +258,12 @@ MAS_TEMA = re.compile(r"\b(hivatal|okmany\w*|kormanyablak|varoshaz\w*|ugyfelszol
                       r"gyogyszertar|testulet\w*|kepviselo|polgarmester|jegyzo|egeszsegterv|kolts\w*vetes|"
                       r"idojaras|adot\b|ado\b|adora)")
 ALTALANOS = re.compile(r"\b(mit tudsz|mit tud|mit lehet tudni|mit erdemes tudni|mi van|mi a helyzet|mi tortenik|"
-                       r"mindent|minden infor|informacio|adatok|adatai|reszlet|meselj|mutasd|ismertet|osszefoglal|"
-                       r"tudnivalo|mit tudunk|mit tudhatok)")
+                       r"mindent|minden infor|informacio|adatok|adatai|reszlet|meselj|mesel|mutasd|ismertet|osszefoglal|"
+                       r"tudnivalo|mit tudunk|mit tudhatok|mondj|mondanal|mondana|irj|beszelj|valamit|bemutat|"
+                       r"milyen (?:hely|utca|kozterulet)|mi ez az|mit erdemes)")
 _KITOLTO = set("a az egy es is meg mi mit mik ki hol mikor hogyan milyen mennyi van vannak lesz kell lehet tudsz tudom "
                "tudni nem igen ez az azt ezt rol rol arol errol rola szentendre szentendren szentendrei kerdes "
-               "kerem szeretnek tudnek".split())
+               "kerem szeretnek tudnek mondj mondanal valamit meselj irj beszelj legyszi legyszives koszi".split())
 _NAGYBETUS = re.compile(r"(?<![.!?]\s)(?<!^)\b([A-ZÁÉÍÓÖŐÚÜŰ][a-záéíóöőúüű]{2,})")
 
 
@@ -381,17 +380,14 @@ def osszeallit(kerdes: str, elozmeny: list[dict] | None = None, ma: datetime.dat
         if not rovidek:
             allapot[f.azon] = "nincs adat erről a közterületről"
             continue
-        if f.azon == "kozterulet" or fok == "altalanos":
-            szoveg = "\n".join(f"- {s}" for s in rovidek) + (f"\n{f.megjegyzes}" if f.megjegyzes else "")
-            allapot[f.azon] = "van adat, röviden lent"
-            if fok != "altalanos" and f.reszletes and f.azon in illo:
-                szoveg, allapot[f.azon] = f.reszletes(ismert, k), "van adat, részletesen lent"
-        elif f.azon in illo:
-            szoveg = f.reszletes(ismert, k) if f.reszletes else "\n".join(f"- {s}" for s in rovidek)
-            allapot[f.azon] = "van adat, részletesen lent"
+        # Minden forrás rövid sora mindig bekerül (2026-12-19, második hibajegy: az „Acél utcáról mondj valamit.”
+        # kérdést a fókusz mellékesnek vette, a modell csak a lefedettségi sort kapta, és azt mondta el, adat helyett).
+        # A téma csak azt dönti el, melyik forrás részletes; a rövid sorok együtt is csak néhány száz karakter.
+        if fok != "altalanos" and f.azon in illo and f.reszletes:
+            szoveg, allapot[f.azon] = f.reszletes(ismert, k), "van adat (részletesen)"
         else:
-            allapot[f.azon] = "van adat, de nem küldtük el, mert a kérdés nem erről szól"
-            continue
+            szoveg = "\n".join(f"- {s}" for s in rovidek) + (f"\n{f.megjegyzes}" if f.megjegyzes else "")
+            allapot[f.azon] = "van adat"
         tartalom.append((f, szoveg))
     for f, szoveg in tartalom:
         if f.azon == "kozterulet":

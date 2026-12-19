@@ -38,3 +38,8 @@ Mennyibe kerül a parkolás a belvárosban?
 Mikor lesz lomtalanítás?
 Mennyi az idegenforgalmi adó?
 Hány kutyát vagy macskát tarthatok egy lakásban?
+
+# Második hibajegy: „mondj valamit” általános kérdés
+Acél utcáról mondj valamit.
+
+Tavasz utcáról mondj valamit.

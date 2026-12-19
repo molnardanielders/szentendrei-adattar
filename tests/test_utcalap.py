@@ -3,6 +3,7 @@
 és a 2026-12-19-i hibajegy három kérdése (docs/utcalap.md)."""
 import datetime
 import json
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -50,7 +51,7 @@ def test_minden_regisztralt_forras_benne_van_az_altalanos_utcakerdesben(lap):
     assert l.fokusz == "altalanos" and [t["nev"] for t in l.utcak] == ["Tavasz utca"]
     for f in lap.FORRASOK:
         assert f"utcalap – {f.cim}" in tipusok(l), f.azon
-        assert f"{f.cim}: van adat, röviden lent" in l.blokkok[0]["szoveg"], f.azon
+        assert re.search(re.escape(f.cim) + r": van adat[;.]", l.blokkok[0]["szoveg"]), f.azon
 
 
 def test_uj_forras_regisztralasa_magatol_megjelenik(lap, monkeypatch):
@@ -59,9 +60,9 @@ def test_uj_forras_regisztralasa_magatol_megjelenik(lap, monkeypatch):
                               reszletes=None, hivatkozas=lambda u, k: lap._hivatkozas("proba", "proba", "Próba", "https://x")))
     l = lap.osszeallit("Mit tudsz a Tavasz utcáról?", ma=MA)
     assert "utcalap – próbaforrás" in tipusok(l) and "Tavasz utca: próbaadat" in szoveg(l)
-    assert "próbaforrás: van adat, röviden lent" in l.blokkok[0]["szoveg"]
+    assert "próbaforrás: van adat" in l.blokkok[0]["szoveg"]
     l = lap.osszeallit("Mikor viszik a kukát a Tavasz utcában?", ma=MA)
-    assert "próbaforrás: van adat, de nem küldtük el" in l.blokkok[0]["szoveg"]  # témakérdésnél csak a lefedettségben
+    assert "Tavasz utca: próbaadat" in szoveg(l)  # témakérdésnél is: minden forrás rövid sora bekerül
 
 
 # --- 2. a hibajegy (2026-12-19) ------------------------------------------------------------------------------------------
@@ -88,10 +89,11 @@ def test_hibajegy_visszakerdezes_orokli_az_utcat(lap):
 def test_hibajegy_teljes_kerdes(lap):
     l = lap.osszeallit("Mikor viszik a kukát a Tavasz utcában?", ma=MA)
     assert not l.orokolt and l.illo == ["hulladek"]
-    assert tipusok(l) == ["utcalap – közterület (térkép és jegyzék)", "utcalap – hulladékszállítás (a szolgáltató naptára)"]
+    assert len(tipusok(l)) == len(lap.FORRASOK)  # minden forrás benne van; a hulladékszállítás részletesen
     lef = l.blokkok[0]["szoveg"]
-    assert "parkolás (a parkolási rendelet 1. melléklete): van adat, de nem küldtük el" in lef
-    assert "hulladékszállítás (a szolgáltató naptára): van adat, részletesen lent" in lef
+    assert "parkolás (a parkolási rendelet 1. melléklete): van adat;" in lef
+    assert "hulladékszállítás (a szolgáltató naptára): van adat (részletesen)" in lef
+    assert "Kihelyezés:" in szoveg(l) and "nem küldtük el" not in lef
 
 
 # --- 3. az aktív utca öröklése ----------------------------------------------------------------------------------------------
@@ -135,20 +137,30 @@ def test_fokusz(lap):
     assert lap.fokusz("Mit döntött a testület a Tavasz utca 4. ingatlanról?", tavasz) == ("tema", ["dokumentumok"])
 
 
-def test_mellekes_emlites_csak_a_kozteruletet_es_a_lefedettseget_kapja(lap):
+def test_mellekes_emlitesnel_is_minden_forras_rovid_sora(lap):
+    """Második hibajegy (2026-12-19): az „Acél utcáról mondj valamit.” mellékesnek számított, a modell csak a
+    lefedettségi sort kapta, és azt mondta el („van adat, de nem küldtük el”) adat helyett. Most minden forrás
+    rövid sora mindig bekerül; a mellékes fókusz csak annyit jelent, hogy egyik sem részletes."""
     l = lap.osszeallit("Mennyi a távhő díja a Tavasz utcában?", ma=MA)
-    assert tipusok(l) == ["utcalap – közterület (térkép és jegyzék)"]
-    assert l.blokkok[0]["szoveg"].count("nem küldtük el") == 3  # parkolás, hulladék, dokumentumok
+    assert l.fokusz == "mellekes" and len(tipusok(l)) == len(lap.FORRASOK)
+    assert "K1/K3 körzet, kedd" in szoveg(l) and "Kihelyezés:" not in szoveg(l)  # röviden, nem részletesen
+
+
+@pytest.mark.parametrize("kerdes", ["Tavasz utcáról mondj valamit.", "Mesélj a Tavasz utcáról!",
+                                    "Írj valamit a Tavasz utcáról", "Milyen utca a Tavasz utca?"])
+def test_altalanos_kerdes_mas_megfogalmazasban(lap, kerdes):
+    assert lap.fokusz(kerdes, lap.utcak(kerdes)[0])[0] == "altalanos"
 
 
 def test_parkolasi_temakerdes_reszletesen(lap):
     l = lap.osszeallit("Mennyi a parkolási díj a Tavasz utcában?", ma=MA)
     assert "utcalap – parkolás (a parkolási rendelet 1. melléklete)" in tipusok(l)
     assert "az 1. mellékletben (díjköteles várakozási területek) nem szerepel" in szoveg(l)
-    assert "hulladékszállítás" not in "".join(tipusok(l))
+    assert "Kihelyezés:" not in szoveg(l)  # a hulladékszállítás csak röviden
     l = lap.osszeallit("A Bolgár utca melyik parkolási zónához tartozik?", ma=MA)
     assert "3.11. pont (II. parkolózóna; érintett)" in szoveg(l)
-    assert l.blokkok[-1]["forras"]["url"].endswith("/dokumentum/hatalyos-2018-29")  # a forrás maga a rendelet
+    park = next(b for b in l.blokkok if b["tipus"].startswith("utcalap – parkolás"))
+    assert park["forras"]["url"].endswith("/dokumentum/hatalyos-2018-29")  # a forrás maga a rendelet
 
 
 def test_dokumentum_temakerdes_idezettel(lap):

@@ -369,6 +369,12 @@
       let html = "", lista = false, bek = [];
       const inline = (x) => esc(x)
         .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        // A válaszban kiírt link (pl. a közterület oldala) kattintható, puszta címként és [szöveg](cím) alakban is.
+        // A szöveg már escape-elt, a link csak http(s). Új lapon nyílik, hogy a beszélgetés megmaradjon.
+        .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)<]+)\)|\bhttps?:\/\/[^\s<]*[^\s<.,;:!?)\]”"]/g, (m, cim, url) => {
+          const u = url || m, t = cim || m.replace(/^https?:\/\//, "");
+          return `<a href="${u}" target="_blank" rel="nofollow noopener">${t}</a>`;
+        })
         .replace(/\[(\d{1,2})\]([.,;:!?)]?)/g, (m, n, irasjel) => ervenyes.has(+n)
           ? `<span class="nw"><a class="ref" href="#f${kor}-${n}" aria-label="${n}. forrás">${n}</a>${irasjel}</span>` : irasjel);
       const zarBek = () => { if (bek.length) { html += `<p>${bek.map(inline).join("<br>")}</p>`; bek = []; } };
