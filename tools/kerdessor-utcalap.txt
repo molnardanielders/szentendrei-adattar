@@ -1,0 +1,40 @@
+# Az utcalap kérdéssora (tools/mi_osszevetes.py --kerdesek tools/kerdessor-utcalap.txt).
+# Üres sor választja el a beszélgetéseket; egy beszélgetésen belül soronként egy kérdés, sorrendben.
+# A # kezdetű sor megjegyzés.
+
+# 1. A hibajegy (2026-12-19): általános kérdés, visszakérdezés utcanév nélkül, majd teljes kérdés
+Mit tudsz a Tavasz utcáról?
+Biztos nem tudod mikor viszik a kukát?
+Mikor viszik a kukát a Tavasz utcában?
+
+# 2. Visszakérdezés, majd témaváltás (az okmányiroda nem a Bolgár utcáról szól)
+Mikor viszik a szelektívet a Bolgár utcában?
+És a zöldhulladékot?
+És mikor van nyitva az okmányiroda?
+
+# 3. Visszakérdezés „ott”-tal, majd témaváltás egy döntésre
+Mennyi a parkolási díj a Bolgár utcában?
+És ott mikor viszik a szemetet?
+Mit döntött a testület az egészségtervről?
+
+# 4. Általános kérdés más utcákról
+Mi van a Bogdányi úton?
+Mit tudsz a Fő térről?
+
+# 5. Egy témáról szóló utcás kérdések
+Lehet parkolni a Szerb utcában?
+Mikor viszik a szemetet az Attila utcában?
+Zöldhulladék a Barackos úton?
+
+# 6. Mellékesen említett utca (a kérdés egy döntésről vagy egy épületről szól)
+Mit döntött a testület a Kossuth Lajos utca 4. ingatlanról?
+Milyen felújításról döntöttek a Dózsa György úton?
+
+# 7. Ismeretlen utcanév
+A Lekvár utca mióta egyirányú?
+
+# 8. Utca nélküli kérdések (ezeken nem szabad változnia semminek)
+Mennyibe kerül a parkolás a belvárosban?
+Mikor lesz lomtalanítás?
+Mennyi az idegenforgalmi adó?
+Hány kutyát vagy macskát tarthatok egy lakásban?

@@ -18,7 +18,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
-from api import dokumentum_oldal, hulladek, keret, kozterulet
+from api import dokumentum_oldal, keret, utcalap
 from pipeline.common import ADATOK, DB_PATH, ROOT, VERSION
 
 log = logging.getLogger("szentendrei.api")
@@ -386,8 +386,12 @@ Hogyan válaszolj:
 - Lakossági felszólalók, magánszemélyek nevét ne írd le; a közfeladatot ellátók neve közölhető.
 - Ha a kérdező azt kérdezi, szerepel-e ő vagy más magánszemély valamilyen dokumentumban: ne állítsd, hogy nem szerepel, és azt se, hogy igen – te csak azt a néhány dokumentumot látod, amit a kereső talált. Mondd meg, hogy személyekről nem adsz listát, de a nevére a szentendrei.hu keresőjében maga is rákereshet, mert a dokumentumok teljes szövege kereshető; és ha olyat talál, aminek nem kellene nyilvánosnak lennie, a dokumentum alatti „Személyes adatot jelzek” gombbal jelezheti.
 - Ha arról kérdeznek, hogyan lehet kitakartatni egy nevet vagy más személyes adatot egy dokumentumból: a szentendrei.hu-n a dokumentum alatti „Személyes adatot jelzek” gombbal vagy a johogy@szentendrei.hu címen lehet jelezni; a jelzett dokumentumot 3 munkanapon belül levesszük a nyilvános oldalról, és megalapozott jelzésnél értesítjük az önkormányzatot. Az eredeti közzétételt csak az önkormányzat javíthatja, ezért a jelző az önkormányzatnak is írhat; a részletek a szentendrei.hu/adatkezeles oldalon vannak. Ezt akkor is elmondhatod, ha a dokumentumok között nincs róla szó.
-- Ha a dokumentumok között van „közterület-adat”, abból tudod, hogy egy szentendrei utca létezik-e, mely utcákhoz csatlakozik, és mit mond róla a parkolási rendelet melléklete. Ha az utca nem szerepel a díjköteles várakozási területek között, ezt így mondd ki („a díjköteles területek jegyzékében nem szerepel”), és említsd a védett övezetekre vonatkozó kivételt. Ha egy pont szerint az utca csak határolóként vagy kivételként szerepel, azt ne tekintsd besorolásnak. Az egyirányúságról csak annyit mondj, hogy az OpenStreetMap szerint milyen; hivatalos adatnak és dátumnak ne tüntesd fel.
-- Ha a dokumentumok között van „hulladéknaptár”, a gyűjtési napokat és dátumokat abból vedd át pontosan, a szolgáltató nevével. Ha egy utca több szakaszra van osztva, mondd meg, melyik szakasz melyik körzetbe tartozik. A kommunális (vegyes) hulladék napját csak akkor mondd meg, ha a hulladéknaptár-adatban szerepel az utcára, és ilyenkor tedd hozzá, hogy a korábbi szolgáltató naptára szerint (a MOHU szerint nem változott); ha nem szerepel, irányítsd a kérdezőt az ügyfélszolgálathoz.
+- Ha a dokumentumok között „utcalap” jelzésű van, az a kérdésben – vagy visszakérdezésnél a beszélgetés egy korábbi kérdésében – említett szentendrei közterületről szól, és minden forrásunkból tartalmazza, ami a kérdéshez kell. Az első utcalap-dokumentum „Ellenőrzött források” sora megmondja, melyik forrást néztük meg, és miről van adat. Ha a kérdező általánosan kérdez egy utcáról („Mit tudsz a … utcáról?”), az utcalap minden részéből adj egy-egy rövid mondatot (közterület, parkolás, hulladékszállítás, a dokumentumok), és mondd meg, hogy minden adat a közterület oldalán is megvan (a linket a forrásjelölés adja). Ha konkrét dolgot kérdez, csak arra válaszolj; ami „van adat, de nem küldtük el” jelzésű, azt legfeljebb egy mondatban említsd, a közterület oldalára utalva. Ha egy forrásnál „nincs adat” áll, mondd meg, hogy a szentendrei.hu adataiban erről nincs adat; ne állítsd, hogy nem létezik. Ha az utcát a beszélgetés korábbi kérdéséből vettük, és a kérdés nem egyértelmű, egy mondatban mondd meg, melyik utcára válaszolsz.
+- Az utcalap közterület-részéből tudod, hogy egy szentendrei utca létezik-e és mely utcákhoz csatlakozik; ha egy utcanév ismeretlen, mondd meg, hogy ilyen nevű közterületet nem találtunk (lehet elírás vagy más település). Az egyirányúságról csak annyit mondj, hogy az OpenStreetMap szerint milyen; hivatalos adatnak és dátumnak ne tüntesd fel.
+- Az utcalap parkolási részéből: ha az utca nem szerepel a díjköteles várakozási területek között, ezt így mondd ki („a díjköteles területek jegyzékében nem szerepel”), és említsd a védett övezetekre vonatkozó kivételt. Ha egy pont szerint az utca csak határolóként vagy kivételként szerepel, azt ne tekintsd besorolásnak.
+- Az utcalap hulladékszállítási részéből (és a „hulladéknaptár” jelzésű dokumentumból) a gyűjtési napokat és dátumokat pontosan vedd át, a szolgáltató nevével. Ha egy utca több szakaszra van osztva, mondd meg, melyik szakasz melyik körzetbe tartozik. A kommunális (vegyes) hulladék napját csak akkor mondd meg, ha az adatban szerepel az utcára, és ilyenkor tedd hozzá, hogy a korábbi szolgáltató naptára szerint (a MOHU szerint nem változott); ha nem szerepel, irányítsd a kérdezőt az ügyfélszolgálathoz.
+- Az utcalap dokumentum-részének idézetei csak azt mutatják, hogy egy dokumentum említi a közterületet; hogy mit döntöttek, azt csak akkor mondd, ha az idézetből vagy a teljes dokumentumból egyértelműen kiderül.
+- Ha valamit nem találsz a dokumentumokban, ne jelentsd ki biztosra, hogy nem tudható vagy nem létezik: mondd meg, hogy a most talált dokumentumokban nincs róla adat. Ha a kérdező visszakérdez vagy kételkedik („Biztos?”), nézd át újra a dokumentumokat; ha az előző válaszod hibás vagy hiányos volt, mondd ki, és javítsd.
 - Ha a dokumentumok között „városi cég közzétett dokumentuma” van (pl. a Városi Szolgáltató beszámolója, üzleti terve vagy szerződéslistája), mondd meg, melyik cég tette közzé és melyik évről szól. Szerződésnél az érték nettó, keretszerződésnél a felső határ, nem a ténylegesen kifizetett összeg.
 - Ha a dokumentumok között „ülésanyag” van, mondd meg, melyik testület vagy bizottság melyik ülésének anyaga. Az előterjesztés javaslat, nem döntés: hogy mit fogadtak el, azt a határozat vagy a jegyzőkönyv mutatja; ha ezek nincsenek előtted, mondd meg, hogy a döntést nem látod."""
 
@@ -618,10 +622,13 @@ NINCS_TALALAT = ("Erről nem találtam dokumentumot az adattárban. Próbálja m
 async def valaszol(k: Kerdes, modell: str = "") -> dict:
     """A teljes kérdés-válasz folyamat (keresés → részletek → modell → hivatkozások). Az összevető szkript is ezt hívja."""
     modell = modell or k.modell or NYILVANOS_MODELLEK[0]
-    talalatok = dokumentumok(k)
-    kozt = kozterulet.kontextus(k.kerdes)  # utcanevek a kérdésben: térképadat és a parkolási melléklet pontjai
-    hull = hulladek.kontextus(k.kerdes, [t["nev"] for t in kozterulet.talal(k.kerdes)[0]])  # hulladéknaptár
-    if not talalatok and not kozt and not hull:
+    # Utcalap (api/utcalap.py): a kérdésben – vagy visszakérdezésnél az előző kérdésben – szereplő közterületről
+    # minden regisztrált forrás (térkép, parkolás, hulladékszállítás, említő dokumentumok) adata, a kérdés fókusza szerint.
+    lap = utcalap.osszeallit(k.kerdes, k.elozmeny)
+    # Általános utcakérdésnél („Mit tudsz a Tavasz utcáról?”) a kulcsszavas keresés csak zajt hozna (a „tavasz” mint
+    # évszak): a dokumentumokat az utcalap említéslistája adja, a nevével említőket.
+    talalatok = [] if lap.altalanos else dokumentumok(k)
+    if not talalatok and not lap.blokkok:
         return {"kerdes": k.kerdes, "valasz": NINCS_TALALAT, "forrasok": [], "tovabbi": [], "modell": None, "verzio": VERSION}
     with db() as con:
         szovegek = {r["id"]: r["szoveg"] for r in con.execute(
@@ -634,14 +641,10 @@ async def valaszol(k: Kerdes, modell: str = "") -> dict:
         f"<dokumentum szam=\"{n}\" tipus=\"{TIPUS_NEV.get(t['tipus'], t['tipus'])}{regi_jelzes(t)}\" azonosito=\"{t['szam']}\" datum=\"{t['datum']}\">\n"
         f"{t['cim']}\n{kivonatok[t['id']][0] or '(a dokumentum szövege nem érhető el, csak a címe)'}\n</dokumentum>"
         for n, t in enumerate(talalatok, 1))
-    if kozt:
+    for b in lap.blokkok:  # az utcalap blokkjai a dokumentumok után, mindegyik a saját forrásával
         n = len(talalatok) + 1
-        dok += f"\n\n<dokumentum szam=\"{n}\" tipus=\"közterület-adat\">\n{kozt}\n</dokumentum>"
-        talalatok = talalatok + [kozterulet.forras(n)]
-    if hull:
-        n = len(talalatok) + 1
-        dok += f"\n\n<dokumentum szam=\"{n}\" tipus=\"hulladéknaptár\">\n{hull}\n</dokumentum>"
-        talalatok = talalatok + [hulladek.forras(n)]
+        dok += ("\n\n" if dok else "") + f"<dokumentum szam=\"{n}\" tipus=\"{b['tipus']}\">\n{b['szoveg']}\n</dokumentum>"
+        talalatok = talalatok + [dict(b["forras"], n=n)]
     uzenetek = []
     for e in k.elozmeny[-4:]:
         uzenetek += [{"role": "user", "content": str(e.get("kerdes", ""))[:1000] or "-"},
@@ -663,7 +666,7 @@ async def valaszol(k: Kerdes, modell: str = "") -> dict:
             "tovabbi": [t | {"n": i} for i, t in enumerate(talalatok, 1) if i not in hivatkozott][:4],
             "modell": azonosito, "modell_nev": MODELLEK[modell]["nev"], "verzio": VERSION,
             "token": {"bemenet": be, "kimenet": ki},
-            "_token": (be, ki), "_usd": usd, "_csonka": csonka, "_vegyes": gyanus}
+            "_token": (be, ki), "_usd": usd, "_csonka": csonka, "_vegyes": gyanus, "_utcalap": utcalap.osszefoglalo(lap)}
 
 
 def valaszthato() -> list[str]:
@@ -700,7 +703,7 @@ async def kerdes(k: Kerdes, request: Request):
         eredmeny = await valaszol(k, modell)
     except ModellHiba as e:
         raise HTTPException(e.statusz, str(e))
-    for kulcs in ("_token", "_usd", "_csonka", "_vegyes"):
+    for kulcs in ("_token", "_usd", "_csonka", "_vegyes", "_utcalap"):
         eredmeny.pop(kulcs, None)
     return eredmeny
 

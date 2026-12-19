@@ -231,35 +231,73 @@ def talal(kerdes: str) -> tuple[list[dict], list[str]]:
     return ismert[:5], sorted(set(ismeretlen))[:3]
 
 
-def kontextus(kerdes: str) -> str:
-    """Az MI-nek átadott szöveg; üres, ha a kérdésben nincs utcanév vagy nincs közterület-adatunk."""
-    ismert, ismeretlen = talal(kerdes)
-    if not ismert and not ismeretlen:
-        return ""
+def fejlec() -> str:
+    """A közterület-adat forrásai és értelmezése (az MI-nek, a sorok elé)."""
     rendeletek = parkolasi_rendeletek()
     leiras = " és ".join(f"a parkolási rendelet ({r['szam']})" + (f", hatályba lép: {_nap_hu(r['mettol'])}" if r["mettol"] else "")
                          for r in rendeletek)
-    sorok = ["Szentendrei közterület-adatok. Forrás: OpenStreetMap-közreműködők (ODbL), a város közterület-jegyzéke "
-             f"(2/2019. rendelet 1. melléklete) és {leiras} 1. melléklete, amely a díjköteles várakozási területeket "
-             "sorolja fel. Ami ott nem szerepel, az nem díjköteles várakozási terület, kivéve a „behajtani tilos – kivéve "
-             "engedéllyel” táblával jelölt védett övezeteket. Az OpenStreetMap egyirányúsági adata önkéntesek rögzítése, "
-             "nem hivatalos, és nem tartalmaz dátumot."]
+    return ("Szentendrei közterület-adatok. Forrás: OpenStreetMap-közreműködők (ODbL), a város közterület-jegyzéke "
+            f"(2/2019. rendelet 1. melléklete) és {leiras} 1. melléklete, amely a díjköteles várakozási területeket "
+            "sorolja fel. Ami ott nem szerepel, az nem díjköteles várakozási terület, kivéve a „behajtani tilos – kivéve "
+            "engedéllyel” táblával jelölt védett övezeteket. Az OpenStreetMap egyirányúsági adata önkéntesek rögzítése, "
+            "nem hivatalos, és nem tartalmaz dátumot.")
+
+
+def utca_sor(t: dict) -> str:
+    """„- Tavasz utca: létező közterület (…). Csatlakozó közterületek: …” (a térkép és a jegyzék adata)."""
+    hol = ", ".join(x for x, ok in (("OpenStreetMap", t.get("osm")), ("a város közterület-jegyzéke", t.get("varosi_jegyzek")),
+                                    ("a választási címjegyzék", t.get("nvi"))) if ok)
+    sor = f"- {t['nev']}: létező közterület ({hol})."
+    if t.get("csatlakozik"):
+        sor += " Csatlakozó közterületek: " + ", ".join(t["csatlakozik"][:12]) + "."
+    if t.get("egyiranyu_osm"):
+        sor += f" Egyirányú az OpenStreetMap szerint: {t['egyiranyu_osm']}."
+    return sor
+
+
+def parkolas_sorok(t: dict) -> list[str]:
+    """A parkolási rendelet(ek) 1. mellékletének az utcára vonatkozó pontjai, rendeletenként (behúzva)."""
+    sorok = []
+    for r in parkolasi_rendeletek():
+        fej = f"Parkolási rendelet ({r['szam']})" + (f", {_nap(r['mettol'])} hatályos" if r["mettol"] else "")
+        park = parkolas(t["nev"], t.get("csatlakozik", []), r["id"])
+        sorok.append((f"  {fej}, 1. melléklet:\n  " + "\n  ".join(park)) if park else
+                     f"  {fej}: az 1. mellékletben (díjköteles várakozási területek) nem szerepel.")
+    return sorok
+
+
+def parkolas_rovid(t: dict) -> str:
+    """Egy sor az utcalapba: a rendeletenkénti besorolás (zóna) röviden, a pontok szövege nélkül."""
+    reszek = []
+    for r in parkolasi_rendeletek():
+        fej = f"{r['szam']} rendelet" + (f" ({_nap(r['mettol'])})" if r["mettol"] else "")
+        park = parkolas(t["nev"], t.get("csatlakozik", []), r["id"])
+        erintett = [p for p in park if "; érintett)" in p]
+        if erintett:
+            zonak = list(dict.fromkeys(re.search(r"\(([^;]+);", p).group(1) for p in erintett))
+            reszek.append(f"{fej}: az 1. melléklet (a várakozási övezetek és zónák) besorolja: {', '.join(zonak)}")
+        elif park:
+            reszek.append(f"{fej}: a melléklet említi, de nem besorolásként (határoló, kivétel vagy csatlakozó út)")
+        else:
+            reszek.append(f"{fej}: a díjköteles várakozási területek között nem szerepel")
+    return f"{t['nev']}: " + "; ".join(reszek) + "."
+
+
+def ismeretlen_sor(nev: str) -> str:
+    return (f"- „{nev}”: ilyen nevű közterület sem az OpenStreetMapben, sem a város közterület-jegyzékében nem "
+            "található Szentendrén (lehet elírás vagy más település).")
+
+
+def kontextus(kerdes: str) -> str:
+    """Az MI-nek átadott szöveg; üres, ha a kérdésben nincs utcanév vagy nincs közterület-adatunk.
+    (Az utcás kérdéseknél az utcalap (api/utcalap.py) ugyanezeket a sorokat használja.)"""
+    ismert, ismeretlen = talal(kerdes)
+    if not ismert and not ismeretlen:
+        return ""
+    sorok = [fejlec()]
     for t in ismert:
-        hol = ", ".join(x for x, ok in (("OpenStreetMap", t.get("osm")), ("a város közterület-jegyzéke", t.get("varosi_jegyzek"))) if ok)
-        sor = f"- {t['nev']}: létező közterület ({hol})."
-        if t.get("csatlakozik"):
-            sor += " Csatlakozó közterületek: " + ", ".join(t["csatlakozik"][:12]) + "."
-        if t.get("egyiranyu_osm"):
-            sor += f" Egyirányú az OpenStreetMap szerint: {t['egyiranyu_osm']}."
-        for r in rendeletek:
-            fej = f"Parkolási rendelet ({r['szam']})" + (f", {_nap(r['mettol'])} hatályos" if r["mettol"] else "")
-            park = parkolas(t["nev"], t.get("csatlakozik", []), r["id"])
-            sor += (f"\n  {fej}, 1. melléklet:\n  " + "\n  ".join(park)) if park else \
-                f"\n  {fej}: az 1. mellékletben (díjköteles várakozási területek) nem szerepel."
-        sorok.append(sor)
-    for n in ismeretlen:
-        sorok.append(f"- „{n}”: ilyen nevű közterület sem az OpenStreetMapben, sem a város közterület-jegyzékében nem "
-                     "található Szentendrén (lehet elírás vagy más település).")
+        sorok.append("\n".join([utca_sor(t)] + parkolas_sorok(t)))
+    sorok += [ismeretlen_sor(n) for n in ismeretlen]
     return "\n".join(sorok)
 
 

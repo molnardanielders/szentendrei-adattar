@@ -57,3 +57,11 @@ def test_magyar_abc_rendezes():
         "Kocsigyári híd", "Kondor Béla utca", "Kőfaragó utca", "Kömény utca", "Sas utca", "Szent András utca"]
     assert [abc_betu(n) for n in ("Áprily Lajos tér", "Ősz utca", "Csokonai utca", "Zsélyi Aladár utca", "11-es")] \
         == ["A", "Ö", "Cs", "Zs", "#"]
+
+
+def test_emlites_a_megnyult_szovegi_maganhangzoval():
+    """utca → utcában, utcán, utcát: a szóvégi a toldalék előtt á lesz (2026-12-19: eddig ezek nem számítottak)."""
+    m = ko.emlites_minta("Tavasz utca")
+    for szoveg in ("a Tavasz utcában", "a Tavasz utcán", "a Tavasz utcát", "a Tavasz utcai", "a Tavasz utca"):
+        assert m.search(szoveg), szoveg
+    assert not ko.emlites_minta("Fő tér").search("a fő téren")

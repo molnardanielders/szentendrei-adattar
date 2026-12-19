@@ -10,6 +10,7 @@ Független, állampolgári kezdeményezés: Szentendre nyilvános önkormányzat
 - `docs/forrasok.md` – forrás-adatlapok: minden bekötött forrás honnan jön, hogyan frissül, mik az ismert hiányai
 - `docs/adatigenyles.md` – automatikus közérdekű adatigénylés
 - `docs/mi-modellvalasztas.md` – melyik MI válaszol, és miért (mérés, eredmények, döntés)
+- `docs/utcalap.md` – hogyan tudja meg az MI-kereső, mit tudunk egy utcáról (források, fókusz, visszakérdezés, új forrás bekötése)
 - `CLAUDE.md` – munkautasítások Claude Code-nak
 
 ## Hogyan működik

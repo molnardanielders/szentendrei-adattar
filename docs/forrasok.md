@@ -102,6 +102,7 @@ Minden forrásra érvényes:
 - **Ellenőrzés:** `test_kozteruletek_feldolgozasa`, `test_overpass_tovabblep_masik_szerverre`, `test_kozterulet_kontextus`.
 - **Hibamódok:** minden szerver hibát ad → a korábbi adat marad.
 - **Ismert hiányok:** az egyirányúság az OSM szerkesztőinek adata, nem hivatalos forgalmi rend; az MI-kereső ezt így is mondja.
+- **Az MI-keresőben:** az utcalap része (`api/utcalap.py`, leírás: `docs/utcalap.md`): minden utcás kérdésnél.
 
 ## Hulladéknaptár
 
@@ -111,6 +112,7 @@ Minden forrásra érvényes:
 - **Ellenőrzés:** `test_hulladeknaptar_adatfajl_ellenorzese` (minden dátum a körzet napjára esik, kivéve a fenyőfagyűjtést), `test_hulladeknaptar_kontextus`.
 - **Hibamódok:** az új évi naptár még nincs feldolgozva → az MI figyelmeztet, hogy a tavalyi adatot látja.
 - **Ismert hiányok:** a vegyes hulladék utcánkénti napja a MOHU-tól nem érhető el; a 2025-ös adat a MOHU szerint 2026-ban is érvényes.
+- **Az MI-keresőben:** az utcalap része (`docs/utcalap.md`): az utca–körzet kötést a hulladéknaptár-térképből veszi (ugyanaz, mint a közterület-oldalon), és csak ha ott nincs, a naptárfájl névkeresésével; ellenőrzés: `test_hulladek_a_terkep_kotese_elsobbseget_kap`.
 
 ## A város szervezetei
 

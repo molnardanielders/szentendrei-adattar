@@ -394,6 +394,8 @@ def kozteruleti_adat(tmp_path, monkeypatch):
     monkeypatch.setattr(kozterulet, "DB_PATH", db)
     monkeypatch.setattr(kozterulet, "SITE_API", api_dir)
     monkeypatch.setitem(kozterulet._tar, "mtime", None)
+    from api import utcalap
+    monkeypatch.setattr(utcalap, "ADATOK", tmp_path)  # a közterület-oldalak adatlapja (itt nincs: az adatbázisból)
     return kozterulet
 
 
@@ -512,9 +514,10 @@ def test_mi_kereso_kozterulet_forrassal(mi_kereso, kozteruleti_adat):
     elkuldott, _ = mi_kereso
     d = TestClient(api_app.app).post("/api/v1/kerdes", json={"kerdes": "Mennyi a távhő díja a Tavasz utcában?"}).json()
     uzenet = elkuldott["messages"][-1]["content"]
-    assert 'tipus="közterület-adat"' in uzenet and "Tavasz utca: létező közterület" in uzenet
-    assert d["forrasok"][0]["n"] == 1  # a dokumentum továbbra is az 1-es; a közterület-adat a lista végén
-    assert any(t["id"] == "kozteruletek" for t in d["forrasok"] + d["tovabbi"])
+    assert 'tipus="utcalap – közterület' in uzenet and "Tavasz utca: létező közterület" in uzenet
+    assert "Ellenőrzött források" in uzenet  # az utcalap lefedettségi sora
+    assert d["forrasok"][0]["n"] == 1  # a dokumentum továbbra is az 1-es; az utcalap a lista végén
+    assert any(t["tipus"] == "kozterulet" for t in d["forrasok"] + d["tovabbi"])
 
 
 def test_overpass_tovabblep_masik_szerverre(monkeypatch):

@@ -52,6 +52,9 @@ def emlites_minta(nev: str) -> re.Pattern:
     szavak = re.split(r"[\s-]+", nev.strip())
     torzs = r"[\s-]+".join(re.escape(s) for s in szavak[:-1])
     utolso = re.escape(szavak[-1])
+    # A szóvégi a és e a toldalék előtt megnyúlik: utca → utcában, utcán, utcát; Duna → Dunán (az „utcai” nem).
+    if utolso[-1:] in "ae":
+        utolso = utolso[:-1] + {"a": "[aá]", "e": "[eé]"}[utolso[-1]]
     return re.compile(rf"(?<![\w]){torzs + r'[\s-]+' if torzs else ''}{utolso}\w*")
 
 
@@ -80,6 +83,42 @@ def emlitesek(con: sqlite3.Connection, nev: str, limit: int = MAX_DOK) -> tuple[
                    "talalat": m.group(0)})
     ki.sort(key=lambda d: (d["datum"] or "", d["id"]), reverse=True)
     return ki[:limit], len(ki)
+
+
+def emlitesek_nevekkel(con: sqlite3.Connection, nevek: list[str], limit: int = MAX_DOK) -> tuple[list[dict], int]:
+    """Mint az emlitesek(), de több névalakra (pl. a térképi „Bogdányi utca” és a jegyzékbeli „Bogdányi út”):
+    a találatok uniója, dokumentumonként egyszer, a legújabbak elöl."""
+    if len(nevek) == 1:
+        return emlitesek(con, nevek[0], limit)
+    egyutt: dict[str, dict] = {}
+    for n in nevek:
+        for d in emlitesek(con, n, 100000)[0]:
+            egyutt.setdefault(d["id"], d)
+    ki = sorted(egyutt.values(), key=lambda d: (d["datum"] or "", d["id"]), reverse=True)
+    return ki[:limit], len(ki)
+
+
+UTCA_UT = {"utca", "ut"}
+
+
+def testver_nevek(kozteruletek: list[dict]) -> dict[str, list[str]]:
+    """{térképi név: [jegyzékbeli név]}: ugyanaz az utca a város jegyzékében „X út”, a térképen „X utca” (vagy fordítva).
+    Csak ha a jegyzékbeli tétel nincs a térképen, és pontosan egy azonos nevű, utca ↔ út jellegű térképi tétel van
+    (a névfeloldó is ezt veszi biztosnak); köz, tér, sor … eltérésnél nem, mert az gyakran két külön közterület."""
+    alapok: dict[str, list[dict]] = {}
+    for t in kozteruletek:
+        r = kulcs(t["nev"]).split()
+        if len(r) >= 2 and r[-1] in UTCA_UT:
+            alapok.setdefault(" ".join(r[:-1]), []).append(t)
+    ki: dict[str, list[str]] = {}
+    for lista in alapok.values():
+        terkep = [t for t in lista if t.get("osm")]
+        if len(terkep) != 1:
+            continue
+        for t in lista:
+            if not t.get("osm") and t["nev"] != terkep[0]["nev"]:
+                ki.setdefault(terkep[0].get("nev_osm") or terkep[0]["nev"], []).append(t["nev"])
+    return ki
 
 
 # --- kis térkép (inline SVG, külső kérés és szkript nélkül) --------------------------------------------------------
@@ -212,6 +251,18 @@ def oldal(nev: str, k: str, utcak: Utcak, zonak: dict, hulladek: dict, doks: lis
     return f"{nev}, Szentendre", leiras, tartalom
 
 
+ADATLAP_DOK = 10  # az adatlapba (és így az MI-kereső utcalapjába) ennyi említő dokumentum kerül, a legújabbak
+
+
+def adatlap(nev: str, s: str, doks: list[dict], osszes: int) -> str:
+    """A közterület-oldal adatai JSON-ban (<adattár>/kozterulet/<slug>.json, nyilvános: /kozterulet/<slug>.json).
+    Az MI-kereső utcalapja ebből veszi a közterületet említő dokumentumokat."""
+    return json.dumps({"nev": nev, "url": f"{ALAP}/kozterulet/{s}", "osszes": osszes,
+                       "dokumentumok": [{k: d.get(k, "") for k in ("id", "tipus", "szam", "datum", "cim", "idezet")}
+                                        for d in doks[:ADATLAP_DOK]]},
+                      ensure_ascii=False, indent=1) + "\n"
+
+
 def index_oldal(nevek: list[str]) -> str:
     betuk: dict[str, list[str]] = {}
     for n in sorted(nevek, key=abc_kulcs):
@@ -239,6 +290,7 @@ def run() -> dict:
     utcak = Utcak(osm)
     zonak = read_json(SITE_API / "parkolasi-zonak.json") or {}
     hulladek = read_json(SITE_API / "hulladek-terkep.json") or {}
+    testverek = testver_nevek((read_json(SITE_API / "kozteruletek.json") or {}).get("kozteruletek", []))
     cel = ADATOK / "kozterulet"
     cel.mkdir(parents=True, exist_ok=True)
     nevek = {k: n for k, n in utcak.nevek.items() if k not in FOUT and not NEM_KOZTERULET.search(n)}
@@ -250,7 +302,7 @@ def run() -> dict:
             if s in slugok:
                 continue  # azonos nevű közterület (egy név, több OSM-darab): egy oldal
             slugok[s] = nev
-            doks, osszes = emlitesek(con, nev)
+            doks, osszes = emlitesek_nevekkel(con, [nev, *testverek.get(nev, [])])  # a jegyzékbeli alak említései is
             emlitett += bool(doks)
             cim, leiras, tartalom = oldal(nev, k, utcak, zonak, hulladek, doks, osszes)
             szoveg = lap(cim, leiras, tartalom, f"/kozterulet/{s}", True, FEJ)
@@ -258,11 +310,17 @@ def run() -> dict:
             if not ut.exists() or ut.read_text(encoding="utf-8") != szoveg:
                 ut.write_text(szoveg, encoding="utf-8")
                 valtozott += 1
+            # Ugyanez géppel olvasható alakban: ebből dolgozik az MI-kereső utcalapja (api/utcalap.py), így az oldal
+            # és az MI ugyanazokat az említéseket látja. Dátum nincs benne, hogy csak az adat változásakor változzon.
+            adat = adatlap(nev, s, doks, osszes)
+            jut = cel / f"{s}.json"
+            if not jut.exists() or jut.read_text(encoding="utf-8") != adat:
+                jut.write_text(adat, encoding="utf-8")
             irt += 1
     (cel / "index.html").write_text(lap("Közterületek", f"Szentendre {len(slugok)} közterülete: parkolás, "
                                         "hulladékszállítás és a város dokumentumai közterületenként.",
                                         index_oldal(list(slugok.values())), "/kozterulet/"), encoding="utf-8")
-    for regi in cel.glob("*.html"):  # megszűnt (átnevezett) közterület oldala: ne maradjon elavult oldal
+    for regi in [*cel.glob("*.html"), *cel.glob("*.json")]:  # megszűnt (átnevezett) közterület: ne maradjon elavult oldal
         if regi.stem != "index" and regi.stem not in slugok:
             regi.unlink()
     (cel / "sitemap.xml").write_text(
