@@ -2,7 +2,7 @@
 // A szentendrei API webapp service workere: a héj (oldal, stílus, betűk, térképkönyvtár) a telefonon marad, így az app
 // net nélkül is megnyílik; a feladatlista és a térképalap mindig a hálózatról jön, ha van net, különben az utoljára
 // letöltött változat. A beküldést (POST) nem érinti. Új változat: a VALTOZAT átírása.
-const VALTOZAT = "szentendrei-app-1";
+const VALTOZAT = "szentendrei-app-2";
 const HEJ = [
   "/app/", "/app/app.css", "/app/javito.js", "/app/tema.js", "/app/manifest.webmanifest", "/app/ikon-192.png",
   "/style.css", "/favicon.svg", "/vendor/leaflet-1.9.4/leaflet.css", "/vendor/leaflet-1.9.4/leaflet.js",

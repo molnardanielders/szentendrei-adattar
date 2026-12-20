@@ -23,6 +23,23 @@ keresők nem indexelik (`noindex`); próbaüzem.*
   nyitva van).
 - A szentendrei.hu-n választott megjelenés (téma, betűméret) az appban is érvényes.
 
+## Fotó a javaslathoz
+
+*2026. december 20. Kikapcsolva érkezik: a szerveren a `JAVASLAT_KEP=1` sor kapcsolja be az `/etc/szentendrei/env`
+fájlban (utána `systemctl restart szentendrei-api`). Nyilvános bekapcsolás előtt jogi átnézés kell.*
+
+- A kártyán „Fotót készítek” (kamera) és „Galériából”, feladatonként legfeljebb 3 kép. Csak fotó is elég válasznak.
+- **Kitakarás:** a gomb után az ujjal áthúzott téglalap elhomályosodik (pixelezés); „Visszavonás”, „Törlés”.
+- Küldés előtt kötelező megerősíteni: nincs a képen felismerhető ember vagy rendszám (vagy kitakarta), és
+  hozzájárul a felhasználáshoz.
+- **A telefon** a hosszabb oldalt 1600 képpontra kicsinyíti, és JPEG-ként újrakódolja: a helyadat (EXIF) így nem
+  megy át. **A szerver** (`kep_feldolgoz`) ellenőrzi (JPEG, PNG vagy WebP, legfeljebb 2,5 MB), még egyszer
+  metaadat nélkül újrakódolja, és e-mail-mellékletként (`foto-1.jpg` …) továbbítja; nem tárolja.
+- A levél emlékeztet: a fotót a javaslat feldolgozása után törölni kell, legfeljebb 30 napon belül. Ezt az
+  adatkezelési tájékoztató ígéri.
+- Net nélkül a fotós javaslat is a várólistára kerül; ha nem fér el a telefon tárhelyén, az app szól, és nem teszi el.
+- A webapp a `GET /api/v1/javaslat` válaszából tudja, kínálhat-e fotót (`{"kep": true, "kep_db": 3, "kep_oldal": 1600}`).
+
 ## Adatvédelem
 
 - A látogató helyét **csak a telefon** használja: letölti a teljes feladatlistát, és maga számolja a távolságot. A
@@ -60,7 +77,6 @@ A beküldési korlát óránként 12 javaslat (eddig 5), mert séta közben egy 
 
 ## Következő lépések
 
-- Fotó a bizonyítéknak (utcatábla, kereszteződés): a telefon kicsinyíti, törli a helyadatát, és e-mail-mellékletként
-  megy. Előtte az adatkezelési tájékoztató kiegészítése és jogi átnézés kell.
+- A fotó nyilvános bekapcsolása a jogi átnézés után.
 - A Javítás oldal is a `feladatok.json`-ból dolgozhat (egy helyen a kérdések és a válaszlehetőségek).
 - Ha kell a Play Áruház: a kész webapp csomagolható (TWA), újraírás nélkül.

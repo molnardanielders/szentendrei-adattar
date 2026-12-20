@@ -16,7 +16,7 @@
 
   // --- a telefon emlékezete ---------------------------------------------------------------------------------------
   const olvas = (k, alap) => { try { return JSON.parse(localStorage.getItem(k)) ?? alap; } catch (e) { return alap; } };
-  const ir = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* privát mód: csak most él */ } };
+  const ir = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; /* privát mód vagy betelt */ } };
   let allapot = olvas(ALLAPOT_KULCS, {});          // {id: {a: "kuldve" | "var" | "kihagyva", t: időbélyeg}}
   let kimeno = olvas(KIMENO_KULCS, []);            // a még el nem ment javaslatok (net nélkül vagy korlát miatt)
   const jelol = (id, a) => { allapot[id] = {a, t: Date.now()}; ir(ALLAPOT_KULCS, allapot); };
@@ -201,6 +201,7 @@
     if (hely) jm.push('<li><i class="j-te"></i>Ön itt van</li>');
     $("fJelmagy").innerHTML = jm.join("");
     $("urlap").reset();
+    fotokTorol();
     $("urlap").hidden = false;
     $("kesz").hidden = true;
     $("allapot").textContent = ""; $("allapot").classList.remove("hiba");
@@ -217,11 +218,15 @@
     all.classList.remove("hiba");
     const email = String(ad.get("email") || "").trim();
     if (email && !ad.get("hozzajarulas")) { all.textContent = "Ha választ kér, kérjük, pipálja be a hozzájárulást."; all.classList.add("hiba"); return; }
-    if (!ad.get("valasz") && !String(ad.get("szoveg") || "").trim() && !jeloltPont) {
-      all.textContent = "Kérjük, válasszon, jelöljön a térképen, vagy írjon megjegyzést."; all.classList.add("hiba"); return;
+    if (!ad.get("valasz") && !String(ad.get("szoveg") || "").trim() && !jeloltPont && !fotok.length) {
+      all.textContent = "Kérjük, válasszon, jelöljön a térképen, készítsen fotót, vagy írjon megjegyzést."; all.classList.add("hiba"); return;
+    }
+    if (fotok.length && !ad.get("kep_hozzajarulas")) {
+      all.textContent = "A fotó küldéséhez kérjük, pipálja be a megerősítést (nincs rajta felismerhető ember vagy rendszám)."; all.classList.add("hiba"); return;
     }
     const adat = {tetel: f.id, valasz: ad.get("valasz") || "", szoveg: ad.get("szoveg") || "", pont: jeloltPont, email,
       hozzajarulas: !!ad.get("hozzajarulas"), kitoltve_mp: Math.round((Date.now() - megnyitva) / 1000), weboldal: ad.get("weboldal") || "", honnan: "app"};
+    if (fotok.length) { adat.kepek = fotok.map((x) => x.kimenet()); adat.kep_hozzajarulas = true; }
     $("kuldGomb").disabled = true;
     all.textContent = "Küldés…";
     const v = await kuld(adat);
@@ -229,7 +234,13 @@
       jelol(f.id, "kuldve");
       kesz(v.uzenet || "Köszönjük a javaslatot!");
     } else if (v.kesobb) {
-      kimeno.push(adat); ir(KIMENO_KULCS, kimeno);
+      kimeno.push(adat);
+      if (!ir(KIMENO_KULCS, kimeno)) {  // a fotó nem fér el a telefon tárhelyén: nem tesszük el, hogy el ne vesszen csendben
+        kimeno.pop();
+        all.textContent = "Most nincs kapcsolat, és a fotóval együtt nem tudjuk eltenni a javaslatot. Kérjük, küldje el, amikor lesz térerő, vagy fotó nélkül."; all.classList.add("hiba");
+        $("kuldGomb").disabled = false;
+        return;
+      }
       jelol(f.id, "var");
       kesz(v.okSzoveg);
       utemez();
@@ -276,6 +287,77 @@
     kuldesben = false;
     szamlaloKiir();
     utemez();
+  }
+
+  // --- fotó: a telefon kicsinyíti és újrakódolja (a helyadat így nem megy át), kitakarás ujjal ----------------------
+  let fotok = [], kepBe = false, kepOldal = 1600, kepDb = 3;
+  function fotokTorol() { fotok = []; $("fotok").innerHTML = ""; $("fotoHozza").hidden = true; fotoGombok(); }
+  function fotoGombok() { for (const id of ["fotoKamera", "fotoGaleria"]) $(id).closest("label").hidden = fotok.length >= kepDb; }
+  async function kepBetolt(fajl) {
+    let forras;
+    try { forras = await createImageBitmap(fajl, {imageOrientation: "from-image"}); } catch (e) {
+      forras = await new Promise((ok, hiba) => { const i = new Image(); i.onload = () => ok(i); i.onerror = hiba; i.src = URL.createObjectURL(fajl); });
+    }
+    const w = forras.width, h = forras.height, k = Math.min(1, kepOldal / Math.max(w, h));
+    const alap = document.createElement("canvas");
+    alap.width = Math.round(w * k); alap.height = Math.round(h * k);
+    alap.getContext("2d").drawImage(forras, 0, 0, alap.width, alap.height);
+    return alap;
+  }
+  function fotoHozzaad(alap) {
+    const vaszon = document.createElement("canvas"), ctx = vaszon.getContext("2d");
+    vaszon.width = alap.width; vaszon.height = alap.height;
+    const takarasok = [];
+    const rajzol = (uj) => {
+      ctx.drawImage(alap, 0, 0);
+      for (const t of uj ? [...takarasok, uj] : takarasok) {
+        const x = Math.min(t[0], t[2]), y = Math.min(t[1], t[3]), w = Math.abs(t[2] - t[0]), h = Math.abs(t[3] - t[1]);
+        if (w < 4 || h < 4) continue;
+        const blokk = Math.max(10, Math.round(Math.max(vaszon.width, vaszon.height) / 45));
+        const kicsi = document.createElement("canvas");  // pixelezés: kicsinyítés, majd nagyítás simítás nélkül
+        kicsi.width = Math.max(1, Math.round(w / blokk)); kicsi.height = Math.max(1, Math.round(h / blokk));
+        kicsi.getContext("2d").drawImage(alap, x, y, w, h, 0, 0, kicsi.width, kicsi.height);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(kicsi, 0, 0, kicsi.width, kicsi.height, x, y, w, h);
+        ctx.imageSmoothingEnabled = true;
+      }
+    };
+    rajzol();
+    const fig = document.createElement("figure");
+    fig.innerHTML = '<figcaption><button type="button" data-m="kitakar" aria-pressed="false">Kitakarás</button>'
+      + '<button type="button" data-m="vissza">Visszavonás</button><button type="button" data-m="torol">Törlés</button>'
+      + '<span class="tipp" hidden>Húzza át az ujját azon, amit el akar homályosítani (arc, rendszám).</span></figcaption>';
+    fig.prepend(vaszon);
+    $("fotok").appendChild(fig);
+    let kezd = null;
+    const hely_ = (e) => { const r = vaszon.getBoundingClientRect(); return [(e.clientX - r.left) * vaszon.width / r.width, (e.clientY - r.top) * vaszon.height / r.height]; };
+    vaszon.addEventListener("pointerdown", (e) => { if (!fig.classList.contains("kitakar")) return; kezd = hely_(e); vaszon.setPointerCapture(e.pointerId); e.preventDefault(); });
+    vaszon.addEventListener("pointermove", (e) => { if (kezd) rajzol([...kezd, ...hely_(e)]); });
+    vaszon.addEventListener("pointerup", (e) => { if (!kezd) return; const t = [...kezd, ...hely_(e)]; kezd = null; if (Math.abs(t[2] - t[0]) > 4 && Math.abs(t[3] - t[1]) > 4) takarasok.push(t); rajzol(); });
+    const foto = {kimenet: () => vaszon.toDataURL("image/jpeg", 0.82)};
+    fig.querySelector("figcaption").addEventListener("click", (e) => {
+      const m = e.target.closest("button")?.dataset.m;
+      if (m === "kitakar") { const be = fig.classList.toggle("kitakar"); e.target.setAttribute("aria-pressed", be); fig.querySelector(".tipp").hidden = !be; }
+      if (m === "vissza") { takarasok.pop(); rajzol(); }
+      if (m === "torol") { fotok = fotok.filter((x) => x !== foto); fig.remove(); $("fotoHozza").hidden = !fotok.length; fotoGombok(); }
+    });
+    fotok.push(foto);
+    $("fotoHozza").hidden = false;
+    fotoGombok();
+  }
+  async function fotoValasztas(e) {
+    const fajlok = [...e.target.files].slice(0, kepDb - fotok.length);
+    e.target.value = "";
+    for (const fajl of fajlok) {
+      try { fotoHozzaad(await kepBetolt(fajl)); } catch (err) { $("allapot").textContent = "Ezt a képet nem tudjuk megnyitni."; }
+    }
+  }
+  async function kepBeallitas() {  // be van-e kapcsolva a képküldés a szerveren (net nélkül a legutóbbi válasz)
+    try {
+      const r = await fetch("/api/v1/javaslat", {cache: "no-cache"});
+      if (r.ok) { const j = await r.json(); kepBe = !!j.kep; kepOldal = j.kep_oldal || kepOldal; kepDb = j.kep_db || kepDb; ir("szentendrei-app-kep", kepBe); }
+    } catch (e) { kepBe = !!olvas("szentendrei-app-kep", false); }
+    $("fotoBlokk").hidden = !kepBe;
   }
 
   // --- lista ------------------------------------------------------------------------------------------------------
@@ -341,6 +423,9 @@
     navigator.permissions?.query({name: "geolocation"}).then((p) => { if (p.state === "granted") helyKell(); }).catch(() => {});
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/app/sw.js", {scope: "/app/"}).catch(() => {});
     telepitesJavaslat();
+    $("fotoKamera").addEventListener("change", fotoValasztas);
+    $("fotoGaleria").addEventListener("change", fotoValasztas);
+    kepBeallitas();
     betolt().then(kiurit);
   }
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", indit) : indit();

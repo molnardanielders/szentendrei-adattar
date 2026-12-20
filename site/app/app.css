@@ -76,3 +76,20 @@ main{max-width:640px;margin:0 auto;padding:16px var(--a-gutter) calc(24px + env(
 .p-unev::before{display:none}
 .leaflet-container{font:inherit}
 :root[data-theme="kontraszt"] .a-lehetoseg:has(input:checked){outline:3px solid #FFE14D}
+
+/* fotó a javaslathoz */
+.a-foto{border-top:1px solid var(--line);padding:10px 0}
+.a-foto-cim{margin:0;font-weight:600}
+.a-foto-gombok{display:flex;gap:8px;flex-wrap:wrap}
+.a-foto-gombok .btn{flex:1;min-height:46px;display:flex;align-items:center;justify-content:center;border-radius:12px}
+.a-rejtett{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.a-fotok{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.a-fotok figure{margin:0;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--surface)}
+.a-fotok canvas{display:block;width:100%;height:auto;max-height:60vh;object-fit:contain;border-radius:8px;touch-action:pan-y}
+.a-fotok figure.kitakar canvas{touch-action:none;outline:3px solid var(--ochre)}
+.a-fotok figcaption{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:13.5px;color:var(--muted);align-items:center}
+.a-fotok figcaption button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer;min-height:38px}
+.a-fotok figcaption button[aria-pressed="true"]{background:var(--ochre-soft);border-color:var(--ochre)}
+.a-fotok figcaption .tipp{flex-basis:100%}
+
+[hidden]{display:none!important}

@@ -746,6 +746,7 @@ def szakerto(j: Jelentkezes, request: Request):
 
 # óránként 12: séta közben, az appból egy órában több feladat is elkészülhet (2026-12-20; addig 5)
 JAVASLAT_PER_ORA, JAVASLAT_PER_NAP, JAVASLAT_OSSZES_NAP = 12, 40, 300
+KEP_DB, KEP_MERET, KEP_OLDAL = 3, 2_500_000, 1600  # képek javaslatonként, bájt (dekódolva), a hosszabb oldal képpontban
 _javaslatok: dict[str, deque] = defaultdict(deque)
 _javaslat_nap: list = ["", 0]
 _VEZERLO = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
@@ -761,6 +762,46 @@ class Javaslat(BaseModel):
     kitoltve_mp: int = Field(default=0, ge=0, le=86400 * 7)
     weboldal: str = ""  # csapda a robotoknak: ember nem tölti ki (rejtett mező)
     honnan: Literal["web", "app"] = "web"  # a /javitas oldal vagy a szentendrei API webapp (/app/)
+    # fotók a helyszínről (utcatábla, kereszteződés), base64 JPEG/PNG/WebP; csak ha a JAVASLAT_KEP=1 be van kapcsolva
+    kepek: list[str] = Field(default_factory=list, max_length=KEP_DB)
+    kep_hozzajarulas: bool = False  # nincs rajta felismerhető ember vagy rendszám (vagy kitakarta), és hozzájárul
+
+
+# --- fotók a javaslathoz (/app/): a telefon kicsinyíti és újrakódolja (így a helyadat sem megy át), a szerver még
+# egyszer újrakódolja metaadat nélkül, és csak e-mail-mellékletként továbbítja; nem tárolja. Bekapcsolás: JAVASLAT_KEP=1
+# az /etc/szentendrei/env-ben (az adatkezelési tájékoztató és a jogi átnézés után).
+
+def kep_bekapcsolva() -> bool:
+    return os.environ.get("JAVASLAT_KEP") == "1"
+
+
+def kep_feldolgoz(b64: str) -> bytes:
+    """Egy beküldött kép ellenőrzése és újrakódolása: JPEG, legfeljebb KEP_OLDAL képpont, metaadat (EXIF, helyadat) nélkül."""
+    import base64
+    import io
+
+    from PIL import Image, ImageOps
+    adat = b64.split(",", 1)[1] if b64.startswith("data:") else b64
+    try:
+        nyers = base64.b64decode(adat, validate=True)
+    except ValueError:
+        raise HTTPException(422, "A kép nem olvasható.")
+    if len(nyers) > KEP_MERET:
+        raise HTTPException(422, "A kép túl nagy.")
+    try:
+        Image.MAX_IMAGE_PIXELS = 40_000_000
+        with Image.open(io.BytesIO(nyers)) as k:
+            if k.format not in ("JPEG", "PNG", "WEBP"):
+                raise HTTPException(422, "Csak JPEG, PNG vagy WebP kép küldhető.")
+            k = ImageOps.exif_transpose(k).convert("RGB")
+            k.thumbnail((KEP_OLDAL, KEP_OLDAL))
+            ki = io.BytesIO()
+            k.save(ki, "JPEG", quality=85, optimize=True)  # exif nélkül: a metaadat nem kerül át
+            return ki.getvalue()
+    except HTTPException:
+        raise
+    except Exception:  # noqa: BLE001 – sérült vagy nem kép
+        raise HTTPException(422, "A kép nem olvasható.")
 
 
 def javaslat_korlat(ip: str) -> None:
@@ -815,7 +856,7 @@ def javaslat_level(j: Javaslat, tetel: dict) -> tuple[str, str]:
     return targy, "\n".join(sorok)
 
 
-def javaslat_kuld(targy: str, szoveg: str, valaszcim: str = "") -> bool:
+def javaslat_kuld(targy: str, szoveg: str, valaszcim: str = "", mellekletek: list[tuple[str, bytes]] | None = None) -> bool:
     """SMTP-n elküldi a levelet; True: elküldve. A beállítás a riasztásé (/etc/szentendrei/env)."""
     import smtplib
     from email.message import EmailMessage
@@ -835,6 +876,8 @@ def javaslat_kuld(targy: str, szoveg: str, valaszcim: str = "") -> bool:
     m["Date"] = formatdate(localtime=True)
     m["Message-ID"] = make_msgid(domain=felado.split("@")[-1])
     m.set_content(szoveg)
+    for nev, adat in mellekletek or []:
+        m.add_attachment(adat, maintype="image", subtype="jpeg", filename=nev)
     try:
         with smtplib.SMTP_SSL(_env("SMTP_HOST"), int(_env("SMTP_PORT", "465")), timeout=30) as s:
             s.login(_env("SMTP_USER", felado), _env("SMTP_PASS"))
@@ -843,6 +886,12 @@ def javaslat_kuld(targy: str, szoveg: str, valaszcim: str = "") -> bool:
     except Exception as e:  # noqa: BLE001
         logging.getLogger("szentendrei").error("A javaslat levele nem ment el: %s", e)
         return False
+
+
+@app.get("/api/v1/javaslat")
+def javaslat_beallitas():
+    """Mit fogad most a javaslat-végpont (a webapp ebből tudja, kínálhat-e fotót)."""
+    return {"kep": kep_bekapcsolva(), "kep_db": KEP_DB, "kep_oldal": KEP_OLDAL}
 
 
 @app.post("/api/v1/javaslat")
@@ -858,7 +907,13 @@ def javaslat(j: Javaslat, request: Request):
                     if t.get("id") and not t.get("biztos")})
     if j.tetel not in tetelek:
         raise HTTPException(422, "Ismeretlen tétel. Kérjük, frissítse az oldalt.")
-    if not (_tiszta(j.valasz) or _tiszta(j.szoveg) or j.pont):
+    if j.kepek and not kep_bekapcsolva():
+        raise HTTPException(422, "A képküldés most nem érhető el. Kérjük, írja le szövegesen, mit lát.")
+    if j.kepek and not j.kep_hozzajarulas:
+        raise HTTPException(422, "Kép küldéséhez kérjük, erősítse meg, hogy nincs rajta felismerhető ember vagy rendszám, "
+                                 "és hozzájárul a felhasználásához.")
+    mellekletek = [(f"foto-{i}.jpg", kep_feldolgoz(k)) for i, k in enumerate(j.kepek, 1)]
+    if not (_tiszta(j.valasz) or _tiszta(j.szoveg) or j.pont or mellekletek):
         raise HTTPException(422, "Kérjük, válasszon egy lehetőséget, jelöljön a térképen, vagy írjon megjegyzést.")
     if j.pont and not (47.55 <= j.pont[0] <= 47.80 and 18.85 <= j.pont[1] <= 19.20):
         raise HTTPException(422, "A jelölt pont Szentendrén kívül esik.")
@@ -869,7 +924,11 @@ def javaslat(j: Javaslat, request: Request):
         if not j.hozzajarulas:
             raise HTTPException(422, "Ha választ kér, kérjük, járuljon hozzá, hogy az e-mail-címét erre használjuk.")
     targy, szoveg = javaslat_level(j.model_copy(update={"email": email}), tetelek[j.tetel])
-    if not javaslat_kuld(targy, szoveg, email):
+    if mellekletek:
+        szoveg += (f"\n\nFotó: {len(mellekletek)} db, mellékletben (a szerver kicsinyítette és metaadat nélkül újrakódolta). "
+                   "A beküldő megerősítette, hogy nincs rajta felismerhető ember vagy rendszám. A javaslat feldolgozása "
+                   "után töröld, legfeljebb 30 napon belül (adatkezelési tájékoztató).")
+    if not (javaslat_kuld(targy, szoveg, email, mellekletek) if mellekletek else javaslat_kuld(targy, szoveg, email)):
         raise HTTPException(503, "A javaslatot most nem sikerült elküldeni. Kérjük, próbálja újra később, vagy írjon a "
                                  "johogy@szentendrei.hu címre.")
     return {"ok": True, "uzenet": "Köszönjük a javaslatot! Megkaptuk, és átnézzük."}

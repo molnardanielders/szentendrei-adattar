@@ -81,3 +81,56 @@ def test_webapp_fajlok():
         assert (ROOT / "site" / (u.lstrip("/") or "index.html")).exists() or u == "/app/", u
     js = (app / "javito.js").read_text(encoding="utf-8")
     assert 'honnan: "app"' in js and "/api/v1/javaslat" in js and 'style="' not in js
+
+
+def _kep_b64(fmt="JPEG", meret=(2400, 1200), exif=True) -> str:
+    import base64
+    import io
+
+    from PIL import Image
+    k = Image.new("RGB", meret, (200, 50, 50))
+    ki = io.BytesIO()
+    if exif and fmt == "JPEG":
+        e = Image.Exif()
+        e[0x8825] = {2: (47.0, 40.0, 0.0)}  # GPS-adat: nem mehet tovább
+        e[0x010F] = "Telefongyártó"
+        k.save(ki, fmt, exif=e.tobytes())
+    else:
+        k.save(ki, fmt)
+    return "data:image/jpeg;base64," + base64.b64encode(ki.getvalue()).decode()
+
+
+def test_javaslat_fotoval(tmp_path, monkeypatch):
+    """Fotó a javaslathoz: csak bekapcsolva és megerősítéssel; a szerver kicsinyíti, a metaadatot eldobja, nem tárolja."""
+    import collections
+    import io
+
+    from fastapi.testclient import TestClient
+    from PIL import Image
+
+    import api.app as a
+    from pipeline import common
+    (tmp_path / "parkolasi-zonak.json").write_text(json.dumps(ZONAK), encoding="utf-8")
+    monkeypatch.setattr(common, "SITE_API", tmp_path)
+    monkeypatch.setattr(a, "_javaslatok", collections.defaultdict(collections.deque))
+    monkeypatch.setattr(a, "_javaslat_nap", ["", 0])
+    elkuldott = []
+    monkeypatch.setattr(a, "javaslat_kuld", lambda t, s, v="", m=None: elkuldott.append((t, s, v, m)) or True)
+    c = TestClient(a.app)
+    alap = {"tetel": "postas", "kitoltve_mp": 20, "honnan": "app", "kepek": [_kep_b64()], "kep_hozzajarulas": True}
+    monkeypatch.delenv("JAVASLAT_KEP", raising=False)
+    assert c.get("/api/v1/javaslat").json()["kep"] is False
+    r = c.post("/api/v1/javaslat", json=alap)
+    assert r.status_code == 422 and "nem érhető el" in r.json()["detail"] and not elkuldott
+    monkeypatch.setenv("JAVASLAT_KEP", "1")
+    assert c.get("/api/v1/javaslat").json() == {"kep": True, "kep_db": 3, "kep_oldal": 1600}
+    assert c.post("/api/v1/javaslat", json=alap | {"kep_hozzajarulas": False}).status_code == 422
+    r = c.post("/api/v1/javaslat", json=alap)  # csak fotó, válasz nélkül is elég
+    assert r.status_code == 200, r.text
+    _, szoveg, _, mellekletek = elkuldott[-1]
+    assert "Fotó: 1 db" in szoveg and mellekletek[0][0] == "foto-1.jpg"
+    with Image.open(io.BytesIO(mellekletek[0][1])) as k:
+        assert k.format == "JPEG" and max(k.size) == 1600 and not k.getexif()  # kicsinyítve, EXIF (GPS) nélkül
+    assert c.post("/api/v1/javaslat", json=alap | {"kepek": ["data:image/jpeg;base64,bm9uY3NrZXA="]}).status_code == 422
+    assert c.post("/api/v1/javaslat", json=alap | {"kepek": [_kep_b64()] * 4}).status_code == 422  # legfeljebb 3
+    assert c.post("/api/v1/javaslat", json=alap | {"kepek": [_kep_b64("PNG", (300, 200))]}).status_code == 200

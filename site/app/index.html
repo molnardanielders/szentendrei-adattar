@@ -59,12 +59,22 @@
     <form id="urlap" class="a-urlap" novalidate>
       <fieldset><legend id="fValaszKerdes"></legend><div id="fLehetosegek" class="a-lehetosegek"></div></fieldset>
       <p class="a-megj a-pontjel" id="pontJel">Ha tudja, hol van, koppintson a helyére a térképen.</p>
+      <div class="a-foto" id="fotoBlokk" hidden>
+        <p class="a-foto-cim">Fotó (nem kötelező, legfeljebb 3)</p>
+        <p class="a-megj">Utcatábla, kereszteződés, házszám. Ne legyen rajta felismerhető ember vagy rendszám; ha mégis, a „Kitakarás” gombbal húzza át rajta az ujját, és elhomályosítjuk. A kép helyadatát a telefon küldés előtt törli.</p>
+        <div class="a-foto-gombok">
+          <label class="btn masodlagos">Fotót készítek<input type="file" accept="image/*" capture="environment" id="fotoKamera" class="a-rejtett"></label>
+          <label class="btn masodlagos">Galériából<input type="file" accept="image/*" multiple id="fotoGaleria" class="a-rejtett"></label>
+        </div>
+        <div class="a-fotok" id="fotok"></div>
+        <label class="a-hozza" id="fotoHozza" hidden><input type="checkbox" name="kep_hozzajarulas"><span>A képeken nincs felismerhető ember vagy rendszám (vagy kitakartam), és hozzájárulok, hogy a javaslat feldolgozásához felhasználják (<a href="/adatkezeles">adatkezelés</a>).</span></label>
+      </div>
       <details class="a-tobb"><summary>Megjegyzést írok</summary>
         <label class="a-blokk">Megjegyzés (nem kötelező)<textarea name="szoveg" maxlength="1500" rows="3" placeholder="Pl. mi áll az utcatáblán, melyik kereszteződésnél van."></textarea></label>
       </details>
       <details class="a-tobb"><summary>Választ kérek e-mailben</summary>
         <label class="a-blokk">E-mail-cím<input type="email" name="email" maxlength="200" autocomplete="email"></label>
-        <label class="a-hozza"><input type="checkbox" name="hozzajarulas"> Hozzájárulok, hogy az e-mail-címemet a válaszhoz használják (<a href="/adatkezeles">adatkezelés</a>).</label>
+        <label class="a-hozza"><input type="checkbox" name="hozzajarulas"><span>Hozzájárulok, hogy az e-mail-címemet a válaszhoz használják (<a href="/adatkezeles">adatkezelés</a>).</span></label>
       </details>
       <label class="a-csapda" aria-hidden="true">Weboldal<input name="weboldal" tabindex="-1" autocomplete="off"></label>
       <p class="a-allapot" id="allapot" role="status" aria-live="polite"></p>
