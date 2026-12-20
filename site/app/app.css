@@ -1,0 +1,78 @@
+/* SPDX-License-Identifier: EUPL-1.2 */
+/* szentendrei API webapp: mobilra szabott, egyhasábos felület. A színek és a betűk a /style.css-ből jönnek
+   (Művésztelep paletta, világos, sötét és nagy kontrasztú téma). */
+:root{--a-gutter:16px;--a-also:76px}
+body{min-height:100dvh}
+.a-sav{padding:6px var(--a-gutter);font-size:13px}
+.a-fej{position:sticky;top:0;z-index:1000;display:flex;align-items:center;gap:8px;background:var(--surface);
+  border-bottom:1px solid var(--line);padding:8px var(--a-gutter);padding-top:max(8px,env(safe-area-inset-top))}
+.a-logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);min-width:0}
+.a-logo svg{width:36px;height:29px;flex:none}
+.a-nev{font-family:"Bricolage Grotesque","Public Sans",sans-serif;font-weight:700;font-size:19px;letter-spacing:-.02em;white-space:nowrap}
+.a-vissza{font:inherit;font-size:28px;line-height:1;width:40px;height:40px;border:0;border-radius:8px;background:transparent;color:var(--danube);cursor:pointer;flex:none;padding:0 0 4px}
+.a-vissza:hover{background:var(--danube-soft)}
+.a-hely{margin-left:auto;font-size:12.5px;color:var(--muted);text-align:right;line-height:1.25}
+.a-hely.on::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#2E8B57;margin-right:6px;vertical-align:1px}
+
+main{max-width:640px;margin:0 auto;padding:16px var(--a-gutter) calc(24px + env(safe-area-inset-bottom))}
+.a-nezet h1{font-size:26px;margin:4px 0 10px}
+.a-bev{font-size:16.5px;margin:0 0 14px}
+.a-szamlalo{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 16px;font-size:15px}
+.a-szamlalo b{font-family:"Bricolage Grotesque","Public Sans",sans-serif;font-size:24px;color:var(--danube);margin-right:2px}
+.a-sav-kesz{height:6px;border-radius:3px;background:var(--line);margin-top:10px;overflow:hidden}
+.a-sav-kesz i{display:block;height:100%;background:#2E8B57;width:0}
+.a-gombsor{display:flex;flex-direction:column;gap:10px;margin:0 0 14px}
+.btn.a-nagy{width:100%;min-height:52px;font-size:17px;border-radius:12px}
+.a-megj{font-size:14px;color:var(--muted);margin:8px 0}
+.a-kicsi{font-size:12.5px;margin-top:22px}
+
+/* feladat */
+.a-tipus{margin:0;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+#fCim{font-size:23px;overflow-wrap:anywhere}
+.a-tav{margin:0 0 6px;font-weight:600;color:var(--danube)}
+.a-tav:empty{display:none}
+.a-hol{margin:0 0 8px;font-size:14px;color:var(--muted)}
+.a-terkep{height:46vh;min-height:260px;max-height:440px;border:1px solid var(--line);border-radius:12px;margin:10px 0 6px;background:var(--bg);z-index:1}
+.a-jelmagy{list-style:none;margin:0 0 12px;padding:0;font-size:13.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 14px}
+.a-jelmagy i{display:inline-block;width:18px;height:0;border-top:4px solid;margin-right:6px;vertical-align:4px}
+.a-jelmagy .j-fo{border-color:var(--j-fo)}.a-jelmagy .j-alt{border-color:var(--j-alt);border-top-style:dashed}
+.a-jelmagy .j-hatar{border-color:var(--j-hatar)}.a-jelmagy .j-te{width:10px;height:10px;border:0;border-radius:50%;background:#2E8B57;vertical-align:0}
+.a-jelmagy .j-kor{width:12px;height:12px;border:1px dashed var(--j-fo);border-radius:50%;vertical-align:-1px}
+.a-urlap fieldset{border:0;margin:0;padding:0}
+.a-urlap legend{font-weight:600;margin-bottom:8px;padding:0}
+.a-lehetosegek{display:flex;flex-direction:column;gap:8px}
+.a-lehetoseg{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--surface);cursor:pointer;min-height:48px}
+.a-lehetoseg input{margin:3px 0 0;width:20px;height:20px;flex:none;accent-color:var(--danube)}
+.a-lehetoseg:has(input:checked){border-color:var(--danube);background:var(--danube-soft)}
+.a-pontjel.van{color:var(--ink);font-weight:600}
+.a-tobb{border-top:1px solid var(--line);padding:10px 0}
+.a-tobb summary{cursor:pointer;color:var(--danube);font-weight:600}
+.a-blokk{display:flex;flex-direction:column;gap:4px;margin-top:10px;font-size:14px}
+.a-blokk textarea,.a-blokk input{font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);width:100%}
+.a-hozza{display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:14px}
+.a-csapda{position:absolute;left:-9999px}
+.a-allapot{min-height:1.4em;margin:8px 0;font-weight:600}
+.a-allapot.hiba{color:var(--brick)}
+.a-also{position:sticky;bottom:0;z-index:999;display:flex;gap:10px;background:var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.a-also .btn{flex:1;min-height:50px;font-size:16.5px;border-radius:12px}
+.a-also .btn:last-child{flex:1.6}
+.a-kesz{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:12px}
+.a-kesz-cim{font-size:18px;font-weight:600;margin:0 0 12px}
+
+/* lista */
+.a-szuro{display:flex;gap:6px;margin:0 0 8px;flex-wrap:wrap}
+.a-ful{font:inherit;font-size:14.5px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 14px;cursor:pointer;min-height:40px}
+.a-ful[aria-pressed="true"]{background:var(--danube);border-color:var(--danube);color:var(--surface)}
+.a-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.a-lista button{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.a-lista button:focus-visible{outline:2px solid var(--danube);outline-offset:2px}
+.a-lista .c{display:block;font-weight:600;overflow-wrap:anywhere}
+.a-lista .m{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;color:var(--muted);margin-top:2px}
+.a-lista .jel{font-weight:600}
+.a-lista .jel.kuldve{color:#2E8B57}.a-lista .jel.var{color:var(--ochre)}.a-lista .jel.kihagyva{color:var(--muted)}
+
+/* térkép: utcanevek és a látogató helye */
+.p-unev{background:transparent;border:0;box-shadow:none;color:var(--t-szoveg);font-size:11px;font-weight:600;text-shadow:0 0 3px var(--surface),0 0 3px var(--surface)}
+.p-unev::before{display:none}
+.leaflet-container{font:inherit}
+:root[data-theme="kontraszt"] .a-lehetoseg:has(input:checked){outline:3px solid #FFE14D}

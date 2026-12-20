@@ -12,6 +12,7 @@ import re
 import sqlite3
 import time
 from collections import defaultdict, deque
+from typing import Literal
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
@@ -743,7 +744,8 @@ def szakerto(j: Jelentkezes, request: Request):
 # se a javaslatot, se az IP-címet (a korlát csak a memóriában számol). Külső szolgáltató (captcha) nincs; a robotok ellen
 # rejtett csapdamező, a kitöltés idejének ellenőrzése, látogatónkénti és napi összesített korlát.
 
-JAVASLAT_PER_ORA, JAVASLAT_PER_NAP, JAVASLAT_OSSZES_NAP = 5, 20, 300
+# óránként 12: séta közben, az appból egy órában több feladat is elkészülhet (2026-12-20; addig 5)
+JAVASLAT_PER_ORA, JAVASLAT_PER_NAP, JAVASLAT_OSSZES_NAP = 12, 40, 300
 _javaslatok: dict[str, deque] = defaultdict(deque)
 _javaslat_nap: list = ["", 0]
 _VEZERLO = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
@@ -758,6 +760,7 @@ class Javaslat(BaseModel):
     hozzajarulas: bool = False
     kitoltve_mp: int = Field(default=0, ge=0, le=86400 * 7)
     weboldal: str = ""  # csapda a robotoknak: ember nem tölti ki (rejtett mező)
+    honnan: Literal["web", "app"] = "web"  # a /javitas oldal vagy a szentendrei API webapp (/app/)
 
 
 def javaslat_korlat(ip: str) -> None:
@@ -766,7 +769,7 @@ def javaslat_korlat(ip: str) -> None:
     while q and most - q[0] > 3600:
         q.popleft()
     if len(q) >= JAVASLAT_PER_ORA:
-        raise HTTPException(429, "Egy órán belül legfeljebb öt javaslatot küldhet. Kérjük, próbálja később.")
+        raise HTTPException(429, f"Egy órán belül legfeljebb {JAVASLAT_PER_ORA} javaslatot küldhet. Kérjük, próbálja később.")
     nap = time.strftime("%Y-%m-%d")
     if _javaslat_nap[0] != nap:
         _javaslat_nap[:] = [nap, 0]
@@ -802,7 +805,8 @@ def javaslat_level(j: Javaslat, tetel: dict) -> tuple[str, str]:
                   f"  OpenStreetMap: https://www.openstreetmap.org/?mlat={lat:.6f}&mlon={lon:.6f}#map=19/{lat:.6f}/{lon:.6f}",
                   f"  Google műholdkép: https://www.google.com/maps/@{lat:.6f},{lon:.6f},19z/data=!3m1!1e3", ""]
     sorok += [f"Válaszcím: {_tiszta(j.email)}" if j.email else "Válaszcím: nincs (névtelen beküldés)", "",
-              "A szentendrei.hu /javitas oldaláról küldve. A szerver a javaslatot nem tárolja.",
+              ("A szentendrei API webappból (/app/) küldve." if j.honnan == "app"
+               else "A szentendrei.hu /javitas oldaláról küldve.") + " A szerver a javaslatot nem tárolja.",
               ("Ha a javaslat helyes: pipeline/forrasok/kozterulet-nevek.json (helyes / valodi / nem_kozterulet)."
                if nevtetel else
                "Ha a javaslat helyes: pipeline/forrasok/parkolasi-zonak-javitas.json, „elfogadva” mező.")]

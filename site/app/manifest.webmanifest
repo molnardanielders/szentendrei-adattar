@@ -1,0 +1,20 @@
+{
+  "name": "szentendrei API",
+  "short_name": "szentendrei API",
+  "description": "Javítási feladatok séta közben: segítsen pontosítani a szentendrei.hu térképeit és a közterületneveket. Nem az önkormányzat alkalmazása.",
+  "lang": "hu",
+  "dir": "ltr",
+  "id": "/app/",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F5F2",
+  "theme_color": "#23408E",
+  "categories": ["navigation", "utilities"],
+  "icons": [
+    {"src": "/app/ikon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/app/ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/app/ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

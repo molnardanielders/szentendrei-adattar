@@ -786,12 +786,14 @@ def test_javaslat_vegpont(tmp_path, monkeypatch):
     monkeypatch.setattr(a, "javaslat_kuld", lambda targy, szoveg, valaszcim="": elkuldott.append((targy, szoveg, valaszcim)) or True)
     monkeypatch.setattr(a, "_javaslatok", __import__("collections").defaultdict(__import__("collections").deque))
     monkeypatch.setattr(a, "_javaslat_nap", ["", 0])
+    monkeypatch.setattr(a, "JAVASLAT_PER_ORA", 5)  # a korlát viselkedése kis számmal
     c = TestClient(a.app)
     alap = {"tetel": "postas", "valasz": "Fizetős parkoló a Duna korzó déli részén", "kitoltve_mp": 20}
     r = c.post("/api/v1/javaslat", json=alap | {"pont": [47.6608, 19.0792], "szoveg": "Ez az,\x07 a strand mellett."})
     assert r.status_code == 200 and len(elkuldott) == 1
     targy, szoveg, valaszcim = elkuldott[0]
     assert targy == "[szentendrei.hu javítás] Postás parkoló" and valaszcim == ""
+    assert "/javitas oldaláról küldve" in szoveg
     assert "Ez az, a strand mellett." in szoveg and "openstreetmap.org/?mlat=47.660800" in szoveg and "\x07" not in szoveg
     assert c.post("/api/v1/javaslat", json=alap | {"tetel": "nincs-ilyen"}).status_code == 422
     assert c.post("/api/v1/javaslat", json=alap | {"email": "valaki@pelda.hu"}).status_code == 422  # hozzájárulás nélkül
@@ -824,6 +826,10 @@ def test_javaslat_vegpont(tmp_path, monkeypatch):
     assert targy == "[szentendrei.hu javítás] közterületnév: Cinke köz"
     assert "2027. évi hulladéknaptár, SZ3 körzet https://pelda.hu/n.pdf" in szoveg and "kozterulet-nevek.json" in szoveg
     assert c.post("/api/v1/javaslat", json={"tetel": "nev-barackis-koz", "valasz": "x", "kitoltve_mp": 9}).status_code == 422
+    # a szentendrei API webappból: a levél jelzi, honnan jött; ismeretlen forrásjelölés nem fogadható el
+    r = c.post("/api/v1/javaslat", json={"tetel": "nev-cinke-koz", "valasz": "Nem tudom", "kitoltve_mp": 9, "honnan": "app"})
+    assert r.status_code == 200 and "webappból (/app/) küldve" in elkuldott[-1][1]
+    assert c.post("/api/v1/javaslat", json={"tetel": "nev-cinke-koz", "valasz": "x", "kitoltve_mp": 9, "honnan": "x"}).status_code == 422
 
 
 def test_dokumentumoldal(adattar, monkeypatch):

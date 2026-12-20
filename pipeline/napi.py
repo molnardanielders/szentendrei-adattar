@@ -106,6 +106,12 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("Hulladéknaptár-térkép: %s", e)
             futas["lepesek"]["hulladek_terkep"] = {"hiba": str(e)}
+        try:  # javítási feladatok kártyánként (a szentendrei API webapp adata): a parkolási tételek és a közterületnevek után
+            from . import feladatok
+            futas["lepesek"]["feladatok"] = feladatok.run()
+        except Exception as e:  # noqa: BLE001
+            log.error("Javítási feladatok: %s", e)
+            futas["lepesek"]["feladatok"] = {"hiba": str(e)}
         try:  # az Ügyintézés oldal adatai (kormányablak, városháza, szakrendelő, ügyelet, gyógyszertárak) a forrásokból
             from . import ugyintezes
             futas["lepesek"]["ugyintezes"] = ugyintezes.run()

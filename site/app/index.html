@@ -1,0 +1,98 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: EUPL-1.2 -->
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>szentendrei API – javítás séta közben</title>
+<meta name="description" content="Segítsen pontosítani a szentendrei.hu térképeit és a közterületneveket séta közben: a telefon a legközelebbi feladatot ajánlja. Nem az önkormányzat alkalmazása.">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#23408E">
+<link rel="manifest" href="/app/manifest.webmanifest">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/app/ikon-180.png">
+<meta name="apple-mobile-web-app-title" content="szentendrei API">
+<link rel="preload" href="/fonts/public-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/vendor/leaflet-1.9.4/leaflet.css">
+<link rel="stylesheet" href="/app/app.css">
+<script src="/app/tema.js"></script>
+<script src="/vendor/leaflet-1.9.4/leaflet.js" defer></script>
+<script src="/app/javito.js" defer></script>
+</head>
+<body>
+<div class="notofficial"><div class="a-sav"><b>Nem az önkormányzat alkalmazása.</b> Független, állampolgári kezdeményezés.</div></div>
+<header class="a-fej">
+  <button type="button" class="a-vissza" id="vissza" aria-label="Vissza a kezdőképernyőre" hidden>‹</button>
+  <a class="a-logo" href="/app/" aria-label="szentendrei API – kezdőképernyő">
+    <svg viewBox="0 0 89 72" aria-hidden="true"><path class="l1" d="M4 64 V41 L11 34 L18 41 V64 Z"/><rect class="lw" x="9" y="46" width="4" height="5"/><path class="l2" d="M21 64 V25 L28 18 L35 25 V64 Z"/><rect class="lw" x="26" y="30" width="4" height="5"/><path class="l3" d="M38 64 V35 L45 28 L52 35 V64 Z"/><rect class="lw" x="43" y="40" width="4" height="5"/><path class="l4" d="M55 64 V17 L62 10 L69 17 V64 Z"/><rect class="lw" x="60" y="22" width="4" height="5"/><path class="l5" d="M72 64 V31 L79 24 L86 31 V64 Z"/><rect class="lw" x="77" y="36" width="4" height="5"/><rect class="l3" x="2" y="67" width="85" height="3"/></svg>
+    <span class="a-nev">szentendrei API</span>
+  </a>
+  <span class="a-hely" id="helyJel" role="status" aria-live="polite"></span>
+</header>
+
+<main id="tartalom">
+  <!-- 1. kezdőképernyő -->
+  <section class="a-nezet" id="nezetKezdo" aria-labelledby="kCim">
+    <h1 id="kCim">Javítás séta közben</h1>
+    <p class="a-bev">A térképeinken és a városi dokumentumokban vannak helyek, amelyeket gép nem tud biztosan azonosítani. Aki arra jár, egy pillantással eldöntheti. Egy feladat egy-két perc.</p>
+    <div class="a-szamlalo" id="szamlalo" aria-live="polite">Feladatok betöltése…</div>
+    <div class="a-gombsor">
+      <button type="button" class="btn a-nagy" id="kozeliGomb">Kérek egy feladatot a közelemben</button>
+      <button type="button" class="btn masodlagos a-nagy" id="listaGomb">Választok a listából</button>
+    </div>
+    <p class="a-megj" id="gpsMegj">A helyét csak ez a telefon használja, hogy a legközelebbi feladatot ajánlja: a szentendrei.hu-ra nem küldjük el. Ha nem engedélyezi, a listából választhat.</p>
+    <p class="a-megj" id="telepitMegj" hidden></p>
+    <p class="a-megj a-kicsi">Adatok: a szentendrei.hu feldolgozása; térkép: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-közreműködők. A beküldött javaslat e-mailben jut el hozzánk, a szerver nem tárolja (<a href="/adatkezeles">adatkezelés</a>). <a href="/javitas">Ugyanez a weboldalon</a> · <a href="/">szentendrei.hu</a></p>
+  </section>
+
+  <!-- 2. egy feladat -->
+  <section class="a-nezet" id="nezetFeladat" hidden aria-labelledby="fCim">
+    <p class="a-tipus" id="fTipus"></p>
+    <h1 id="fCim"></h1>
+    <p class="a-tav" id="fTav"></p>
+    <p class="a-hol" id="fHol"></p>
+    <p id="fKerdes"></p>
+    <div class="a-terkep" id="terkep" role="region" aria-label="Térkép a feladat helyével"></div>
+    <ul class="a-jelmagy" id="fJelmagy"></ul>
+    <form id="urlap" class="a-urlap" novalidate>
+      <fieldset><legend id="fValaszKerdes"></legend><div id="fLehetosegek" class="a-lehetosegek"></div></fieldset>
+      <p class="a-megj a-pontjel" id="pontJel">Ha tudja, hol van, koppintson a helyére a térképen.</p>
+      <details class="a-tobb"><summary>Megjegyzést írok</summary>
+        <label class="a-blokk">Megjegyzés (nem kötelező)<textarea name="szoveg" maxlength="1500" rows="3" placeholder="Pl. mi áll az utcatáblán, melyik kereszteződésnél van."></textarea></label>
+      </details>
+      <details class="a-tobb"><summary>Választ kérek e-mailben</summary>
+        <label class="a-blokk">E-mail-cím<input type="email" name="email" maxlength="200" autocomplete="email"></label>
+        <label class="a-hozza"><input type="checkbox" name="hozzajarulas"> Hozzájárulok, hogy az e-mail-címemet a válaszhoz használják (<a href="/adatkezeles">adatkezelés</a>).</label>
+      </details>
+      <label class="a-csapda" aria-hidden="true">Weboldal<input name="weboldal" tabindex="-1" autocomplete="off"></label>
+      <p class="a-allapot" id="allapot" role="status" aria-live="polite"></p>
+      <div class="a-also">
+        <button type="button" class="btn masodlagos" id="kihagyGomb">Kihagyom</button>
+        <button type="submit" class="btn" id="kuldGomb">Beküldöm</button>
+      </div>
+    </form>
+    <div class="a-kesz" id="kesz" hidden>
+      <p class="a-kesz-cim" id="keszSzoveg">Köszönjük!</p>
+      <div class="a-gombsor">
+        <button type="button" class="btn a-nagy" id="kovetkezoGomb">Következő a közelben</button>
+        <button type="button" class="btn masodlagos a-nagy" id="listabaGomb">Vissza a listához</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. lista -->
+  <section class="a-nezet" id="nezetLista" hidden aria-labelledby="lCim">
+    <h1 id="lCim">Feladatok</h1>
+    <div class="a-szuro" role="group" aria-label="Szűrés">
+      <button type="button" class="a-ful" data-szuro="hatra" aria-pressed="true">Hátralévők</button>
+      <button type="button" class="a-ful" data-szuro="mind" aria-pressed="false">Mind</button>
+      <button type="button" class="a-ful" data-szuro="kesz" aria-pressed="false">Elvégzett</button>
+    </div>
+    <p class="a-megj" id="listaMegj"></p>
+    <ol class="a-lista" id="lista"></ol>
+  </section>
+</main>
+</body>
+</html>
