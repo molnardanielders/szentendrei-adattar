@@ -49,17 +49,50 @@ EMBERI = SITE_API / "emberi-javitasok.json"  # a webapp felhasználóinak elfoga
 
 
 def emberi_dontesek() -> dict:
-    """A webappból jött, elfogadott emberi javítások a döntési fájl alakjában (eredeti név → döntés)."""
-    ki = {}
+    """A webappból jött, elfogadott emberi javítások a döntési fájl alakjában (eredeti név → döntés).
+
+    Ugyanarra a névre több ember is küldhet javítást: a döntés a legtöbbek által adott válasz, az „emberek” mező pedig
+    azt mutatja, hányan erősítették meg. Nevet nem tárolunk: minél többen javítják, annál megbízhatóbb az adat.
+    """
+    szavazat: dict[str, dict[tuple, int]] = {}
     for t in (read_json(EMBERI, {}) or {}).get("javitasok", []):
         if t.get("tipus") != "nev" or not t.get("eredeti") or not t.get("dontes"):
             continue
-        indok = f"emberi javítás a szentendrei API alkalmazásból ({t.get('elfogadva', '')}, ellenőrizve)"
         if t["dontes"] == "helyes" and t.get("kozterulet"):
-            ki[t["eredeti"]] = {"helyes": t["kozterulet"], "indok": indok}
+            kulcs = ("helyes", t["kozterulet"])
         elif t["dontes"] in ("valodi", "nem_kozterulet"):
-            ki[t["eredeti"]] = {t["dontes"]: True, "indok": indok}
+            kulcs = (t["dontes"], True)
+        else:
+            continue
+        sz = szavazat.setdefault(t["eredeti"], {})
+        sz[kulcs] = sz.get(kulcs, 0) + 1
+    ki = {}
+    for eredeti, sz in szavazat.items():
+        (fajta, ertek), db = max(sz.items(), key=lambda x: x[1])
+        ki[eredeti] = {fajta: ertek, "emberek": db}
     return ki
+
+
+def osszevon(fajl: dict, app: dict) -> dict:
+    """A kézi döntési fájl és a webapp döntései: a fájl az erősebb; ha egyeznek, az emberek száma összeadódik."""
+    ki = {k: dict(v) for k, v in app.items()}
+    for k, d in fajl.items():
+        if k.startswith("_"):
+            continue
+        a = ki.get(k)
+        egyezik = a and ((d.get("helyes") and d.get("helyes") == a.get("helyes")) or
+                         (not d.get("helyes") and bool(d.get("nem_kozterulet")) == bool(a.get("nem_kozterulet"))))
+        ki[k] = {**d, "emberek": int(d.get("emberek", 1)) + (a.get("emberek", 0) if egyezik else 0)}
+    return ki
+
+
+ALAPINDOK = {"kezi": "elírás", "valodi": "létező közterület", "nem_kozterulet": "nem közterület"}
+
+
+def dontes_indok(d: dict, mod: str) -> str:
+    """Az emberi döntés indoka a nyilvános adatban: mi volt a hiba, és hány ember javította (név nélkül)."""
+    alap = re.sub(r"\s*\([^)]*döntése\)", "", d.get("indok") or "").strip() or ALAPINDOK.get(mod, "emberi döntés")
+    return f"{alap} ({int(d.get('emberek', 1))} emberi javítás)"
 
 
 JELLEGEK = ("utca", "út", "útja", "tér", "tere", "köz", "sor", "fasor", "sétány", "körút", "part", "korzó", "lépcső",
@@ -92,6 +125,7 @@ class Feloldas:
     biztos: bool
     indok: str = ""
     jeloltek: list = field(default_factory=list)
+    emberi: int = 0            # hány ember erősítette meg (emberi döntésnél), név nélkül
 
 
 def _ekezet_nelkul(s: str) -> str:
@@ -172,7 +206,7 @@ class Nevtar:
     def betolt(cls) -> "Nevtar":
         lista = (read_json(NEVLISTA, {}) or {}).get("kozteruletek", [])
         return cls({k["nev"]: tuple(k["kozeppont"]) if k.get("kozeppont") else None for k in lista},
-                   {**emberi_dontesek(), **(read_json(DONTESEK, {}) or {})})  # a kézi döntési fájl az erősebb
+                   osszevon(read_json(DONTESEK, {}) or {}, emberi_dontesek()))  # a kézi döntési fájl az erősebb
 
     def felold(self, nev: str, kozep: tuple | list | None = None) -> Feloldas:
         """Melyik létező közterület ez a név? kozep: a környezet – egy középpont, vagy (jobb) a környezet ismert
@@ -189,9 +223,9 @@ class Nevtar:
         d = self.dontesek.get(t.lower()) or self.dontesek.get(nev.lower())
         if d:
             if d.get("helyes"):
-                return Feloldas(nev, d["helyes"], "kezi", True, d.get("indok", "kézi döntés"))
+                return Feloldas(nev, d["helyes"], "kezi", True, dontes_indok(d, "kezi"), emberi=int(d.get("emberek", 1)))
             mod = "nem_kozterulet" if d.get("nem_kozterulet") else "valodi"
-            return Feloldas(nev, t if mod == "valodi" else None, mod, True, d.get("indok", "kézi döntés"))
+            return Feloldas(nev, t if mod == "valodi" else None, mod, True, dontes_indok(d, mod), emberi=int(d.get("emberek", 1)))
         if t.lower() in self.pontos:
             return Feloldas(nev, self.pontos[t.lower()], "pontos", True)
         kulcs = re.sub(r"[^a-z0-9]", "", _ekezet_nelkul(t))
@@ -353,7 +387,7 @@ def jelentes_ir(tetelek: list[dict]) -> dict:
 
 def tetel(f: Feloldas, forras: str, kozep: tuple | None = None, forras_url: str = "") -> dict:
     """Egy feloldás a jelentéshez: hol láttuk (forrás, link), és a környezet közepe (a /javitas oldal térképéhez)."""
-    return {"eredeti": f.eredeti, "nev": f.nev, "mod": f.mod, "biztos": f.biztos, "indok": f.indok,
+    return {"eredeti": f.eredeti, "nev": f.nev, "mod": f.mod, "biztos": f.biztos, "indok": f.indok, "emberi": f.emberi,
             "jeloltek": f.jeloltek, "forras": forras, "forras_url": forras_url,
             "kozep": (lambda k: [round(k[0], 5), round(k[1], 5)] if k else None)(
                 kozeppont(kozep) if isinstance(kozep, list) else kozep)}

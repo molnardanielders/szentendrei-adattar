@@ -140,3 +140,25 @@ def test_regi_foto_30_nap_utan_torlodik(k):
         con.commit()
         assert fiok.takarit(con) == 1
         assert con.execute("SELECT fajl, helyadat FROM foto").fetchone()["fajl"] is None
+
+
+def test_emberi_javitasok_szama_nev_nelkul(tmp_path, monkeypatch):
+    """A döntés mellett nem név áll, hanem hogy hány ember javította; a webapp egyező javításai hozzáadódnak."""
+    from pipeline import nevfeloldas
+    e = tmp_path / "emberi.json"
+    e.write_text(json.dumps({"javitasok": [
+        {"tipus": "nev", "eredeti": "Fürk köz", "dontes": "helyes", "kozterulet": "Fürj köz"},
+        {"tipus": "nev", "eredeti": "Fürk köz", "dontes": "helyes", "kozterulet": "Fürj köz"},
+        {"tipus": "nev", "eredeti": "Cinke köz", "dontes": "helyes", "kozterulet": "Csipke köz"},
+        {"tipus": "nev", "eredeti": "Cinke köz", "dontes": "helyes", "kozterulet": "Csipke köz"},
+        {"tipus": "nev", "eredeti": "Cinke köz", "dontes": "valodi", "kozterulet": "Cinke köz"}]}), encoding="utf-8")
+    monkeypatch.setattr(nevfeloldas, "EMBERI", e)
+    app = nevfeloldas.emberi_dontesek()
+    assert app["Cinke köz"] == {"helyes": "Csipke köz", "emberek": 2}  # a többség döntése, kettő erősítette meg
+    d = nevfeloldas.osszevon({"Fürk köz": {"helyes": "Fürj köz", "indok": "elírás (Valaki döntése)", "emberek": 1},
+                              "Füves köz": {"helyes": "Füzes köz"}}, app)
+    assert d["Fürk köz"]["emberek"] == 3 and d["Füves köz"]["emberek"] == 1
+    assert nevfeloldas.dontes_indok(d["Fürk köz"], "kezi") == "elírás (3 emberi javítás)"  # név nélkül
+    assert nevfeloldas.dontes_indok({"nem_kozterulet": True}, "nem_kozterulet") == "nem közterület (1 emberi javítás)"
+    t = nevfeloldas.Nevtar({"Fürj köz": None, "Csipke köz": None}, d).felold("Fürk köz")
+    assert t.mod == "kezi" and t.nev == "Fürj köz" and t.emberi == 3 and "döntése" not in t.indok

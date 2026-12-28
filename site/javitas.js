@@ -15,7 +15,7 @@
   Promise.all([tolt("/api/v1/kozterulet-nevek.json"), tolt("/api/v1/parkolasi-zonak.json")]).then(([nevek, zonak]) => {
     if (!nevek && !zonak) { doboz.innerHTML = "<h2>Most</h2><p>Az adatok most nem tölthetők be.</p>"; return; }
     const t = nevek?.tetelek || [], biztos = t.filter((x) => x.biztos), varo = t.filter((x) => !x.biztos && x.id);
-    const kezi = biztos.filter((x) => x.mod === "kezi").length, park = (zonak?.javitas || []).filter((x) => x.id);
+    const kezi = biztos.filter((x) => x.emberi).length, emberek = biztos.reduce((n, x) => n + (x.emberi || 0), 0), park = (zonak?.javitas || []).filter((x) => x.id);
     const szerint = {};
     for (const x of varo) (szerint[x.mod] = szerint[x.mod] || []).push(x);
     const sor = (x) => `<li><a href="${appLink(x.id)}">„${esc(x.eredeti)}”</a>${x.nev ? ` – a gép javaslata: ${esc(x.nev)}` : ""}`
@@ -23,7 +23,7 @@
     doboz.innerHTML = `<h2>Most</h2>
       <ul class="j-szamok">
         <li><b>${t.length}</b> közterületnév nem egyezik pontosan egy létező közterület nevével a forrásokban.</li>
-        <li><b>${biztos.length}</b> név javítása biztos: ${kezi ? `${biztos.length - kezi} gépi szabály szerint, ${kezi} emberi döntés alapján` : "gépi szabály szerint"}. Az eredeti alak mindenhol látszik.</li>
+        <li><b>${biztos.length}</b> név javítása biztos: ${kezi ? `${biztos.length - kezi} gépi szabály szerint, ${kezi} emberi javítás alapján (összesen ${emberek} emberi javítás; minél többen erősítik meg, annál megbízhatóbb)` : "gépi szabály szerint"}. Az eredeti alak mindenhol látszik.</li>
         <li><b>${varo.length}</b> név vár emberi döntésre, és <b>${park.length}</b> tétel a parkolási zónatérképen.</li>
       </ul>
       ${Object.entries(szerint).sort((a, b) => b[1].length - a[1].length).map(([mod, l]) =>
