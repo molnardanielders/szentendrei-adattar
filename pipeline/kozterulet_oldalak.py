@@ -124,6 +124,8 @@ def testver_nevek(kozteruletek: list[dict]) -> dict[str, list[str]]:
 # --- kis térkép (inline SVG, külső kérés és szkript nélkül) --------------------------------------------------------
 
 def mini_terkep(k: str, utcak: Utcak, szelesseg: int = 640, magassag: int = 300) -> str:
+    if k not in utcak.utak:
+        return ""
     sajat = utcak.vonalak(k)
     pontok = [p for v in sajat for p in v]
     if not pontok:
@@ -247,6 +249,10 @@ def emberi_resz(nev: str, emberi: list[dict]) -> str:
             f'<p class="p-forras">Miért kell emberi javítás: <a href="/javitas">Javítás</a>.</p></section>')
 
 
+NINCS_TERKEP = ('<p class="kt-nincs-terkep">Ez a közterület még nem szerepel az OpenStreetMap térképén, ezért itt '
+                'nincs térkép. Ha ismeri, felrajzolhatja: <a href="https://www.openstreetmap.org/">openstreetmap.org</a>.</p>')
+
+
 def elnevezes_resz(t: dict | None) -> str:
     """Ha a város határozata nevezte el (vagy át) a közterületet: melyik határozat, mikor, melyik helyrajzi számot."""
     if not t:
@@ -275,7 +281,7 @@ def oldal(nev: str, k: str, utcak: Utcak, zonak: dict, hulladek: dict, doks: lis
         f'<p class="alcim">Közterület Szentendrén. Minden egy helyen, ami rá vonatkozik a város nyilvános adataiból: '
         f'parkolás, hulladékszállítás, határozatok és előterjesztések.</p>'
         f'{elnevezes_resz(elnevezes)}'
-        f'{mini_terkep(k, utcak)}'
+        f'{mini_terkep(k, utcak) or NINCS_TERKEP}'
         f'{parkolas_resz(nev, zonak)}{hulladek_resz(nev, hulladek)}{dokumentum_resz(nev, doks, osszes)}'
         f'{emberi_resz(nev, emberi or [])}'
         f'<p class="p-forras">Térkép: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-közreműködők</a> '
@@ -332,6 +338,11 @@ def run() -> dict:
     cel = ADATOK / "kozterulet"
     cel.mkdir(parents=True, exist_ok=True)
     nevek = {k: n for k, n in utcak.nevek.items() if k not in FOUT and not NEM_KOZTERULET.search(n)}
+    # Ami nincs az OpenStreetMapben, de a város elnevező határozata vagy emberi döntés igazolja: térkép nélküli oldal.
+    meglevo = {slug(n) for n in nevek.values()}
+    for t in (read_json(SITE_API / "kozteruletek.json") or {}).get("kozteruletek", []):
+        if not t.get("osm") and (t.get("elnevezes") or t.get("emberi_dontes")) and slug(t["nev"]) not in meglevo:
+            nevek[f"igazolt:{kulcs(t['nev'])}"] = t["nev"]
     slugok: dict[str, str] = {}
     irt, valtozott, emlitett = 0, 0, 0
     with sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True) as con:

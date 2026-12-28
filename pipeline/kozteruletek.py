@@ -236,7 +236,7 @@ def rovidites_parja(nev: str, kulcsok) -> str | None:
 
 def egyesit(osm: dict[str, dict], jegyzek: list[str], nvi: list[str] | None = None,
             tankerulet: list[str] | None = None, ismeretlen: list | None = None,
-            elnevezes: list[dict] | None = None) -> list[dict]:
+            elnevezes: list[dict] | None = None, dontesek: dict | None = None) -> list[dict]:
     """A források egyesítése egy közterületlistává. A tankerületi lista csak megerősít (tankerulet mező): új tételt
     nem hoz létre, mert iskolai körzetlista, nem címnyilvántartás; amit nem tudunk egy meglévő tételhez kötni, az az
     „ismeretlen” listába kerül (a reggeli levélbe), nem a közterületek közé."""
@@ -258,18 +258,27 @@ def egyesit(osm: dict[str, dict], jegyzek: list[str], nvi: list[str] | None = No
         elnev[rovidites_parja(t["nev"], osszes) or k if k not in osszes else k] = t
     elnev_nev = {k: t["nev"] for k, t in elnev.items() if k not in osszes}
     osszes |= set(elnev)
+    dont = {k.lower(): v for k, v in (dontesek or {}).items() if not k.startswith("_")}
+    emberi_nev: dict[str, str] = {}
     tk = set()
     for n in tankerulet or []:
-        k = kulcs(n)
-        k = k if k in osszes else rovidites_parja(n, osszes)
+        d = dont.get(n.lower()) or {}
+        if d.get("valodi") and kulcs(n) not in osszes:
+            emberi_nev[kulcs(n)] = n
+            tk.add(kulcs(n))
+            continue
+        cel = d.get("helyes") or n
+        k = kulcs(cel)
+        k = k if k in osszes else rovidites_parja(cel, osszes)
         if k:
             tk.add(k)
         elif ismeretlen is not None:
             ismeretlen.append(n)
+    osszes |= set(emberi_nev)
     tetelek = []
     for k in sorted(osszes):
         o = osm.get(k)
-        nev = allami.get(k) or (o or {}).get("nev") or hivatalos.get(k) or elnev_nev[k]
+        nev = allami.get(k) or (o or {}).get("nev") or hivatalos.get(k) or elnev_nev.get(k) or emberi_nev[k]
         tetel = {
             "nev": nev,
             "osm": bool(o),
@@ -277,6 +286,7 @@ def egyesit(osm: dict[str, dict], jegyzek: list[str], nvi: list[str] | None = No
             "nvi": k in allami or k in nvi_rovid,
             "tankerulet": k in tk,
             "elnevezes": ({x: elnev[k][x] for x in ("hatarozat", "datum", "hrsz")} if k in elnev else None),
+            "emberi_dontes": k in emberi_nev,
             "csatlakozik": (o or {}).get("csatlakozik", []),
             "egyiranyu_osm": (o or {}).get("egyiranyu_osm"),
             "kozeppont": (o or {}).get("kozeppont"),
@@ -607,7 +617,9 @@ def run(friss: bool = False) -> dict:
     ksh, ksh_hiba = ksh_adat(friss)
     tk_ismeretlen: list[str] = []
     elnev = elnevezesek()
-    tetelek = egyesit(osm, jegyzek, nvi_nevek(nvi), (tk or {}).get("nevek"), tk_ismeretlen, elnev)
+    from .nevfeloldas import DONTESEK, emberi_dontesek, osszevon
+    dontesek = osszevon(read_json(DONTESEK, {}) or {}, emberi_dontesek())
+    tetelek = egyesit(osm, jegyzek, nvi_nevek(nvi), (tk or {}).get("nevek"), tk_ismeretlen, elnev, dontesek)
     regi_elnev = {(t["hatarozat"], t["nev"]) for t in (read_json(ELNEVEZES_KIMENET, {}) or {}).get("elnevezesek", [])}
     write_json(ELNEVEZES_KIMENET, {
         "leiras": "Szentendre közterület-elnevezései és -átnevezései a város határozataiból, gépi kinyeréssel "
@@ -626,7 +638,8 @@ def run(friss: bool = False) -> dict:
                   "felvételi körzeteinek utcalistájában (megerősítés; új tételt ez a lista nem hoz létre, a hozzá nem "
                   "köthető nevek a tankerulet_ismeretlen listában vannak). Az elnevezes mező: a város elnevező "
                   "határozata (azonosító, dátum, helyrajzi szám), ha van; az ilyen közterület akkor is a listában "
-                  "van, ha más forrásban még nem szerepel.",
+                  "van, ha más forrásban még nem szerepel. Az emberi_dontes mező: létező közterület, amelyet ember "
+                  "igazolt, de a gépi források egyikében sem szerepel (pipeline/forrasok/kozterulet-nevek.json).",
         "licenc": "ODbL-1.0",
         "forras": "© OpenStreetMap-közreműködők (https://www.openstreetmap.org/copyright); "
                   "Szentendre 2/2019. (I.22.) önkormányzati rendelet 1. melléklete; "

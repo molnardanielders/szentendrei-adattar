@@ -1023,3 +1023,20 @@ def test_elnevezes_uj_tetelt_hoz_letre(tmp_path, monkeypatch):
     assert t["Pálma utca"]["osm"] and t["Pálma utca"]["elnevezes"]["hrsz"] == ["7021"]
     resz = ko.elnevezes_resz(el[2])
     assert 'href="/dokumentum/hatarozat-2018-170"' in resz and "7791 hrsz" in resz and "Korábbi neve: Szivárvány utca." in resz
+
+
+def test_tankerulet_emberi_dontessel_es_terkep_nelkuli_oldal():
+    """Az emberi döntés a tankerületi nevekre is vonatkozik („Kmetty tér” → Kmetty János tér; „Jóvízmajor utca”
+    létezik, de a gépi forrásokból hiányzik: új tétel). A térképről hiányzó közterület oldala térkép nélkül készül."""
+    from pipeline import kozterulet_oldalak as ko
+    from pipeline import kozteruletek as kt
+    osm = {kt.kulcs("Kmetty János tér"): {"nev": "Kmetty János tér"}}
+    ism = []
+    dont = {"Kmetty tér": {"helyes": "Kmetty János tér"}, "Jóvízmajor utca": {"valodi": True}, "_leiras": "x"}
+    t = {x["nev"]: x for x in kt.egyesit(osm, [], [], ["Kmetty tér", "Jóvízmajor utca", "Alig utca"], ism, None, dont)}
+    assert t["Kmetty János tér"]["tankerulet"] and not t["Kmetty János tér"]["emberi_dontes"]
+    assert t["Jóvízmajor utca"]["emberi_dontes"] and t["Jóvízmajor utca"]["tankerulet"] and not t["Jóvízmajor utca"]["osm"]
+    assert ism == ["Alig utca"]
+    utcak = type("U", (), {"utak": {}})()
+    _, _, tartalom = ko.oldal("Deim Pál tér", "igazolt:deim pal ter", utcak, {}, {}, [], 0)
+    assert "kt-nincs-terkep" in tartalom

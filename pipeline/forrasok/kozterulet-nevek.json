@@ -17,5 +17,47 @@
     "indok": "elírás",
     "datum": "2026-12-13",
     "emberek": 1
+  },
+  "Zivatal utca": {
+    "helyes": "Zivatar utca",
+    "indok": "elírás",
+    "datum": "2026-12-28",
+    "emberek": 1
+  },
+  "Ady E. utca": {
+    "helyes": "Ady Endre út",
+    "indok": "rövidítés és más jelleg",
+    "datum": "2026-12-28",
+    "emberek": 1
+  },
+  "Kmetty tér": {
+    "helyes": "Kmetty János tér",
+    "indok": "rövid alak",
+    "datum": "2026-12-28",
+    "emberek": 1
+  },
+  "Patak sor": {
+    "helyes": "Patak sor utca",
+    "indok": "hiányzó jelleg",
+    "datum": "2026-12-28",
+    "emberek": 1
+  },
+  "Mátyás király": {
+    "helyes": "Mátyás király utca",
+    "indok": "hiányzó jelleg",
+    "datum": "2026-12-28",
+    "emberek": 1
+  },
+  "Püspök sor utca": {
+    "helyes": "Püspök sor",
+    "indok": "más jelleg",
+    "datum": "2026-12-28",
+    "emberek": 1
+  },
+  "Jóvízmajor utca": {
+    "valodi": true,
+    "indok": "létező közterület",
+    "datum": "2026-12-28",
+    "emberek": 1
   }
 }
