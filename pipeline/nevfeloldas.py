@@ -45,6 +45,23 @@ DONTESEK = ROOT / "pipeline" / "forrasok" / "kozterulet-nevek.json"
 NEVLISTA = SITE_API / "kozteruletek.json"
 JELENTES = SITE_API / "kozterulet-nevek.json"
 
+EMBERI = SITE_API / "emberi-javitasok.json"  # a webapp felhasználóinak elfogadott javításai (api/fiok.py)
+
+
+def emberi_dontesek() -> dict:
+    """A webappból jött, elfogadott emberi javítások a döntési fájl alakjában (eredeti név → döntés)."""
+    ki = {}
+    for t in (read_json(EMBERI, {}) or {}).get("javitasok", []):
+        if t.get("tipus") != "nev" or not t.get("eredeti") or not t.get("dontes"):
+            continue
+        indok = f"emberi javítás a szentendrei API alkalmazásból ({t.get('elfogadva', '')}, ellenőrizve)"
+        if t["dontes"] == "helyes" and t.get("kozterulet"):
+            ki[t["eredeti"]] = {"helyes": t["kozterulet"], "indok": indok}
+        elif t["dontes"] in ("valodi", "nem_kozterulet"):
+            ki[t["eredeti"]] = {t["dontes"]: True, "indok": indok}
+    return ki
+
+
 JELLEGEK = ("utca", "út", "útja", "tér", "tere", "köz", "sor", "fasor", "sétány", "körút", "part", "korzó", "lépcső",
             "dűlő", "park", "liget", "átjáró", "ösvény", "udvar", "sánc", "hegy", "lejtő", "árok", "rakpart", "telep",
             "kert", "lakótelep", "sikátor", "domb")
@@ -155,7 +172,7 @@ class Nevtar:
     def betolt(cls) -> "Nevtar":
         lista = (read_json(NEVLISTA, {}) or {}).get("kozteruletek", [])
         return cls({k["nev"]: tuple(k["kozeppont"]) if k.get("kozeppont") else None for k in lista},
-                   read_json(DONTESEK, {}) or {})
+                   {**emberi_dontesek(), **(read_json(DONTESEK, {}) or {})})  # a kézi döntési fájl az erősebb
 
     def felold(self, nev: str, kozep: tuple | list | None = None) -> Feloldas:
         """Melyik létező közterület ez a név? kozep: a környezet – egy középpont, vagy (jobb) a környezet ismert

@@ -24,3 +24,5 @@ data/tajekoztatok/
 data/rejtett.json
 data/karanten.json
 data/karanten-allapot.json
+# fiókok, tárolt javítások és fotók (api/fiok.py): személyes adat, soha nem kerül a gitbe
+data/fiokok/

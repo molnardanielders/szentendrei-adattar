@@ -30,6 +30,7 @@
     <span class="a-nev">szentendrei API</span>
   </a>
   <span class="a-hely" id="helyJel" role="status" aria-live="polite"></span>
+  <a class="a-fiokgomb" id="fiokGomb" href="#fiok">Belépés</a>
 </header>
 
 <main id="tartalom">
@@ -61,7 +62,7 @@
       <p class="a-megj a-pontjel" id="pontJel">Ha tudja, hol van, koppintson a helyére a térképen.</p>
       <div class="a-foto" id="fotoBlokk" hidden>
         <p class="a-foto-cim">Fotó (nem kötelező, legfeljebb 3)</p>
-        <p class="a-megj">Utcatábla, kereszteződés, házszám. Ne legyen rajta felismerhető ember vagy rendszám; ha mégis, a „Kitakarás” gombbal húzza át rajta az ujját, és elhomályosítjuk. A kép helyadatát a telefon küldés előtt törli.</p>
+        <p class="a-megj">Utcatábla, kereszteződés, házszám. Ne legyen rajta felismerhető ember vagy rendszám; ha mégis, a „Kitakarás” gombbal húzza át rajta az ujját, és elhomályosítjuk. Ha a telefon rögzítette, hol készült a fotó, ezt a helyadatot megtartjuk: ez bizonyítja, hol áll a tábla. A képet a döntés után, legkésőbb 30 nap múlva töröljük; csak az marad meg, hogy helyadatos fotó készült.</p>
         <div class="a-foto-gombok">
           <label class="btn masodlagos">Fotót készítek<input type="file" accept="image/*" capture="environment" id="fotoKamera" class="a-rejtett"></label>
           <label class="btn masodlagos">Galériából<input type="file" accept="image/*" multiple id="fotoGaleria" class="a-rejtett"></label>
@@ -69,14 +70,10 @@
         <div class="a-fotok" id="fotok"></div>
         <label class="a-hozza" id="fotoHozza" hidden><input type="checkbox" name="kep_hozzajarulas"><span>A képeken nincs felismerhető ember vagy rendszám (vagy kitakartam), és hozzájárulok, hogy a javaslat feldolgozásához felhasználják (<a href="/adatkezeles">adatkezelés</a>).</span></label>
       </div>
-      <details class="a-tobb"><summary>Megjegyzést írok</summary>
-        <label class="a-blokk">Megjegyzés (nem kötelező)<textarea name="szoveg" maxlength="1500" rows="3" placeholder="Pl. mi áll az utcatáblán, melyik kereszteződésnél van."></textarea></label>
+      <details class="a-tobb"><summary>Leírom, amit tudok róla</summary>
+        <label class="a-blokk">Leírás (nem kötelező)<textarea name="szoveg" maxlength="1500" rows="3" placeholder="Pl. mi áll az utcatáblán, melyik kereszteződésnél van, mióta hívják így."></textarea></label>
       </details>
-      <details class="a-tobb"><summary>Választ kérek e-mailben</summary>
-        <label class="a-blokk">E-mail-cím<input type="email" name="email" maxlength="200" autocomplete="email"></label>
-        <label class="a-hozza"><input type="checkbox" name="hozzajarulas"><span>Hozzájárulok, hogy az e-mail-címemet a válaszhoz használják (<a href="/adatkezeles">adatkezelés</a>).</span></label>
-      </details>
-      <label class="a-csapda" aria-hidden="true">Weboldal<input name="weboldal" tabindex="-1" autocomplete="off"></label>
+      <p class="a-megj a-pontok" id="pontMegj">Pontok, ha elfogadjuk: választás 1, leírás 3, fotó 5.</p>
       <p class="a-allapot" id="allapot" role="status" aria-live="polite"></p>
       <div class="a-also">
         <button type="button" class="btn masodlagos" id="kihagyGomb">Kihagyom</button>
@@ -102,6 +99,50 @@
     </div>
     <p class="a-megj" id="listaMegj"></p>
     <ol class="a-lista" id="lista"></ol>
+  </section>
+
+  <!-- 4. fiók: belépés e-mailes linkkel vagy kóddal, név, pontok, saját javítások -->
+  <section class="a-nezet" id="nezetFiok" hidden aria-labelledby="fiCim">
+    <h1 id="fiCim">Fiók</h1>
+    <div id="fiokKi">
+      <p>A javítások beküldéséhez lépjen be. Nincs jelszó: megadja az e-mail-címét, és küldünk egy linket és egy kódot. Belépés után 30 napig nem kell újra belépnie.</p>
+      <form id="belepUrlap" class="a-urlap" novalidate>
+        <label class="a-blokk">E-mail-cím<input type="email" name="email" maxlength="200" autocomplete="email" required></label>
+        <label class="a-csapda" aria-hidden="true">Weboldal<input name="weboldal" tabindex="-1" autocomplete="off"></label>
+        <div class="a-gombsor"><button type="submit" class="btn a-nagy" id="belepGomb">Küldjék el a belépő linket</button></div>
+      </form>
+      <form id="kodUrlap" class="a-urlap" novalidate hidden>
+        <p class="a-megj">Ha a levélben lévő link a böngészőben nyílt meg, és nem itt, írja be ide a levélben kapott 6 jegyű kódot.</p>
+        <label class="a-blokk">Kód<input name="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="8"></label>
+        <div class="a-gombsor"><button type="submit" class="btn masodlagos a-nagy">Belépek a kóddal</button></div>
+      </form>
+      <p class="a-allapot" id="belepAllapot" role="status" aria-live="polite"></p>
+      <p class="a-megj a-kicsi">Az e-mail-címét a belépéshez és a javításokkal kapcsolatos kérdésekhez használjuk, nem adjuk tovább, és nem küldünk hírlevelet (<a href="/adatkezeles">adatkezelés</a>).</p>
+    </div>
+    <div id="fiokBe" hidden>
+      <div class="a-szamlalo" id="fiokPontok"></div>
+      <form id="nevUrlap" class="a-urlap" novalidate>
+        <label class="a-blokk">Név, amelyen látszik (becenév vagy a valódi neve; maradhat a számsor is)<input name="nev" maxlength="40" minlength="2"></label>
+        <div class="a-gombsor"><button type="submit" class="btn masodlagos">Név mentése</button></div>
+      </form>
+      <p class="a-megj" id="fiokEmail"></p>
+      <h2 class="a-h2">Pontozás</h2>
+      <p class="a-megj">A pont a befektetett munkát tükrözi: egy választás vagy megerősítés 1 pont, a szöveges leírás 3 pont, a feltöltött fotó 5 pont. Egy javításban ezek összeadódnak. A pont akkor számít, amikor a javítást ellenőrzés után elfogadjuk. A pontjait csak Ön látja.</p>
+      <h2 class="a-h2">Javításaim</h2>
+      <ol class="a-lista" id="sajatLista"></ol>
+      <p class="a-gombsor"><a class="btn masodlagos a-nagy" id="jovaLink" href="#jovahagyas" hidden>Jóváhagyás</a><button type="button" class="btn masodlagos a-nagy" id="kilepGomb">Kilépés</button></p>
+    </div>
+  </section>
+
+  <!-- 5. jóváhagyás (csak az adminisztrátornak) -->
+  <section class="a-nezet" id="nezetJovahagyas" hidden aria-labelledby="joCim">
+    <h1 id="joCim">Jóváhagyás</h1>
+    <div class="a-szuro" role="group" aria-label="Állapot">
+      <button type="button" class="a-ful" data-allapot="var" aria-pressed="true">Ellenőrzésre vár</button>
+      <button type="button" class="a-ful" data-allapot="elfogadva" aria-pressed="false">Elfogadva</button>
+      <button type="button" class="a-ful" data-allapot="elvetve" aria-pressed="false">Elvetve</button>
+    </div>
+    <div id="jovaLista" class="a-jova"></div>
   </section>
 </main>
 </body>

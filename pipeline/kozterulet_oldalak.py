@@ -216,8 +216,8 @@ def hulladek_resz(nev: str, hulladek: dict) -> str:
 
 def dokumentum_resz(nev: str, doks: list[dict], osszes: int) -> str:
     if not doks:
-        return (f'<section class="kt-resz"><h2>A város dokumentumaiban</h2><p>A feldolgozott dokumentumok egyike sem '
-                f'említi ezen a néven.</p></section>')
+        return ('<section class="kt-resz"><h2>A város dokumentumaiban</h2><p>A feldolgozott dokumentumok egyike sem '
+                'említi ezen a néven.</p></section>')
     elemek = "".join(
         f'<li><a href="/dokumentum/{e(d["id"])}">{e(d["cim"])}</a><span class="kt-meta">'
         f'{e(TIPUS_NEV.get(d["tipus"], d["tipus"]))}{" · " + e(d["datum"]) if d["datum"] else ""}</span>'
@@ -227,7 +227,28 @@ def dokumentum_resz(nev: str, doks: list[dict], osszes: int) -> str:
     return f'<section class="kt-resz"><h2>A város dokumentumaiban</h2><ul class="kt-doklista">{elemek}</ul>{tobb}</section>'
 
 
-def oldal(nev: str, k: str, utcak: Utcak, zonak: dict, hulladek: dict, doks: list[dict], osszes: int) -> tuple[str, str, str]:
+def emberi_resz(nev: str, emberi: list[dict]) -> str:
+    """Ha ehhez a közterülethez elfogadott emberi javítás érkezett (a webappból, api/fiok.py), azt jelezzük."""
+    sajat = [t for t in emberi if t.get("kozterulet") == nev]
+    if not sajat:
+        return ""
+    def bizonyitek(t):
+        b = [x for x, van in (("helyadatos fotóval", t.get("helyadatos_fotoval")),
+                              ("fotóval", t.get("fotoval") and not t.get("helyadatos_fotoval")),
+                              ("szöveges leírással", t.get("szoveges"))) if van]
+        return f" ({', '.join(b)})" if b else ""
+    def mondat(t):
+        if t.get("dontes") == "helyes":
+            return f"a dokumentumokban szereplő „{e(t.get('eredeti', ''))}” név erre a közterületre vonatkozik"
+        return "létező közterület, pontosan így hívják"
+    elemek = "".join(f'<li>{e(t.get("elfogadva", ""))}: {mondat(t)}{bizonyitek(t)}.</li>' for t in sajat)
+    return (f'<section class="kt-resz kt-emberi"><h2>Emberi javítás</h2><p>Ehhez a közterülethez a szentendrei.hu '
+            f'felhasználói helyismeretük alapján javítást küldtek, és ellenőrzés után elfogadtuk:</p><ul>{elemek}</ul>'
+            f'<p class="p-forras">Miért kell emberi javítás: <a href="/javitas">Javítás</a>.</p></section>')
+
+
+def oldal(nev: str, k: str, utcak: Utcak, zonak: dict, hulladek: dict, doks: list[dict], osszes: int,
+          emberi: list[dict] | None = None) -> tuple[str, str, str]:
     """(cím, leírás, tartalom) a tools/oldalak.lap() számára."""
     leiras = (f"{nev}, Szentendre: parkolási zóna és díj, hulladékszállítási napok, és a város határozatai, "
               f"előterjesztései, amelyek {'említik' if doks else 'a közterületre vonatkoznak'}.")
@@ -243,6 +264,7 @@ def oldal(nev: str, k: str, utcak: Utcak, zonak: dict, hulladek: dict, doks: lis
         f'parkolás, hulladékszállítás, határozatok és előterjesztések.</p>'
         f'{mini_terkep(k, utcak)}'
         f'{parkolas_resz(nev, zonak)}{hulladek_resz(nev, hulladek)}{dokumentum_resz(nev, doks, osszes)}'
+        f'{emberi_resz(nev, emberi or [])}'
         f'<p class="p-forras">Térkép: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-közreműködők</a> '
         f'(ODbL). A parkolás a rendeletből, a hulladékszállítás a szolgáltató naptárából, gépi feldolgozással: az '
         f'irányadó mindig a forrás. Hibát lát? <a href="/javitas">Jelezze</a>.</p>'
@@ -290,6 +312,7 @@ def run() -> dict:
     utcak = Utcak(osm)
     zonak = read_json(SITE_API / "parkolasi-zonak.json") or {}
     hulladek = read_json(SITE_API / "hulladek-terkep.json") or {}
+    emberi = (read_json(SITE_API / "emberi-javitasok.json") or {}).get("javitasok", [])
     testverek = testver_nevek((read_json(SITE_API / "kozteruletek.json") or {}).get("kozteruletek", []))
     cel = ADATOK / "kozterulet"
     cel.mkdir(parents=True, exist_ok=True)
@@ -304,7 +327,7 @@ def run() -> dict:
             slugok[s] = nev
             doks, osszes = emlitesek_nevekkel(con, [nev, *testverek.get(nev, [])])  # a jegyzékbeli alak említései is
             emlitett += bool(doks)
-            cim, leiras, tartalom = oldal(nev, k, utcak, zonak, hulladek, doks, osszes)
+            cim, leiras, tartalom = oldal(nev, k, utcak, zonak, hulladek, doks, osszes, emberi)
             szoveg = lap(cim, leiras, tartalom, f"/kozterulet/{s}", True, FEJ)
             ut = cel / f"{s}.html"
             if not ut.exists() or ut.read_text(encoding="utf-8") != szoveg:

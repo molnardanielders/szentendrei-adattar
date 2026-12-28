@@ -93,3 +93,19 @@ main{max-width:640px;margin:0 auto;padding:16px var(--a-gutter) calc(24px + env(
 .a-fotok figcaption .tipp{flex-basis:100%}
 
 [hidden]{display:none!important}
+
+/* fiók és jóváhagyás (2026-12-28) */
+.a-fiokgomb{font-size:14px;font-weight:600;color:var(--danube);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px;white-space:nowrap;max-width:40vw;overflow:hidden;text-overflow:ellipsis;flex:none}
+.a-fiokgomb:hover{background:var(--danube-soft)}
+.a-h2{font-size:19px;margin:22px 0 6px}
+.a-pontok{margin-top:4px}
+.a-fotok .tipp.hely{color:var(--ink)}
+.a-jova-elem{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 14px}
+.a-jova-elem h2{font-size:18px;margin:0 0 4px}
+.a-jova-elem img{display:block;max-width:100%;height:auto;border-radius:8px}
+.a-jova-elem figure{margin:8px 0}
+.a-jova-elem figcaption{font-size:13.5px;color:var(--muted)}
+.a-jova-elem .a-also{position:static;border:0;padding:8px 0 0}
+.a-hely{white-space:nowrap}
+@media (max-width:400px){.a-nev{font-size:16px}.a-logo svg{width:30px;height:24px}}
+a.btn.a-nagy{display:flex;align-items:center;justify-content:center;text-decoration:none}

@@ -23,33 +23,57 @@ keresők nem indexelik (`noindex`); próbaüzem.*
   nyitva van).
 - A szentendrei.hu-n választott megjelenés (téma, betűméret) az appban is érvényes.
 
-## Fotó a javaslathoz
+## Fiók, tárolt javítások, jóváhagyás, pontok (2026-12-28)
 
-*2026. december 20. Kikapcsolva érkezik: a szerveren a `JAVASLAT_KEP=1` sor kapcsolja be az `/etc/szentendrei/env`
-fájlban (utána `systemctl restart szentendrei-api`). Nyilvános bekapcsolás előtt jogi átnézés kell.*
+Kód: `api/fiok.py`, tesztek: `tests/test_fiok.py`. A funkció embereknek készül, nem gépeknek: nincs jelszó.
 
-- A kártyán „Fotót készítek” (kamera) és „Galériából”, feladatonként legfeljebb 3 kép. Csak fotó is elég válasznak.
-- **Kitakarás:** a gomb után az ujjal áthúzott téglalap elhomályosodik (pixelezés); „Visszavonás”, „Törlés”.
-- Küldés előtt kötelező megerősíteni: nincs a képen felismerhető ember vagy rendszám (vagy kitakarta), és
-  hozzájárul a felhasználáshoz.
-- **A telefon** a hosszabb oldalt 1600 képpontra kicsinyíti, és JPEG-ként újrakódolja: a helyadat (EXIF) így nem
-  megy át. **A szerver** (`kep_feldolgoz`) ellenőrzi (JPEG, PNG vagy WebP, legfeljebb 2,5 MB), még egyszer
-  metaadat nélkül újrakódolja, és e-mail-mellékletként (`foto-1.jpg` …) továbbítja; nem tárolja.
-- A levél emlékeztet: a fotót a javaslat feldolgozása után törölni kell, legfeljebb 30 napon belül. Ezt az
-  adatkezelési tájékoztató ígéri.
-- Net nélkül a fotós javaslat is a várólistára kerül; ha nem fér el a telefon tárhelyén, az app szól, és nem teszi el.
-- A webapp a `GET /api/v1/javaslat` válaszából tudja, kínálhat-e fotót (`{"kep": true, "kep_db": 3, "kep_oldal": 1600}`).
+- **Belépés:** a Fiók lapon az e-mail-cím megadása; a levélben link (`/app/?belepes=…`) és egy 6 jegyű kód, 60 percig,
+  egyszer használható. Belépés után 30 napig érvényes munkamenet (a token a telefonon). A kód iPhone miatt kell: ott
+  a főképernyős app és a Safari külön tárol, a link a böngészőben nyílik meg. Korlát: IP-címenként óránként 6,
+  e-mail-címenként óránként 3 belépő levél; kódból 5 próbálkozás.
+- **Név:** alapból „Javító #123456”; átírható becenévre vagy a valódi névre (2–40 betű, e-mail-cím és link nélkül).
+  Később a fórum modul is ezt használja.
+- **Beküldés:** csak belépve, e-mail-cím nélkül: `POST /api/v1/javitas`. A javítás az adatbázisba kerül
+  („ellenőrzésre vár”), az adminisztrátorok (`ADMIN_EMAILS`) értesítő levelet kapnak.
+- **Jóváhagyás:** a webapp Jóváhagyás lapján (`#jovahagyas`, csak adminisztrátornak): válasz, leírás, jelölt pont,
+  fotó a helyadattal; „Elfogadom” vagy „Elvetem”, megjegyzéssel a beküldőnek.
+- **Elfogadás után:** a javítás név és e-mail nélkül bekerül a nyilvános `api/v1/emberi-javitasok.json` fájlba. A
+  névfeloldó (`pipeline/nevfeloldas.py`) emberi döntésként használja (a kézi döntési fájl az erősebb), a közterület
+  oldala „Emberi javítás” szakaszban jelzi. Mindkettő a következő napi futással frissül.
+- **Pontok, a befektetett munka szerint:** választás vagy pont a térképen 1, szöveges leírás (legalább 20 betű) 3,
+  fotó 5; egy javításban összeadódnak (mind a három: 9). Csak az elfogadott javítás pontja számít; a pontokat csak a
+  felhasználó látja (Fiók lap).
+
+### Fotó és helyadat
+
+- Feladatonként legfeljebb 3 kép, kamerából vagy galériából; ujjal kitakarható (pixelezés). Küldés előtt meg kell
+  erősíteni, hogy nincs a képen felismerhető ember vagy rendszám.
+- **A helyadat megmarad (2026-12-28-tól):** a telefon az eredeti fájlból kiolvassa a GPS-koordinátát és a készítés
+  idejét (EXIF), és külön mezőben elküldi. A kép kicsinyítve, metaadat nélkül újrakódolva megy, a szerver még
+  egyszer ellenőrzi és újrakódolja (`kep_feldolgoz`), és a `data/fiokok/fotok/` mappába menti.
+- **Törlés:** a képfájl a döntés után, legkésőbb 30 nap múlva törlődik (`takarit`); a metaadat (helyadatos fotó
+  volt, hol, mikor) megmarad, így később is értelmezhető: „koordinátával ellátott fotó, rajta a közterület táblája”.
+- A fotó a `JAVASLAT_KEP=1` kapcsolóval érhető el (a webapp a `GET /api/v1/javaslat` válaszából tudja).
 
 ## Adatvédelem
 
-- A látogató helyét **csak a telefon** használja: letölti a teljes feladatlistát, és maga számolja a távolságot. A
-  helyet nem küldjük el sehova. A térképen jelölt pontot csak akkor kapjuk meg, ha a látogató megjelöli és elküldi.
-- A beküldés ugyanaz, mint a Javítás oldalon: `POST /api/v1/javaslat`, a szerver e-mailben továbbítja, nem tárolja.
-  A levél jelzi, hogy az appból jött (`honnan: "app"`).
-- A telefon megjegyzi (localStorage), mely feladatokat végezte el vagy hagyta ki, és a még el nem ment javaslatokat
-  (ha választ kért, az e-mail-címmel együtt, az elküldésig). Az adatkezelési tájékoztató két új sorban írja le.
-- Külső szolgáltató nincs: a térképalap a saját `terkepalap.json` (OpenStreetMap-adat), a betűk és a Leaflet a
-  saját szerverről jönnek.
+- A látogató tartózkodási helyét **csak a telefon** használja (a legközelebbi feladathoz), a szerverre nem jut el.
+  A fotó saját helyadata más: azt a felhasználó küldi el a fotóval, bizonyítékként.
+- Tárolás: SQLite, `data/fiokok/javitasok.sqlite` (vagy `JAVITAS_ADAT`); a gitbe és a nyilvános adattárba soha nem
+  kerül (`.gitignore`). A belépő linkből, a kódból és a munkamenetből csak a SHA-256 lenyomat.
+- A nyilvános kivonatban nincs név és e-mail-cím. Az adatkezelési tájékoztató öt sora írja le a fiókot, a javítást,
+  a fotót, a tartózkodási helyet és a telefonon tárolt adatokat.
+- A régi, belépés nélküli `POST /api/v1/javaslat` (e-mailben, tárolás nélkül) megmaradt a korábbi app-példányok
+  miatt; az új app már nem használja.
+
+### Élesítés
+
+```
+ssh szh1 'echo "ADMIN_EMAILS=<a te címed>" | sudo tee -a /etc/szentendrei/env'   # egyszer
+ssh szh1 'cd /srv/szentendrei/repo && sudo -u szentendrei git fetch origin main && sudo -u szentendrei git merge --ff-only origin/main && sudo caddy validate --config deploy/Caddyfile --adapter caddyfile && sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy && sudo systemctl restart szentendrei-api'
+```
+
+A Caddy azért kell, mert az új végpontok (`/api/v1/javitas`, `/api/v1/fiok`, `/api/v1/admin/*`) az élő API-hoz mennek.
 
 ## Felépítés
 
@@ -77,6 +101,7 @@ A beküldési korlát óránként 12 javaslat (eddig 5), mert séta közben egy 
 
 ## Következő lépések
 
-- A fotó nyilvános bekapcsolása a jogi átnézés után.
+- Fiók törlése a felhasználó kérésére a webappból (most e-mailben kérhető).
+- Fórum modul a felhasználónevekkel; a parkolási tételek emberi javításának jelzése a térképen.
 - A Javítás oldal is a `feladatok.json`-ból dolgozhat (egy helyen a kérdések és a válaszlehetőségek).
 - Ha kell a Play Áruház: a kész webapp csomagolható (TWA), újraírás nélkül.

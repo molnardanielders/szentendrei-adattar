@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: EUPL-1.2
 // szentendrei API webapp – javítási feladatok séta közben, kártyánként.
 // Adat: /api/v1/feladatok.json (pipeline/feladatok.py) és a térképalap (/api/v1/terkepalap.json).
-// Beküldés: POST /api/v1/javaslat (ugyanaz, mint a /javitas oldalon), „honnan: app” jelöléssel; a szerver e-mailben
-// továbbítja, nem tárolja. A látogató helyét csak a telefon használja (a legközelebbi feladat kiválasztásához),
-// a szerverre nem küldjük el. Hogy mit végzett el, és a net nélkül beküldött, még el nem ment javaslatokat a telefon
-// jegyzi meg (localStorage). Külső szolgáltató nincs.
+// Beküldés (2026-12-28-tól): belépés után POST /api/v1/javitas (api/fiok.py); a szerver tárolja, az adminisztrátor
+// jóváhagyja, és az elfogadott javításért pont jár (választás 1, leírás 3, fotó 5). Belépés jelszó nélkül: e-mailben
+// kapott link vagy kód, 30 napig érvényes munkamenet (a token a telefonon, localStorage). A látogató helyét csak a
+// telefon használja (a legközelebbi feladathoz), a szerverre nem küldjük el; a fotó saját helyadatát (EXIF GPS) viszont
+// a telefon kiolvassa és elküldi, mert ez bizonyítja, hol készült. Külső szolgáltató nincs.
 (() => {
   "use strict";
   const $ = (s) => document.getElementById(s);
@@ -12,7 +13,7 @@
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const SZENTENDRE = [47.6655, 19.077];
   const KOZEL_M = 1000;
-  const ALLAPOT_KULCS = "szentendrei-app-allapot", KIMENO_KULCS = "szentendrei-app-kimeno";
+  const ALLAPOT_KULCS = "szentendrei-app-allapot", KIMENO_KULCS = "szentendrei-app-kimeno", MUNKAMENET_KULCS = "szentendrei-app-munkamenet";
 
   // --- a telefon emlékezete ---------------------------------------------------------------------------------------
   const olvas = (k, alap) => { try { return JSON.parse(localStorage.getItem(k)) ?? alap; } catch (e) { return alap; } };
@@ -22,6 +23,8 @@
   const jelol = (id, a) => { allapot[id] = {a, t: Date.now()}; ir(ALLAPOT_KULCS, allapot); };
   const allapotOf = (id) => allapot[id]?.a || "";
 
+  let token = olvas(MUNKAMENET_KULCS, ""), en = null;  // a munkamenet és a bejelentkezett felhasználó adatai
+  const fej = () => (token ? {"Authorization": `Bearer ${token}`} : {});
   let feladatok = [], hely = null, figyelo = null, aktualis = null, megnyitva = 0, jeloltPont = null, szuro = "hatra";
 
   // --- távolság és irány ------------------------------------------------------------------------------------------
@@ -44,13 +47,13 @@
   function helyJelzes(szoveg, be) { const e = $("helyJel"); e.textContent = szoveg; e.classList.toggle("on", !!be); }
   function helyKell() {
     return new Promise((ok) => {
-      if (!("geolocation" in navigator)) { helyJelzes("Nincs helymeghatározás"); ok(null); return; }
+      if (!("geolocation" in navigator)) { helyJelzes("Hely: nincs"); ok(null); return; }
       if (hely && Date.now() - hely.t < 60000) { ok(hely); return; }
-      helyJelzes("Hely keresése…");
+      helyJelzes("Hely…");
       let kesz = false;
       const vege = (h) => { if (!kesz) { kesz = true; ok(h); } };
       navigator.geolocation.getCurrentPosition((p) => { frissHely(p); vege(hely); }, (e) => {
-        helyJelzes(e.code === 1 ? "Hely: nincs engedélyezve" : "A hely most nem érhető el");
+        helyJelzes(e.code === 1 ? "Hely: tiltva" : "Hely: nincs");
         vege(null);
       }, {enableHighAccuracy: true, timeout: 20000, maximumAge: 30000});
       if (figyelo === null) figyelo = navigator.geolocation.watchPosition(frissHely, () => {}, {enableHighAccuracy: true, maximumAge: 15000});
@@ -58,14 +61,14 @@
   }
   function frissHely(p) {
     hely = {lat: p.coords.latitude, lon: p.coords.longitude, pontossag: p.coords.accuracy, t: Date.now()};
-    helyJelzes(`Hely: ±${Math.round(hely.pontossag)} m`, true);
+    helyJelzes(`±${Math.round(hely.pontossag)} m`, true);
     if (aktualis && !$("nezetFeladat").hidden) { tavKiir(); helyRajz(); }
     if (!$("nezetKezdo").hidden) szamlaloKiir();
   }
 
   // --- nézetek (a hash a telefon Vissza gombjához) ----------------------------------------------------------------
   function mutat(nezet) {
-    for (const n of ["nezetKezdo", "nezetFeladat", "nezetLista"]) $(n).hidden = n !== nezet;
+    for (const n of ["nezetKezdo", "nezetFeladat", "nezetLista", "nezetFiok", "nezetJovahagyas"]) $(n).hidden = n !== nezet;
     $("vissza").hidden = nezet === "nezetKezdo";
     window.scrollTo(0, 0);
   }
@@ -76,6 +79,8 @@
       if (f) { feladatMutat(f); return; }
     }
     if (h === "#lista") { listaMutat(); return; }
+    if (h === "#fiok") { fiokMutat(); return; }
+    if (h === "#jovahagyas") { jovaMutat(); return; }
     mutat("nezetKezdo");
     szamlaloKiir();
   }
@@ -216,17 +221,17 @@
     e.preventDefault();
     const f = aktualis, ad = new FormData($("urlap")), all = $("allapot");
     all.classList.remove("hiba");
-    const email = String(ad.get("email") || "").trim();
-    if (email && !ad.get("hozzajarulas")) { all.textContent = "Ha választ kér, kérjük, pipálja be a hozzájárulást."; all.classList.add("hiba"); return; }
+    if (!token) {
+      all.innerHTML = 'A beküldéshez kérjük, <a href="#fiok">lépjen be</a> (e-mail-címmel, jelszó nélkül). A választása itt marad.'; all.classList.add("hiba"); return;
+    }
     if (!ad.get("valasz") && !String(ad.get("szoveg") || "").trim() && !jeloltPont && !fotok.length) {
       all.textContent = "Kérjük, válasszon, jelöljön a térképen, készítsen fotót, vagy írjon megjegyzést."; all.classList.add("hiba"); return;
     }
     if (fotok.length && !ad.get("kep_hozzajarulas")) {
       all.textContent = "A fotó küldéséhez kérjük, pipálja be a megerősítést (nincs rajta felismerhető ember vagy rendszám)."; all.classList.add("hiba"); return;
     }
-    const adat = {tetel: f.id, valasz: ad.get("valasz") || "", szoveg: ad.get("szoveg") || "", pont: jeloltPont, email,
-      hozzajarulas: !!ad.get("hozzajarulas"), kitoltve_mp: Math.round((Date.now() - megnyitva) / 1000), weboldal: ad.get("weboldal") || "", honnan: "app"};
-    if (fotok.length) { adat.kepek = fotok.map((x) => x.kimenet()); adat.kep_hozzajarulas = true; }
+    const adat = {tetel: f.id, valasz: ad.get("valasz") || "", szoveg: ad.get("szoveg") || "", pont: jeloltPont, honnan: "app"};
+    if (fotok.length) { adat.fotok = fotok.map((x) => x.kimenet()); adat.kep_hozzajarulas = true; }
     $("kuldGomb").disabled = true;
     all.textContent = "Küldés…";
     const v = await kuld(adat);
@@ -253,12 +258,13 @@
   async function kuld(adat) {
     let v;
     try {
-      v = await fetch("/api/v1/javaslat", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(adat)});
+      v = await fetch("/api/v1/javitas", {method: "POST", headers: {"Content-Type": "application/json", ...fej()}, body: JSON.stringify(adat)});
     } catch (e) {
       return {kesobb: true, okSzoveg: "Most nincs internet. A javaslatot eltettük, és elküldjük, amint lesz kapcsolat (amikor az app nyitva van)."};
     }
     const j = await v.json().catch(() => ({}));
     if (v.ok) return {ok: true, uzenet: j.uzenet};
+    if (v.status === 401) { kijelentkezett(); return {hiba: "Lejárt a belépése. Kérjük, lépjen be újra (Fiók), és küldje el ismét.", belep: true}; }
     if (v.status === 429) return {kesobb: true, korlat: true, okSzoveg: "Sok javaslat érkezett egymás után. Eltettük, és kicsit később magától elküldjük. Köszönjük!"};
     if (v.status >= 500) return {kesobb: true, okSzoveg: "A szerver most nem érhető el. A javaslatot eltettük, és később magától elküldjük."};
     return {hiba: typeof j.detail === "string" ? j.detail : "A küldés nem sikerült. Kérjük, ellenőrizze a választ."};
@@ -280,7 +286,7 @@
     kuldesben = true;
     while (kimeno.length) {
       const adat = kimeno[0], v = await kuld(adat);
-      if (v.kesobb) { if (v.korlat) szunetIg = Date.now() + 10 * 60000; break; }
+      if (v.kesobb || v.belep) { if (v.korlat) szunetIg = Date.now() + 10 * 60000; break; }  // belépés után megy tovább
       kimeno.shift(); ir(KIMENO_KULCS, kimeno);
       jelol(adat.tetel, v.ok ? "kuldve" : "kihagyva");  // ha a tétel közben megoldódott (422), nem küldjük újra
     }
@@ -289,7 +295,42 @@
     utemez();
   }
 
-  // --- fotó: a telefon kicsinyíti és újrakódolja (a helyadat így nem megy át), kitakarás ujjal ----------------------
+  // --- fotó: a telefon kicsinyíti és újrakódolja, kitakarás ujjal; a helyadatot az eredeti fájlból olvassuk ki ------
+  // EXIF (JPEG APP1): GPS-szélesség/-hosszúság és a készítés ideje. A kép újrakódolva megy (metaadat nélkül), a helyadat
+  // külön mezőben, így a szerveren is értelmezhető marad: „helyadatos fotó, itt és ekkor készült”.
+  async function exifOlvas(fajl) {
+    try {
+      const b = new DataView(await fajl.slice(0, 256 * 1024).arrayBuffer());
+      if (b.getUint16(0) !== 0xFFD8) return {};
+      let o = 2;
+      while (o + 4 < b.byteLength) {
+        const jel = b.getUint16(o), hossz = b.getUint16(o + 2);
+        if (jel === 0xFFE1 && b.getUint32(o + 4) === 0x45786966) return tiff(b, o + 10);
+        if ((jel & 0xFF00) !== 0xFF00) break;
+        o += 2 + hossz;
+      }
+    } catch (e) { /* nem olvasható: nincs helyadat */ }
+    return {};
+  }
+  function tiff(b, t) {
+    const kicsi = b.getUint16(t) === 0x4949, u16 = (o) => b.getUint16(o, kicsi), u32 = (o) => b.getUint32(o, kicsi);
+    const ifd = (o) => { const n = u16(t + o), c = {}; for (let i = 0; i < n; i++) { const e = t + o + 2 + i * 12; c[u16(e)] = {tipus: u16(e + 2), db: u32(e + 4), ert: e + 8}; } return c; };
+    const rac = (c) => { const o = t + u32(c.ert); return [0, 1, 2].map((i) => u32(o + i * 8) / (u32(o + i * 8 + 4) || 1)); };
+    const szoveg = (c) => { const o = c.db > 4 ? t + u32(c.ert) : c.ert; let s = ""; for (let i = 0; i < c.db - 1; i++) s += String.fromCharCode(b.getUint8(o + i)); return s; };
+    const ki = {}, f0 = ifd(u32(t + 4));
+    if (f0[0x8769]) { const ex = ifd(u32(f0[0x8769].ert)); if (ex[0x9003]) ki.keszult = szoveg(ex[0x9003]); }
+    if (f0[0x8825]) {
+      const g = ifd(u32(f0[0x8825].ert));
+      if (g[2] && g[4]) {
+        const fok = (c) => { const [d, m, s] = rac(c); return d + m / 60 + s / 3600; };
+        let lat = fok(g[2]), lon = fok(g[4]);
+        if (g[1] && String.fromCharCode(b.getUint8(g[1].ert)) === "S") lat = -lat;
+        if (g[3] && String.fromCharCode(b.getUint8(g[3].ert)) === "W") lon = -lon;
+        if (Number.isFinite(lat) && Number.isFinite(lon) && (lat || lon)) { ki.lat = Number(lat.toFixed(6)); ki.lon = Number(lon.toFixed(6)); }
+      }
+    }
+    return ki;
+  }
   let fotok = [], kepBe = false, kepOldal = 1600, kepDb = 3;
   function fotokTorol() { fotok = []; $("fotok").innerHTML = ""; $("fotoHozza").hidden = true; fotoGombok(); }
   function fotoGombok() { for (const id of ["fotoKamera", "fotoGaleria"]) $(id).closest("label").hidden = fotok.length >= kepDb; }
@@ -304,7 +345,7 @@
     alap.getContext("2d").drawImage(forras, 0, 0, alap.width, alap.height);
     return alap;
   }
-  function fotoHozzaad(alap) {
+  function fotoHozzaad(alap, meta = {}) {
     const vaszon = document.createElement("canvas"), ctx = vaszon.getContext("2d");
     vaszon.width = alap.width; vaszon.height = alap.height;
     const takarasok = [];
@@ -326,7 +367,8 @@
     const fig = document.createElement("figure");
     fig.innerHTML = '<figcaption><button type="button" data-m="kitakar" aria-pressed="false">Kitakarás</button>'
       + '<button type="button" data-m="vissza">Visszavonás</button><button type="button" data-m="torol">Törlés</button>'
-      + '<span class="tipp" hidden>Húzza át az ujját azon, amit el akar homályosítani (arc, rendszám).</span></figcaption>';
+      + '<span class="tipp" hidden>Húzza át az ujját azon, amit el akar homályosítani (arc, rendszám).</span>'
+      + `<span class="tipp hely">${meta.lat !== undefined ? `Helyadat a fotóban: ${meta.lat.toFixed(5)}, ${meta.lon.toFixed(5)}${meta.keszult ? ` (${esc(meta.keszult)})` : ""}. Ez bizonyítja, hol készült.` : "A fotóban nincs helyadat (a telefon kamerájában bekapcsolható). Így is jól jön, de a helyadatos fotó erősebb bizonyíték."}</span></figcaption>`;
     fig.prepend(vaszon);
     $("fotok").appendChild(fig);
     let kezd = null;
@@ -334,7 +376,7 @@
     vaszon.addEventListener("pointerdown", (e) => { if (!fig.classList.contains("kitakar")) return; kezd = hely_(e); vaszon.setPointerCapture(e.pointerId); e.preventDefault(); });
     vaszon.addEventListener("pointermove", (e) => { if (kezd) rajzol([...kezd, ...hely_(e)]); });
     vaszon.addEventListener("pointerup", (e) => { if (!kezd) return; const t = [...kezd, ...hely_(e)]; kezd = null; if (Math.abs(t[2] - t[0]) > 4 && Math.abs(t[3] - t[1]) > 4) takarasok.push(t); rajzol(); });
-    const foto = {kimenet: () => vaszon.toDataURL("image/jpeg", 0.82)};
+    const foto = {kimenet: () => ({kep: vaszon.toDataURL("image/jpeg", 0.82), ...meta})};
     fig.querySelector("figcaption").addEventListener("click", (e) => {
       const m = e.target.closest("button")?.dataset.m;
       if (m === "kitakar") { const be = fig.classList.toggle("kitakar"); e.target.setAttribute("aria-pressed", be); fig.querySelector(".tipp").hidden = !be; }
@@ -349,7 +391,7 @@
     const fajlok = [...e.target.files].slice(0, kepDb - fotok.length);
     e.target.value = "";
     for (const fajl of fajlok) {
-      try { fotoHozzaad(await kepBetolt(fajl)); } catch (err) { $("allapot").textContent = "Ezt a képet nem tudjuk megnyitni."; }
+      try { fotoHozzaad(await kepBetolt(fajl), await exifOlvas(fajl)); } catch (err) { $("allapot").textContent = "Ezt a képet nem tudjuk megnyitni."; }
     }
   }
   async function kepBeallitas() {  // be van-e kapcsolva a képküldés a szerveren (net nélkül a legutóbbi válasz)
@@ -364,7 +406,7 @@
   const JEL = {kuldve: "beküldve", var: "küldésre vár", kihagyva: "kihagyva"};
   function listaMutat() {
     mutat("nezetLista");
-    for (const b of document.querySelectorAll(".a-ful")) b.setAttribute("aria-pressed", b.dataset.szuro === szuro ? "true" : "false");
+    for (const b of document.querySelectorAll(".a-ful[data-szuro]")) b.setAttribute("aria-pressed", b.dataset.szuro === szuro ? "true" : "false");
     let lista = feladatok.filter((f) => szuro === "mind" || (szuro === "kesz" ? !hatravan(f) : hatravan(f)));
     lista = hely ? lista.sort((a, b) => tavolsag(a) - tavolsag(b)) : lista.sort((a, b) => a.cim.localeCompare(b.cim, "hu"));
     if (!$("listaMegj").textContent || hely) $("listaMegj").textContent = hely ? "A legközelebbiek elöl." : "Név szerint; a helye ismeretében a legközelebbiek kerülnének előre.";
@@ -374,6 +416,112 @@
         + `<span>${f.tipus === "parkolas" ? "Parkolás" : "Közterületnév"}${Number.isFinite(d) ? " · " + tavSzoveg(d) : ""}</span>`
         + `${a ? `<span class="jel ${a}">${JEL[a]}</span>` : ""}</span></button></li>`;
     }).join("") : `<li class="a-megj">${szuro === "kesz" ? "Még nincs elvégzett feladat ezen a telefonon." : "Nincs több feladat. Köszönjük!"}</li>`;
+  }
+
+  // --- fiók: belépés e-mailes linkkel vagy kóddal (api/fiok.py) ---------------------------------------------------------
+  const api = async (url, opts = {}) => {
+    const r = await fetch(url, {...opts, headers: {"Content-Type": "application/json", ...fej(), ...(opts.headers || {})}});
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401 && token) kijelentkezett();
+    if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "A művelet nem sikerült. Kérjük, próbálja újra.");
+    return j;
+  };
+  function kijelentkezett() { token = ""; en = null; ir(MUNKAMENET_KULCS, ""); fiokGombKiir(); }
+  function fiokGombKiir() { $("fiokGomb").textContent = en ? en.nev : "Belépés"; }
+  async function linkesBelepes() {  // a levélben kapott link: /app/?belepes=<token>
+    const t = new URLSearchParams(location.search).get("belepes");
+    if (!t) return;
+    history.replaceState(null, "", "/app/" + location.hash);
+    try { const j = await api("/api/v1/fiok/megerosites", {method: "POST", body: JSON.stringify({token: t})}); token = j.token; ir(MUNKAMENET_KULCS, token); if (!location.hash) location.hash = "#fiok"; }
+    catch (e) { location.hash = "#fiok"; setTimeout(() => { $("belepAllapot").textContent = e.message; $("belepAllapot").classList.add("hiba"); }, 0); }
+  }
+  async function fiokFrissit() {
+    if (!token) { en = null; fiokGombKiir(); return; }
+    try { en = await api("/api/v1/fiok"); } catch (e) { if (!token) en = null; }
+    fiokGombKiir();
+  }
+  let belepEmail = "";
+  async function belepesKer(e) {
+    e.preventDefault();
+    const ad = new FormData($("belepUrlap")), all = $("belepAllapot");
+    belepEmail = String(ad.get("email") || "").trim();
+    all.classList.remove("hiba"); all.textContent = "Küldés…"; $("belepGomb").disabled = true;
+    try {
+      const j = await api("/api/v1/fiok/belepes", {method: "POST", body: JSON.stringify({email: belepEmail, weboldal: ad.get("weboldal") || ""})});
+      all.textContent = j.uzenet; $("kodUrlap").hidden = false;
+    } catch (err) { all.textContent = err.message; all.classList.add("hiba"); }
+    $("belepGomb").disabled = false;
+  }
+  async function kodBelepes(e) {
+    e.preventDefault();
+    const all = $("belepAllapot");
+    try {
+      const j = await api("/api/v1/fiok/megerosites", {method: "POST", body: JSON.stringify({email: belepEmail, kod: new FormData($("kodUrlap")).get("kod")})});
+      token = j.token; ir(MUNKAMENET_KULCS, token); await fiokFrissit(); kiurit(); fiokMutat();
+    } catch (err) { all.textContent = err.message; all.classList.add("hiba"); }
+  }
+  const JALL = {var: "ellenőrzésre vár", elfogadva: "elfogadva", elvetve: "nem fogadtuk el"};
+  async function fiokMutat() {
+    mutat("nezetFiok");
+    if (token) await fiokFrissit();  // mindig friss: pontok, döntések
+    $("fiokKi").hidden = !!en; $("fiokBe").hidden = !en;
+    if (!en) return;
+    $("fiokPontok").innerHTML = `<b>${en.pont}</b> pont${en.fuggo_pont ? ` · még ${en.fuggo_pont} pont ellenőrzésre vár` : ""}<br>${en.javitasok_szama} beküldött javítás`;
+    $("nevUrlap").elements.nev.value = en.nev;
+    $("fiokEmail").textContent = `Belépve: ${en.email}`;
+    $("jovaLink").hidden = !en.admin;
+    $("sajatLista").innerHTML = en.javitasok.length ? en.javitasok.map((j) => `<li><button type="button" data-id="${esc(j.tetel)}"><span class="c">${esc(j.tetel_cim || j.tetel)}</span>`
+      + `<span class="m"><span>${esc(j.valasz || "leírás vagy fotó")}${j.fotok ? ` · ${j.fotok} fotó` : ""} · ${j.pont} pont</span><span class="jel ${j.allapot === "elfogadva" ? "kuldve" : j.allapot === "var" ? "var" : "kihagyva"}">${JALL[j.allapot] || j.allapot}</span></span>`
+      + `${j.dontes_megj ? `<span class="m">${esc(j.dontes_megj)}</span>` : ""}</button></li>`).join("") : '<li class="a-megj">Még nincs beküldött javítása.</li>';
+    $("sajatLista").onclick = (ev) => { const b = ev.target.closest("button[data-id]"); if (b && feladatok.some((f) => f.id === b.dataset.id)) megy(`#f-${encodeURIComponent(b.dataset.id)}`); };
+  }
+  async function nevMent(e) {
+    e.preventDefault();
+    try { const j = await api("/api/v1/fiok/nev", {method: "POST", body: JSON.stringify({nev: $("nevUrlap").elements.nev.value})}); en.nev = j.nev; fiokGombKiir(); $("fiokEmail").textContent = `Mentve. Belépve: ${en.email}`; }
+    catch (err) { $("fiokEmail").textContent = err.message; }
+  }
+  async function kilepes() { try { await api("/api/v1/fiok/kilepes", {method: "POST"}); } catch (e) { /* mindegy */ } kijelentkezett(); fiokMutat(); }
+
+  // --- jóváhagyás (adminisztrátor): elfogad vagy elvet; a fotó csak itt látszik ------------------------------------
+  let jovaAllapot = "var";
+  async function jovaMutat() {
+    mutat("nezetJovahagyas");
+    for (const b of document.querySelectorAll(".a-ful[data-allapot]")) b.setAttribute("aria-pressed", b.dataset.allapot === jovaAllapot ? "true" : "false");
+    const d = $("jovaLista");
+    d.innerHTML = '<p class="a-megj">Betöltés…</p>';
+    let l;
+    try { l = (await api(`/api/v1/admin/javitasok?allapot=${jovaAllapot}`)).javitasok; } catch (e) { d.innerHTML = `<p class="a-allapot hiba">${esc(e.message)}</p>`; return; }
+    const osm = (lat, lon) => `<a href="https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=18/${lat}/${lon}">${Number(lat).toFixed(5)}, ${Number(lon).toFixed(5)}</a>`;
+    d.innerHTML = l.length ? l.map((j) => `<article class="a-jova-elem" data-id="${j.id}">
+      <h2>${esc(j.tetel_cim || j.tetel)}</h2>
+      <p class="a-megj">${esc(j.bekuldo)} · ${esc((j.letrehozva || "").slice(0, 16).replace("T", " "))} · ${j.pont} pont</p>
+      ${j.valasz ? `<p><b>Válasz:</b> ${esc(j.valasz)}</p>` : ""}${j.szoveg ? `<p><b>Leírás:</b> ${esc(j.szoveg)}</p>` : ""}
+      ${j.lat ? `<p><b>Pont a térképen:</b> ${osm(j.lat, j.lon)}</p>` : ""}
+      ${j.fotok.map((f) => `<figure>${f.van ? `<img alt="Beküldött fotó" data-foto="${f.id}">` : '<p class="a-megj">A fotó már törölve.</p>'}
+        <figcaption>${f.helyadat ? `Helyadat: ${osm(f.lat, f.lon)}` : "Nincs helyadat"}${f.keszult ? ` · ${esc(f.keszult)}` : ""}</figcaption></figure>`).join("")}
+      <p><a href="#f-${encodeURIComponent(j.tetel)}">A feladat a térképen</a></p>
+      ${j.allapot === "var" ? `<label class="a-blokk">Megjegyzés a beküldőnek (nem kötelező)<input name="megj" maxlength="500"></label>
+      <div class="a-also"><button type="button" class="btn masodlagos" data-dontes="elvetve">Elvetem</button><button type="button" class="btn" data-dontes="elfogadva">Elfogadom</button></div>`
+      : `<p class="a-megj">${JALL[j.allapot]}${j.dontes_ido ? ` (${esc(j.dontes_ido.slice(0, 10))})` : ""}${j.dontes_megj ? `: ${esc(j.dontes_megj)}` : ""}</p>`}
+    </article>`).join("") : '<p class="a-megj">Nincs ilyen javítás.</p>';
+    for (const img of d.querySelectorAll("img[data-foto]")) {  // a fotó csak bejelentkezve tölthető le: blobként
+      fetch(`/api/v1/admin/foto/${img.dataset.foto}`, {headers: fej()}).then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b) img.src = URL.createObjectURL(b); });
+    }
+  }
+  async function jovaDontes(e) {
+    const g = e.target.closest("button[data-dontes]");
+    if (!g) return;
+    const el = g.closest(".a-jova-elem");
+    g.disabled = true;
+    try {
+      await api(`/api/v1/admin/javitas/${el.dataset.id}`, {method: "POST", body: JSON.stringify({allapot: g.dataset.dontes, megjegyzes: el.querySelector("input[name=megj]")?.value || ""})});
+      el.remove();
+    } catch (err) {
+      g.disabled = false;
+      let h = el.querySelector(".a-allapot");
+      if (!h) { h = document.createElement("p"); h.className = "a-allapot hiba"; el.appendChild(h); }
+      h.textContent = err.message;
+    }
   }
 
   // --- telepítés ----------------------------------------------------------------------------------------------------
@@ -416,7 +564,13 @@
     $("kovetkezoGomb").addEventListener("click", kozeli);
     $("listabaGomb").addEventListener("click", () => megy("#lista"));
     $("lista").addEventListener("click", (e) => { const b = e.target.closest("button[data-id]"); if (b) megy(`#f-${encodeURIComponent(b.dataset.id)}`); });
-    for (const b of document.querySelectorAll(".a-ful")) b.addEventListener("click", () => { szuro = b.dataset.szuro; listaMutat(); });
+    for (const b of document.querySelectorAll(".a-ful[data-szuro]")) b.addEventListener("click", () => { szuro = b.dataset.szuro; listaMutat(); });
+    for (const b of document.querySelectorAll(".a-ful[data-allapot]")) b.addEventListener("click", () => { jovaAllapot = b.dataset.allapot; jovaMutat(); });
+    $("belepUrlap").addEventListener("submit", belepesKer);
+    $("kodUrlap").addEventListener("submit", kodBelepes);
+    $("nevUrlap").addEventListener("submit", nevMent);
+    $("kilepGomb").addEventListener("click", kilepes);
+    $("jovaLista").addEventListener("click", jovaDontes);
     window.addEventListener("hashchange", utvonal);
     window.addEventListener("online", kiurit);
     // ha korábban már engedélyezte, rögtön figyeljük a helyet (különben csak a gombnyomásra kérdezünk)
@@ -426,7 +580,7 @@
     $("fotoKamera").addEventListener("change", fotoValasztas);
     $("fotoGaleria").addEventListener("change", fotoValasztas);
     kepBeallitas();
-    betolt().then(kiurit);
+    linkesBelepes().then(fiokFrissit).then(() => betolt()).then(kiurit);
   }
   document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", indit) : indit();
 })();

@@ -978,3 +978,9 @@ def segitek(j: Segitek, request: Request):
         raise HTTPException(503, "Az üzenetet most nem sikerült elküldeni. Kérjük, próbálja újra később, vagy írjon a "
                                  "johogy@szentendrei.hu címre.")
     return {"ok": True, "uzenet": "Köszönjük a segítséget! Megkaptuk, és utánanézünk."}
+
+
+# Fiókok és tárolt javítások a webappban (belépés e-mailes linkkel, jóváhagyás, pontok): api/fiok.py
+from api import fiok  # noqa: E402
+
+app.include_router(fiok.router)
