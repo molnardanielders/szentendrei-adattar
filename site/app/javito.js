@@ -241,7 +241,7 @@
   async function piszkozatVissza(p) {
     if (p.pont) jeloltPont = p.pont;
     if (p.valasz) for (const r of document.querySelectorAll("#fLehetosegek input[name=valasz]")) r.checked = r.value === p.valasz;
-    if (p.szoveg) { $("urlap").elements.szoveg.value = p.szoveg; $("urlap").querySelector("details.a-tobb").open = true; }
+    if (p.szoveg) $("urlap").elements.szoveg.value = p.szoveg;
     for (const x of p.fotok || []) {
       const kep = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = x.kep; });
       if (!kep) continue;

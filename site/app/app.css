@@ -111,3 +111,7 @@ main{max-width:640px;margin:0 auto;padding:16px var(--a-gutter) calc(24px + env(
 a.btn.a-nagy{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .a-urlap .a-gombsor{margin-top:14px}
 .a-kiemel{background:var(--ochre-soft);border:1px solid var(--ochre);border-radius:12px;padding:10px 14px}
+.a-pont{display:inline-block;font-size:12.5px;font-weight:700;color:var(--danube);background:var(--danube-soft);border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:1px;letter-spacing:.01em}
+.a-leiras{border-top:1px solid var(--line);padding:10px 0}
+.a-leiras textarea{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);min-height:96px}
+.a-leiras .a-blokk{margin-top:0}

@@ -59,11 +59,16 @@
     <div class="a-terkep" id="terkep" role="region" aria-label="Térkép a feladat helyével"></div>
     <ul class="a-jelmagy" id="fJelmagy"></ul>
     <form id="urlap" class="a-urlap" novalidate>
-      <fieldset><legend id="fValaszKerdes"></legend><div id="fLehetosegek" class="a-lehetosegek"></div></fieldset>
+      <fieldset><legend><span id="fValaszKerdes"></span> <span class="a-pont">1 pont</span></legend><div id="fLehetosegek" class="a-lehetosegek"></div></fieldset>
       <p class="a-megj a-pontjel" id="pontJel">Ha tudja, hol van, koppintson a helyére a térképen.</p>
+      <div class="a-leiras">
+        <label class="a-blokk" for="fSzoveg"><span class="a-foto-cim">Leírom, amit tudok róla <span class="a-pont">3 pont</span></span></label>
+        <p class="a-megj">Ha nem tud választani, írja le, amit tud: mi áll az utcatáblán, melyik kereszteződésnél van, hogyan hívják a környéken.</p>
+        <textarea id="fSzoveg" name="szoveg" maxlength="1500" rows="4" placeholder="Pl. a sarkon lévő táblán „Csipke köz” áll, a buszmegálló mellett."></textarea>
+      </div>
       <div class="a-foto" id="fotoBlokk" hidden>
-        <p class="a-foto-cim">Fotó (nem kötelező, legfeljebb 3)</p>
-        <p class="a-megj">Utcatábla, kereszteződés, házszám. Ne legyen rajta felismerhető ember vagy rendszám; ha mégis, a „Kitakarás” gombbal húzza át rajta az ujját, és elhomályosítjuk. Ha a telefon rögzítette, hol készült a fotó, ezt a helyadatot megtartjuk: ez bizonyítja, hol áll a tábla. A képet a döntés után, legkésőbb 30 nap múlva töröljük; csak az marad meg, hogy helyadatos fotó készült.</p>
+        <p class="a-foto-cim">Fotó <span class="a-pont">5 pont</span></p>
+        <p class="a-megj">Utcatábla, kereszteződés, házszám: legfeljebb 3 kép. Ne legyen rajta felismerhető ember vagy rendszám; ha mégis, a „Kitakarás” gombbal húzza át rajta az ujját, és elhomályosítjuk. Ha a telefon rögzítette, hol készült a fotó, ezt a helyadatot megtartjuk: ez bizonyítja, hol áll a tábla. A képet a döntés után, legkésőbb 30 nap múlva töröljük; csak az marad meg, hogy helyadatos fotó készült.</p>
         <div class="a-foto-gombok">
           <label class="btn masodlagos">Fotót készítek<input type="file" accept="image/*" capture="environment" id="fotoKamera" class="a-rejtett"></label>
           <label class="btn masodlagos">Galériából<input type="file" accept="image/*" multiple id="fotoGaleria" class="a-rejtett"></label>
@@ -71,10 +76,7 @@
         <div class="a-fotok" id="fotok"></div>
         <label class="a-hozza" id="fotoHozza" hidden><input type="checkbox" name="kep_hozzajarulas"><span>A képeken nincs felismerhető ember vagy rendszám (vagy kitakartam), és hozzájárulok, hogy a javaslat feldolgozásához felhasználják (<a href="/adatkezeles">adatkezelés</a>).</span></label>
       </div>
-      <details class="a-tobb"><summary>Leírom, amit tudok róla</summary>
-        <label class="a-blokk">Leírás (nem kötelező)<textarea name="szoveg" maxlength="1500" rows="3" placeholder="Pl. mi áll az utcatáblán, melyik kereszteződésnél van, mióta hívják így."></textarea></label>
-      </details>
-      <p class="a-megj a-pontok" id="pontMegj">Pontok, ha elfogadjuk: választás 1, leírás 3, fotó 5.</p>
+      <p class="a-megj a-pontok">A pontok összeadódnak, és akkor számítanak, amikor a javítást ellenőrzés után elfogadjuk.</p>
       <p class="a-allapot" id="allapot" role="status" aria-live="polite"></p>
       <div class="a-also">
         <button type="button" class="btn masodlagos" id="kihagyGomb">Kihagyom</button>
