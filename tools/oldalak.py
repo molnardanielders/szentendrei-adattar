@@ -487,13 +487,14 @@ OLDALAK["javitas.html"] = ("Javítás", "Miért kell javítani a szentendrei.hu 
   <p class="p-javitas"><a class="btn" href="/app/">Segítek javítani: a szentendrei API alkalmazás</a></p>
 
   <h2 id="forrasok">Honnan tudjuk, milyen közterületek vannak?</h2>
-  <p>Szentendrének nincs egyetlen, mindenki által használt, géppel olvasható utcalistája. Három forrásból rakjuk össze, és mindhárom más célra készült:</p>
+  <p>Szentendrének nincs egyetlen, mindenki által használt, géppel olvasható utcalistája. Négy forrásból rakjuk össze, és mindegyik más célra készült:</p>
   <ul class="j-lista">
     <li><b>OpenStreetMap.</b> Önkéntesek által szerkesztett, nyílt térkép: ebből tudjuk, hol fut egy utca, melyik utcákhoz csatlakozik, és egyirányú-e. Hetente frissítjük. Az új vagy ritkán járt utcák hiányozhatnak belőle, és a nevet sem mindig a hivatalos alakban írja.</li>
     <li><b>A Nemzeti Választási Iroda szavazóköri címjegyzéke.</b> A Központi Címregiszterből készül, ezért a lakott közterületek nevét hitelesen írja. Ha az OpenStreetMap másképp írja ugyanazt a nevet, ezt az alakot tekintjük mérvadónak. A lakatlan közterületek (terek, sétányok, külterületi utak) viszont hiányoznak belőle.</li>
     <li><b>A város saját közterület-jegyzéke:</b> a <a href="/dokumentum/hatalyos-2019-02">2/2019. (I. 22.) behajtási rendelet</a> 1. melléklete, egy táblázatos utcalista. Ez a város hivatalos felsorolása, de nem térkép: nem derül ki belőle, hol van az utca. A rendeletet 2027. január 1-jétől új rendelet váltja fel; a jegyzék utolsó változatát megőrizzük, mert a közterületek nevei ettől nem változnak.</li>
+    <li><b>A tankerület iskolai felvételi körzetei.</b> A Váci Tankerületi Központ tanévenként utcánként felsorolja, melyik utca melyik általános iskola körzetébe tartozik (<a href="https://kk.gov.hu/download/4/a8/53000/VTK_Szentendre.pdf">PDF</a>). Ezt csak megerősítésnek használjuk: ha egy név itt szerepel, de a többi forrásban nem, azt külön megnézzük.</li>
   </ul>
-  <p>Ha egy név a három forrás egyikében sem szerepel, az még nem jelenti, hogy nem létezik: lehet új utca, külterületi út vagy egy régi, azóta átnevezett közterület.</p>
+  <p>Ha egy név egyik forrásban sem szerepel, az még nem jelenti, hogy nem létezik: lehet új utca, külterületi út vagy egy régi, azóta átnevezett közterület.</p>
 
   <h2 id="elteresek">Hol nem egyeznek a nevek?</h2>
   <p>A közterületneveket a város rendeleteiben, határozataiban, előterjesztéseiben és a szolgáltatók anyagaiban (például a hulladéknaptárban) keressük. Ezeket emberek írják, sietve, sokszor évtizedes sablonokból; a beszkennelt dokumentumok szövegét pedig gép olvassa ki. Mindkettő hibázik. A leggyakoribb eltérések, valódi példákkal a város dokumentumaiból:</p>
@@ -504,7 +505,7 @@ OLDALAK["javitas.html"] = ("Javítás", "Miért kell javítani a szentendrei.hu 
     <dt>Más vagy hiányzó jelleg</dt><dd>„Ady Endre utca” és „Ady utca”, holott a hivatalos neve Ady Endre út; „Derecske utca” (Derecskei utca), „Boldogtanya út” (Boldogtanyai út).</dd>
     <dt>Rövid és hosszú alak</dt><dd>„Hunyadi János utca” (Hunyadi utca), „Ljubojevics utca” (Ljubojevics Demeter utca), „Ilosvai Varga I. utca” (Ilosvai Varga István utca).</dd>
     <dt>Két utca egy névben</dt><dd>„Bolgár-Kertész utca”, „Tegez-Táltos utca”, „Réti utca/ sétány”: két közterület közti hely vagy a kettő együtt. Hogy melyikről szól a dokumentum, az a szövegből vagy a helyszínről derül ki.</dd>
-    <dt>Nem közterület</dt><dd>Városrészek, dűlők, telepek, külterületek: „Annavölgy”, „Kadacsúcs”, „Papsziget”, „Külterület (Kőhegy)”. Ezek valódi helyek, de nem utcák, ezért az utcalistában nem szerepelnek.</dd>
+    <dt>Nem közterület</dt><dd>Városrészek, dűlők, telepek, külterületek: „Annavölgy”, „Kadacsúcs”, „Papsziget”, „Külterület (Kőhegy)”. Ezek valódi helyek, de nem utcák, ezért az utcalistában nem szerepelnek. Amelyik településrészként szerepel a <a href="https://www.ksh.hu/apps/hntr.main">KSH helységnévtárában</a> (például Annavölgy, Kőhegy, Sztaravoda), azt a gép felismeri.</dd>
     <dt>Nem ismert név</dt><dd>Olyan név, amelyhez hasonlót sem találunk a listákban, például a hulladéknaptárban szereplő „Marx Károly tér”. Lehet régi, azóta megváltozott név, új utca, vagy annyira elírt, hogy nem ismerhető fel.</dd>
   </dl>
 
@@ -529,7 +530,7 @@ OLDALAK["javitas.html"] = ("Javítás", "Miért kell javítani a szentendrei.hu 
   <p>A javítási feladatokat a <a href="/app/">szentendrei API alkalmazásban</a> lehet elvégezni. Telefonra telepíthető, séta közben a legközelebbi feladatot ajánlja, és egy feladat egy-két perc. Ha arra jár, egy utcatábla vagy egy pillantás a helyszínre gyakran többet ér minden gépi szabálynál.</p>
   <h2 id="miert-nem-masolunk">Miért nem másoljuk át a nagy térképekről?</h2>
   <p>Kézenfekvőnek tűnhet, hogy a hiányzó vagy vitás neveket egyszerűen kikeressük a Google, az Apple vagy a Microsoft (Bing, Azure) térképén. Ezt nem tesszük. Ezeknek a szolgáltatásoknak a felhasználási feltételei nem engedik, hogy az adataikat lekérdezve saját adatbázisba mentsük, abból továbbadjuk, vagy egy másik térkép javítására használjuk. A szentendrei.hu közterület-adata pedig pontosan ilyen, szabadon továbbadható adatbázis.</p>
-  <p>Ezért van szükség javításra. A „saját” térképünk az OpenStreetMap, amelyet bárki szabadon használhat és javíthat, és ezt egészítjük ki hiteles, nyilvános forrásokkal (a Nemzeti Választási Iroda címjegyzéke, a város rendeletei) és helyismerettel. Gépi megerősítésnek csak az ilyen forrásokat számítjuk: egy hiteles lista egy megerősítés, és a jövőben további hiteles forrásokat is bekötünk (például a földhivatal vagy a KSH címadatait).</p>
+  <p>Ezért van szükség javításra. A „saját” térképünk az OpenStreetMap, amelyet bárki szabadon használhat és javíthat, és ezt egészítjük ki hiteles, nyilvános forrásokkal (a Nemzeti Választási Iroda címjegyzéke, a város rendeletei) és helyismerettel. Gépi megerősítésnek csak az ilyen forrásokat számítjuk: egy hiteles lista egy megerősítés, és ha további hiteles forrás válik szabadon elérhetővé, azt is bekötjük.</p>
   <p>A célunk, hogy a kijavított közterületeket visszaadjuk az OpenStreetMapnek, az ott érvényes szabályok szerint és a helyi térképezőkkel egyeztetve. Így mindenki hasznát veheti, és az önkormányzat is onnan frissítheti a saját nyilvántartását. Az OpenStreetMap is tiltja, hogy zárt térképekről másoljanak bele. Ezért kérjük, hogy a javításhoz Ön se a nagy térképeket használja, hanem azt, amit a helyszínen lát, egy utcatáblát vagy egy hivatalos dokumentumot.</p>
 
   <p class="p-forras">Gépi formában: <a href="/api/v1/kozterulet-nevek.json">kozterulet-nevek.json</a> (CC BY 4.0): minden nem pontosan egyező név, a javításunk és annak oka; a feladatok: <a href="/api/v1/feladatok.json">feladatok.json</a>. A szabályok részletesen: <a href="https://github.com/molnardanielders/szentendrei-adattar/blob/main/pipeline/nevfeloldas.py">nevfeloldas.py</a>.</p>

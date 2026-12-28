@@ -121,3 +121,13 @@ def test_gepi_megerosites_forrasonkent():
     t = tetel(n.felold("Fürk köz"), "teszt")
     assert t["gepi"] == {"szabaly": None, "forrasok": ["OpenStreetMap"]} and t["emberi"] == 2
     assert tetel(n.felold("Nincs ilyen tér"), "teszt")["gepi"] == {"szabaly": "nincs hasonló név a listákban (legfeljebb 2 betű eltéréssel)", "forrasok": []}
+
+
+def test_telepulesresz_ksh_szerint():
+    """A KSH helységnévtárának településrésze („Annavölgy”, „Külterület (Kőhegy)”) valódi hely, de nem közterület:
+    biztos, ember nem kell hozzá; a létező utca neve (pontos egyezés) előbbre való."""
+    n = Nevtar({"Pomázi út": None, "Annavölgyi út": None}, None, None, ["Annavölgy", "Kőhegy", "Pomázi út"])
+    a = n.felold("Annavölgy")
+    assert (a.mod, a.biztos, a.nev) == ("telepulesresz", True, None) and "KSH" in a.indok
+    assert n.felold("Külterület (Kőhegy)").mod == "telepulesresz"
+    assert n.felold("Pomázi út").mod == "pontos"

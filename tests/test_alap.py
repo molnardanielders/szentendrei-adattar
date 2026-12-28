@@ -902,3 +902,74 @@ def test_nvi_roviditett_nev_osszevonva():
     assert t["Stromfeld utca"]["nvi"] and not t["Stromfeld utca"]["osm"]       # rövid alak: nem vonjuk össze
     assert "Kovács B. utca" in t and not t["Kovács Béla utca"]["nvi"]          # két jelölt: nem döntünk
     assert kt.rovidites_parja("Quad track I.", {"quad track ii"}) is None
+
+
+TK_MINTA = """                           VÁCI TANKERÜLETI KÖZPONT
+            AZ ÁLTALÁNOS ISKOLA FELVÉTELI KÖRZETE
+                           A 2025/2026. TANÉVBEN
+                                   SZENTENDRE
+Köznevelési intézmény:          Szentendrei II. Rákóczi Ferenc Általános
+                                Iskola és Gimnázium
+                                2000 Szentendre, Rákóczi Ferenc utca 6.
+Felvételi körzet:
+Acél u.                         Apáti Abkarovics Béla                    Ady Endre út 91-től
+Szőke L. u.                     u.                                       János u.: Deli Antal u.
+Csapás u.                       Bükkös part 40-ig                        és Kálvária út közötti
+dr. Dragon Pál tér              Károly u.,                               szakasza
+                      Székhely: 2600 Vác, Dr. Csányi László krt. 45. I. em.
+                                                                                             1
+\fFelvételi körzet:               Szentendre város közigazgatási területe
+"""
+
+
+def test_tankerulet_feldolgoz_es_egyesit():
+    """A tankerületi körzetlista: hasábonként olvasva, a sortörés folytatása az előző tételhez tartozik, a házszám és a
+    szakasz-leírás nem része a névnek; a lista csak megerősít, a hozzá nem köthető név az ismeretlenek közé kerül."""
+    import datetime
+
+    from pipeline import kozteruletek as kt
+    tanev, nevek = kt.tankerulet_feldolgoz(TK_MINTA)
+    assert tanev == "2025/2026"
+    assert nevek == ["Acél utca", "Szőke L. utca", "Csapás utca", "dr. Dragon Pál tér", "Apáti Abkarovics Béla utca",
+                     "Bükkös part", "Károly utca", "Ady Endre út", "János utca"]
+    osm = {kt.kulcs(n): {"nev": n} for n in ("Acél utca", "Szőke Lajos utca", "Apáti Abkarovics Béla utca")}
+    ism = []
+    t = {x["nev"]: x for x in kt.egyesit(osm, ["Ady Endre út"], ["Acél utca"], nevek, ism)}
+    assert t["Acél utca"]["tankerulet"] and t["Szőke Lajos utca"]["tankerulet"] and t["Ady Endre út"]["tankerulet"]
+    assert "Csapás utca" not in t and "Csapás utca" in ism and "dr. Dragon Pál tér" in ism
+    assert kt.tanev_elmult("2025/2026", datetime.date(2026, 9, 1)) and not kt.tanev_elmult("2025/2026", datetime.date(2026, 8, 31))
+    assert kt.rovidites_parja("Széchenyi I. tér", {"szechenyi istvan ter"}) == "szechenyi istvan ter"
+
+
+def test_ksh_telepulesreszek_xlsx_bol():
+    """A KSH helységnévtár xlsx-éből Szentendre településrészei, külső csomag nélkül olvasva."""
+    import io
+    import zipfile
+
+    from pipeline import kozteruletek as kt
+    sorok = [["Helység KSH kód", "Helység", "Megye", "Településrész megnevezése", "Jelleg", "Irsz", "Kt", "Táv", "Nép"],
+             ["15440", "Szentendre", "Pest", "Annavölgy", "02", "2000", "Lh.", "4.5", "25"],
+             ["15440", "Szentendre", "Pest", "Központi belterület", "00", "2000", "", "", "27292"],
+             ["15440", "Szentendre", "Pest", "Külterület", "02", "2000", "Ki.", "2", "2"],
+             ["03504", "Szendrő", "Borsod", "Galvács", "02", "3752", "Lh.", "3", "9"]]
+    kozos = sorted({c for s in sorok for c in s})
+    def cella(i, j, v):
+        return f'<c r="{chr(65 + j)}{i + 1}" t="s"><v>{kozos.index(v)}</v></c>'
+    lap = ('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
+           + "".join(f'<row r="{i + 1}">' + "".join(cella(i, j, v) for j, v in enumerate(s)) + "</row>"
+                     for i, s in enumerate(sorok)) + "</sheetData></worksheet>")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("xl/workbook.xml", '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+                   'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
+                   '<sheet name="Helységek" sheetId="1" r:id="rId1"/><sheet name="Településrészek 2026.01.01." '
+                   'sheetId="2" r:id="rId2"/></sheets></workbook>')
+        z.writestr("xl/_rels/workbook.xml.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/'
+                   'relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" '
+                   'Target="worksheets/sheet2.xml"/></Relationships>')
+        z.writestr("xl/sharedStrings.xml", '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                   + "".join(f"<si><t>{v}</t></si>" for v in kozos) + "</sst>")
+        z.writestr("xl/worksheets/sheet1.xml", '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/'
+                   '2006/main"><sheetData/></worksheet>')
+        z.writestr("xl/worksheets/sheet2.xml", lap)
+    assert kt.ksh_feldolgoz(buf.getvalue()) == [{"nev": "Annavölgy", "kulterulet": "lakóhely", "nepesseg": 25}]

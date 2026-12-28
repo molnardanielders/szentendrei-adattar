@@ -117,7 +117,7 @@ def ertelmezesek(szoveg: str, kozterulet_mappa: Path) -> list[dict]:
     ki = []
     for a, b, nev in nevkereso.helyek(szoveg[:MAX_SZOVEG]):
         f = _feloldas(nev, jel)
-        if f.mod in ("pontos", "ismeretlen", "valodi", "nem_kozterulet") or not f.nev:
+        if f.mod in ("pontos", "ismeretlen", "valodi", "nem_kozterulet", "telepulesresz") or not f.nev:
             continue
         ki.append({"a": a, "b": b, "eredeti": szoveg[a:b], "alap": nev, "javitas_id": nevfeloldas.azonosito(nev), "nev": f.nev, "biztos": f.biztos, "mod": f.mod,
                    "indok": f.indok, "jeloltek": [j for j in f.jeloltek if j != f.nev],

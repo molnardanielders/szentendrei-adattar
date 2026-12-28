@@ -26,6 +26,8 @@ A szabályok, ebben a sorrendben (az első találat dönt):
      rövid névből két hibával könnyen másik létező utca lesz (Bárány → Sármány, Bagoly → Fogoly);
   5. ha van környezet (pl. a hulladéknaptárban ugyanannak a körzetnek a pontosan azonosított utcái), a jelölt
      helye is számít: ha 1 km-en belül nincs a körzet egyetlen ismert utcája sem, nem biztos;
+  1b. településrész a KSH helységnévtára szerint („Annavölgy”, „Külterület (Kőhegy)”): valódi hely, de nem
+     közterület; biztos, ember nem kell hozzá;
   6. különben ismeretlen: lehet valódi, de hiányzik a listáinkból (új utca, külterület), vagy annyira elírt, hogy
      nem dönthető el. Ezek a reggeli levélbe kerülnek döntésre.
 A javított név mellett mindig megmarad az eredeti („a forrásban: …”), hogy bárki ellenőrizhesse.
@@ -89,7 +91,8 @@ def osszevon(fajl: dict, app: dict) -> dict:
 # A gépi megerősítés forrásai: a pipeline/kozteruletek.py jelzői. Csak szabadon használható, hiteles vagy nyílt
 # listák; zárt térképszolgáltatót (Google, Apple, Azure/Bing) nem kérdezünk le: a feltételeik tiltják a tárolást és a
 # származtatott adatbázist, és az OpenStreetMapnek sem adhatnánk vissza (2026-12-28). Egy forrás egy megerősítés.
-LISTANEVEK = {"nvi": "NVI címjegyzék", "varosi_jegyzek": "városi jegyzék", "osm": "OpenStreetMap"}
+LISTANEVEK = {"nvi": "NVI címjegyzék", "varosi_jegyzek": "városi jegyzék", "tankerulet": "tankerületi körzetlista",
+              "osm": "OpenStreetMap"}
 
 ALAPINDOK = {"kezi": "elírás", "valodi": "létező közterület", "nem_kozterulet": "nem közterület"}
 
@@ -127,6 +130,7 @@ class Feloldas:
     eredeti: str
     nev: str | None            # a létező közterület neve, vagy None
     mod: str                   # pontos | kezi | irasmod | alak | jelleg | elires | ismeretlen | valodi | nem_kozterulet
+                               # | telepulesresz
     biztos: bool
     indok: str = ""
     jeloltek: list = field(default_factory=list)
@@ -200,9 +204,11 @@ class Nevtar:
     """A létező közterületek listája (név → középpont, ha ismert) és az emberi döntések."""
 
     def __init__(self, nevek: dict[str, tuple | None], dontesek: dict | None = None,
-                 listak: dict[str, list[str]] | None = None):
+                 listak: dict[str, list[str]] | None = None, telepulesreszek: list[str] | None = None):
         self.nevek = dict(nevek)
         self.listak = dict(listak or {})   # név → mely forráslistákban szerepel (LISTANEVEK)
+        # a KSH helységnévtárának településrészei (Annavölgy, Kőhegy…): valódi helyek, de nem közterületek
+        self.telepulesreszek = {re.sub(r"[^a-z0-9]", "", _ekezet_nelkul(n)): n for n in (telepulesreszek or [])}
         self.pontos = {tisztit(n).lower(): n for n in self.nevek}
         self.ekezet = {}
         for n in self.nevek:
@@ -212,10 +218,12 @@ class Nevtar:
 
     @classmethod
     def betolt(cls) -> "Nevtar":
-        lista = (read_json(NEVLISTA, {}) or {}).get("kozteruletek", [])
+        adat = read_json(NEVLISTA, {}) or {}
+        lista = adat.get("kozteruletek", [])
         return cls({k["nev"]: tuple(k["kozeppont"]) if k.get("kozeppont") else None for k in lista},
                    osszevon(read_json(DONTESEK, {}) or {}, emberi_dontesek()),  # a kézi döntési fájl az erősebb
-                   {k["nev"]: [cim for mezo, cim in LISTANEVEK.items() if k.get(mezo)] for k in lista})
+                   {k["nev"]: [cim for mezo, cim in LISTANEVEK.items() if k.get(mezo)] for k in lista},
+                   [t["nev"] for t in adat.get("telepulesreszek", [])])
 
     def felold(self, nev: str, kozep: tuple | list | None = None) -> Feloldas:
         """Mint a _felold(), és a javított névhez hozzáírja, mely hiteles listákban szerepel."""
@@ -244,6 +252,13 @@ class Nevtar:
             return Feloldas(nev, t if mod == "valodi" else None, mod, True, dontes_indok(d, mod), emberi=int(d.get("emberek", 1)))
         if t.lower() in self.pontos:
             return Feloldas(nev, self.pontos[t.lower()], "pontos", True)
+        # településrész („Annavölgy”, „Külterület (Kőhegy)”): nem közterület, a KSH helységnévtára szerint létezik
+        belso = re.sub(r"^\s*külterület\s*\((.+)\)\s*$", r"\1", nev, flags=re.IGNORECASE)
+        belso = belso if belso != nev else t
+        tr = self.telepulesreszek.get(re.sub(r"[^a-z0-9]", "", _ekezet_nelkul(belso)))
+        if tr:
+            return Feloldas(nev, None, "telepulesresz", True,
+                            f"településrész ({tr}) a KSH helységnévtára szerint; nem közterület")
         kulcs = re.sub(r"[^a-z0-9]", "", _ekezet_nelkul(t))
         if len(self.ekezet.get(kulcs, [])) == 1:
             return Feloldas(nev, self.ekezet[kulcs][0], "irasmod", True, "ékezet- vagy írásjel-eltérés")
