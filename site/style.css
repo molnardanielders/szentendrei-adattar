@@ -617,3 +617,13 @@ i.p-jm-szagg{background:repeating-linear-gradient(90deg,var(--muted) 0 7px,trans
 .i-szoveges p{margin:8px 0}
 .i-sz-cim{font-weight:700}
 @media (max-width:600px){.i-most{padding:18px}.i-most-hom{font-size:46px}.i-nap{width:84px}.i-sav{flex-basis:100%}}
+/* Javítás oldal (magyarázó, 2026-12-28) */
+.javitas .j-bev{font-size:17px}
+.javitas .j-lista li{margin:8px 0}
+.javitas .j-peldak{margin:8px 0 4px}
+.javitas .j-most details{margin:8px 0;font-size:15px}
+.javitas .j-most summary{cursor:pointer;font-weight:600;color:var(--danube)}
+.javitas .j-szamok{margin:4px 0 10px;padding-left:18px}
+.javitas .j-tetelek{margin:6px 0;padding-left:18px;max-height:360px;overflow:auto}
+.javitas .j-tetelek li{margin:4px 0;overflow-wrap:anywhere}
+.javitas .j-indok{color:var(--muted);font-size:13.5px}

@@ -101,7 +101,7 @@ PARKOLAS_FEJ = """<link rel="stylesheet" href="/vendor/leaflet-1.9.4/leaflet.css
 <script src="/parkolas.js" defer></script>
 <script src="/tajekoztato.js" defer></script>
 """
-JAVITAS_FEJ = PARKOLAS_FEJ.replace("/parkolas.js", "/javitas.js")
+JAVITAS_FEJ = '<script src="/javitas.js" defer></script>\n'  # 2026-12-28: magyarázó oldal, térkép nélkül; a feladatok az /app/-ban
 HIANYLISTA_FEJ = '<script src="/hianylista.js" defer></script>\n'
 HULLADEK_FEJ = PARKOLAS_FEJ.replace('<script src="/parkolas.js" defer></script>',
                                     '<script src="/terkep.js" defer></script>\n<script src="/hulladek.js" defer></script>')
@@ -479,18 +479,54 @@ OLDALAK["hianylista.html"] = ("Hiánylista", "Szentendrei önkormányzati dokume
   <p class="p-forras">Adat: <a href="/api/v1/hianylista.json">hianylista.json</a> (CC BY 4.0). A lista éjjelente frissül.</p>
 </div>""")
 
-OLDALAK["javitas.html"] = ("Javítás", "Segítsen pontosítani a szentendrei.hu térképeit és a közterületneveket: a parkolási zónatérkép bizonytalan tételei és a dokumentumokban elírt utcanevek, térképpel és javaslatküldéssel.", """<div class="wrap page javitas">
+OLDALAK["javitas.html"] = ("Javítás", "Miért kell javítani a szentendrei.hu térképeit és közterületneveit? Honnan vesszük a közterületeket, milyen eltérésekbe futunk bele a város dokumentumaiban, mit javít a gép, és miért kell hozzá ember.", """<div class="wrap page javitas">
   <h1>Javítás</h1>
-  <p>A térképeinket a város rendeleteiből gép rajzolja az OpenStreetMap utcáira. Ahol a rendelet és a térkép nem egyezik, vagy a hely nem egyértelmű, ott a helyismeretére van szükségünk.</p>
-  <p class="j-adatvedelem">A javaslatot e-mailben kapjuk meg; a szerver nem tárolja. E-mail-címet csak akkor adjon meg, ha választ kér. Részletek: <a href="/adatkezeles">adatkezelés</a>.</p>
-  <h2 id="parkolas">Parkolási zónák</h2>
-  <p class="alcim" id="jOsszegzes">A tételek betöltése…</p>
-  <div id="jTetelek"></div>
-  <h2 id="kozteruletnevek">Közterületnevek</h2>
-  <p>A város és a szolgáltatók dokumentumait emberek írják, a beszkennelt szöveget gép olvassa ki, és mindkettő hibázhat. Az elírt utcaneveket rögzített szabályok szerint a létező közterületekhez kötjük („Barackis köz” → Barackos köz); a dokumentum szövegét nem írjuk át, az eredeti név mindig látszik. Ahol a szabályaink szerint nem dönthető el, melyik közterületről van szó, vagy ilyen nevű helyet nem ismerünk, ott Önt kérdezzük. A pontos közterületnév közérdek: ha egy rendeletben vagy határozatban elírt név több helyre is illhet, az egy vitás ügyben gondot okozhat.</p>
-  <p class="alcim" id="jNevOsszegzes">A nevek betöltése…</p>
-  <div id="jNevek"></div>
-  <p class="p-forras">Gépi formában: <a href="/api/v1/kozterulet-nevek.json">kozterulet-nevek.json</a> (CC BY 4.0): minden nem pontosan egyező név, a javításunk és annak oka.</p>
+  <p class="j-bev">A szentendrei.hu minden adatot hivatalos forrásból vesz át, és gép köti össze őket: melyik rendelet melyik utcáról szól, melyik utcában mikor viszik a szemetet, hol kezdődik egy parkolási zóna. Ehhez minden forrásban fel kell ismerni a közterületek nevét. A források azonban nem egyformán írják ugyanazt az utcát, néha el is írják, és van, amit egyik sem tartalmaz. Ezen az oldalon elmagyarázzuk, hol és miért nem egyeznek a források, mit tud ebből a gép kijavítani, és miért kell a többihez helyismeret.</p>
+  <div class="kiemelt j-most" id="jMost"><h2>Most</h2><p>Az adatok betöltése…</p></div>
+  <p class="p-javitas"><a class="btn" href="/app/">Segítek javítani: a szentendrei API alkalmazás</a></p>
+
+  <h2 id="forrasok">Honnan tudjuk, milyen közterületek vannak?</h2>
+  <p>Szentendrének nincs egyetlen, mindenki által használt, géppel olvasható utcalistája. Három forrásból rakjuk össze, és mindhárom más célra készült:</p>
+  <ul class="j-lista">
+    <li><b>OpenStreetMap.</b> Önkéntesek által szerkesztett, nyílt térkép: ebből tudjuk, hol fut egy utca, melyik utcákhoz csatlakozik, és egyirányú-e. Hetente frissítjük. Az új vagy ritkán járt utcák hiányozhatnak belőle, és a nevet sem mindig a hivatalos alakban írja.</li>
+    <li><b>A Nemzeti Választási Iroda szavazóköri címjegyzéke.</b> A Központi Címregiszterből készül, ezért a lakott közterületek nevét hitelesen írja. Ha az OpenStreetMap másképp írja ugyanazt a nevet, ezt az alakot tekintjük mérvadónak. A lakatlan közterületek (terek, sétányok, külterületi utak) viszont hiányoznak belőle.</li>
+    <li><b>A város saját közterület-jegyzéke,</b> a behajtási és várakozási rendelet melléklete. Ez a város hivatalos felsorolása, de nem térkép: nem derül ki belőle, hol van az utca.</li>
+  </ul>
+  <p>Ha egy név a három forrás egyikében sem szerepel, az még nem jelenti, hogy nem létezik: lehet új utca, külterületi út vagy egy régi, azóta átnevezett közterület.</p>
+
+  <h2 id="elteresek">Hol nem egyeznek a nevek?</h2>
+  <p>A közterületneveket a város rendeleteiben, határozataiban, előterjesztéseiben és a szolgáltatók anyagaiban (például a hulladéknaptárban) keressük. Ezeket emberek írják, sietve, sokszor évtizedes sablonokból; a beszkennelt dokumentumok szövegét pedig gép olvassa ki. Mindkettő hibázik. A leggyakoribb eltérések, valódi példákkal a város dokumentumaiból:</p>
+  <dl class="imp j-peldak">
+    <dt>Elütés</dt><dd>„Dózsa Görgy út” (Dózsa György út), „Igantovity Jakov utca” (Ignatovity Jakov utca), „Szentlászálói út” (Szentlászlói út).</dd>
+    <dt>Szövegfelismerési hiba</dt><dd>A beszkennelt oldalról a gép rosszul olvas ki betűket vagy szóközöket: „Piapcs utca” (Pipacs utca), „Szilvafa so r”.</dd>
+    <dt>Régi vagy más írásmód</dt><dd>„Toldy köz” és „Toldi F. köz” (Toldi köz), „Vastag György utca” (Vastagh György utca), „Bogdáni út” (Bogdányi út).</dd>
+    <dt>Más vagy hiányzó jelleg</dt><dd>„Ady Endre utca” és „Ady utca”, holott a hivatalos neve Ady Endre út; „Derecske utca” (Derecskei utca), „Boldogtanya út” (Boldogtanyai út).</dd>
+    <dt>Rövid és hosszú alak</dt><dd>„Hunyadi János utca” (Hunyadi utca), „Ljubojevics utca” (Ljubojevics Demeter utca), „Ilosvai Varga I. utca” (Ilosvai Varga István utca).</dd>
+    <dt>Két utca egy névben</dt><dd>„Bolgár-Kertész utca”, „Tegez-Táltos utca”, „Réti utca/ sétány”: két közterület közti hely vagy a kettő együtt. Hogy melyikről szól a dokumentum, az a szövegből vagy a helyszínről derül ki.</dd>
+    <dt>Nem közterület</dt><dd>Városrészek, dűlők, telepek, külterületek: „Annavölgy”, „Kadacsúcs”, „Papsziget”, „Külterület (Kőhegy)”. Ezek valódi helyek, de nem utcák, ezért az utcalistában nem szerepelnek.</dd>
+    <dt>Nem ismert név</dt><dd>Olyan név, amelyhez hasonlót sem találunk a listákban, például a hulladéknaptárban szereplő „Marx Károly tér”. Lehet régi, azóta megváltozott név, új utca, vagy annyira elírt, hogy nem ismerhető fel.</dd>
+  </dl>
+
+  <h2 id="miert-nehez">Miért nehéz ezt gépi úton eldönteni?</h2>
+  <ul class="j-lista">
+    <li><b>Ugyanaz a név több közterületé.</b> Szentendrén van például Körte utca és Körte köz is. Ha a dokumentum csak annyit ír, „Körte”, vagy rossz jelleget ír, a gép nem tudja, melyikről van szó.</li>
+    <li><b>A rövid nevek könnyen összetéveszthetők.</b> Egy-két betű eltéréssel a rövid névből egy másik, valóban létező utca lesz: „Vár utca” betűre közel áll az Avar utcához, „Róna utca” a Róka utcához. A gép ilyenkor csak javasolni tud, és a javaslat sokszor téves. Méréseink szerint négy–hét betűs neveknél minden negyedik elírásra egynél több létező utca illik.</li>
+    <li><b>A döntéshez környezet kell.</b> Hogy a „Dózsa György utca” a Dózsa György út-e, azt a dokumentum tárgya, a környező utcák vagy a hulladéknaptár körzete segít eldönteni. Ezt a gép csak részben látja.</li>
+    <li><b>A hiány nem bizonyíték.</b> Ha egy név egyik listában sincs, a gép nem tudja, hogy új utcáról, régi névről vagy hibáról van szó. Ezt csak az tudja, aki ismeri a helyet, vagy utánanéz.</li>
+    <li><b>A dokumentum szövegét nem írjuk át.</b> A rendelet és a határozat jogi szöveg: a javított név mellett mindig látszik az eredeti, ahogy a forrásban áll. A javítás a keresést és a kapcsolatokat segíti, a forrást nem változtatja meg.</li>
+  </ul>
+  <p>A pontos közterületnév közérdek: ha egy rendeletben elírt név több helyre is illhet, az egy vitás ügyben gondot okozhat. Ezért ahol bizonytalanok vagyunk, inkább kérdezünk, mint hogy rosszul kössük össze.</p>
+
+  <h2 id="parkolas">A parkolási zónatérkép</h2>
+  <p>A parkolási rendelet a díjköteles szakaszokat szövegesen írja le, például „Alkotmány utca a Templom domb feljáró és a Kívánság tér között”. Ezt a gép az OpenStreetMap utcáira rajzolja. Ahol a rendeletben használt név a térképen másképp szerepel, vagy a szakasz határa nem egyértelmű, ott a térképre rajzolt változat bizonytalan, és helyismeret kell hozzá.</p>
+
+  <h2 id="gep-es-ember">Mit javít a gép, és mit az ember?</h2>
+  <p>Vannak és lesznek gépi javítások. Rögzített, ellenőrizhető szabályok szerint a gép kijavítja, amiben biztos lehet: az ékezet- és írásjel-eltérést, a kiírt rövidítést („u.” – utca), a rövid és hosszú alakot, ha csak egy jelölt van, és a hosszú nevek egybetűs elütését, ha nincs hozzá hasonló másik utca. Ilyenkor is megmarad az eredeti alak, és a javítás oka is látszik.</p>
+  <p>A gépi javítás azonban nem helyettesíti az emberi döntést, csak kiegészíti, és átmenetileg kisegíti a funkciókat: hogy az utca oldala, a hulladéknaptár vagy a kereső addig se maradjon üres, amíg valaki el nem dönti. Ahol a szabályok szerint a gép nem lehet biztos, ott csak javasol, és a végső szó az emberé. Az emberi döntés minden gépi javítást felülír, és később sem írja felül a gép.</p>
+
+  <h2 id="segitseg">Hogyan segíthet?</h2>
+  <p>A javítási feladatokat a <a href="/app/">szentendrei API alkalmazásban</a> lehet elvégezni. Telefonra telepíthető, séta közben a legközelebbi feladatot ajánlja, és egy feladat egy-két perc. Ha arra jár, egy utcatábla vagy egy pillantás a helyszínre gyakran többet ér minden gépi szabálynál.</p>
+  <p class="p-forras">Gépi formában: <a href="/api/v1/kozterulet-nevek.json">kozterulet-nevek.json</a> (CC BY 4.0): minden nem pontosan egyező név, a javításunk és annak oka; a feladatok: <a href="/api/v1/feladatok.json">feladatok.json</a>. A szabályok részletesen: <a href="https://github.com/molnardanielders/szentendrei-adattar/blob/main/pipeline/nevfeloldas.py">nevfeloldas.py</a>.</p>
   <p class="p-forras">Térképadat: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-közreműködők</a> (ODbL). Ha valami az OpenStreetMapben hiányzik vagy hibás, azt ott is javíthatja: <a href="https://www.openstreetmap.org/">openstreetmap.org</a>.</p>
 </div>""")
 
