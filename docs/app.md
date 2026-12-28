@@ -37,7 +37,8 @@ Kód: `api/fiok.py`, tesztek: `tests/test_fiok.py`. A funkció embereknek kész�
   („ellenőrzésre vár”), az adminisztrátorok (`ADMIN_EMAILS`) értesítő levelet kapnak.
 - **Jóváhagyás:** a webapp Jóváhagyás lapján (`#jovahagyas`, csak adminisztrátornak): válasz, leírás, jelölt pont,
   fotó a helyadattal; „Elfogadom” vagy „Elvetem”, megjegyzéssel a beküldőnek.
-- **Elfogadás után:** a javítás név és e-mail nélkül bekerül a nyilvános `api/v1/emberi-javitasok.json` fájlba. A
+- **Elfogadás után:** a javítás név és e-mail nélkül bekerül a nyilvános `api/v1/emberi-javitasok.json` fájlba (az API a
+  saját mappájába, `data/fiokok/` írja, mert a nyilvános adattárat nem írhatja; onnan a napi futás másolja ki). A
   névfeloldó (`pipeline/nevfeloldas.py`) emberi döntésként használja (a kézi döntési fájl az erősebb), a közterület
   oldala „Emberi javítás” szakaszban jelzi. Mindkettő a következő napi futással frissül.
 - **Pontok, a befektetett munka szerint:** választás vagy pont a térképen 1, szöveges leírás (legalább 20 betű) 3,
@@ -69,7 +70,7 @@ Kód: `api/fiok.py`, tesztek: `tests/test_fiok.py`. A funkció embereknek kész�
 ### Élesítés
 
 ```
-ssh szh1 'echo "ADMIN_EMAILS=<a te címed>" | sudo tee -a /etc/szentendrei/env'   # egyszer
+ssh szh1 'echo "ADMIN_EMAILS=<a te címed>" | sudo tee -a /etc/szentendrei/env && cd /srv/szentendrei/repo && sudo -u szentendrei mkdir -p data/fiokok/fotok'   # egyszer
 ssh szh1 'cd /srv/szentendrei/repo && sudo -u szentendrei git fetch origin main && sudo -u szentendrei git merge --ff-only origin/main && sudo caddy validate --config deploy/Caddyfile --adapter caddyfile && sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy && sudo systemctl restart szentendrei-api'
 ```
 

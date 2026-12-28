@@ -30,7 +30,7 @@ sudo -u szentendrei .venv/bin/pip install -r requirements.txt
 bash deploy/libredwg-telepites.sh  # DWG → DXF a tervrajzokhoz (forrásból, ellenőrzött lenyomattal)
 sudo -u szentendrei git config user.name "szentendrei.hu adatrobot"
 sudo -u szentendrei git config user.email "adat@szentendrei.hu"
-sudo -u szentendrei mkdir -p data/adatigenyles data/kerdes  # az API szolgáltatásfájlja írási jogot ad rájuk
+sudo -u szentendrei mkdir -p data/adatigenyles data/kerdes data/fiokok/fotok  # az API szolgáltatásfájlja írási jogot ad rájuk
 
 # Titkok (az API-kulcs ide kerül, a gitbe soha)
 mkdir -p /etc/szentendrei

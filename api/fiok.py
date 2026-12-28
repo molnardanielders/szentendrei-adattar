@@ -448,9 +448,30 @@ def kiir(con: sqlite3.Connection) -> int:
             t["eredeti"] = eredeti
             t["kozterulet"], t["dontes"] = emberi_kozterulet(r["valasz"], eredeti)
         tetelek.append(t)
-    write_json(SITE_API / "emberi-javitasok.json", {
+    # Az API csak a saját mappáját írhatja (deploy/szentendrei-api.service); a nyilvános adattárba a napi futás
+    # másolja ki (pipeline/napi.py, emberi_javitasok_kimasol), előtte a tesztekben és helyben ide is írjuk.
+    write_json(adat_dir() / "emberi-javitasok.json", {
         "leiras": "A szentendrei.hu felhasználóinak elfogadott (ellenőrzött) javításai: a parkolási zónatérkép tételei és "
                   "a közterületnevek. Név és e-mail-cím nélkül. A „kozterulet”: melyik közterületre vonatkozik a név; "
                   "a „dontes”: helyes (elírás), valodi (létező közterület), nem_kozterulet.",
         "licenc": "CC BY 4.0, szentendrei.hu", "osszes": len(tetelek), "javitasok": tetelek}, tomor=False)
+    try:  # helyben és tesztben azonnal; a szerveren ez nem írható, ott a napi futás másolja
+        kimasol()
+    except OSError:
+        pass
     return len(tetelek)
+
+
+def kimasol() -> bool:
+    """Az elfogadott javítások kivonata a nyilvános adattárba (<adattár>/api/v1/emberi-javitasok.json). True: változott."""
+    from pipeline.common import SITE_API
+    alap = Path(__file__).resolve().parents[1] / "data" / "fiokok"
+    forras = Path(os.environ.get("JAVITAS_ADAT") or alap) / "emberi-javitasok.json"
+    if not forras.exists():
+        return False
+    cel = SITE_API / "emberi-javitasok.json"
+    adat = forras.read_bytes()
+    if cel.exists() and cel.read_bytes() == adat:
+        return False
+    cel.write_bytes(adat)
+    return True

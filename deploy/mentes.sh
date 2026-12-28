@@ -34,7 +34,7 @@ restic cat config >/dev/null 2>&1 || restic init
 # Az SQLite-fájlokról konzisztens másolat készül, a futó API zavarása nélkül.
 TMP=data/mentes-tmp
 rm -rf "$TMP" && mkdir -p "$TMP"
-for db in data/adatigenyles/allapot.sqlite data/kerdes/keret.sqlite data/adattar.sqlite; do
+for db in data/adatigenyles/allapot.sqlite data/kerdes/keret.sqlite data/adattar.sqlite data/fiokok/javitasok.sqlite; do  # a fiókok: a fotók nem (30 napos, átmeneti)
   [ -f "$db" ] && sqlite3 "$db" ".backup '$TMP/$(basename "$db")'"
 done
 

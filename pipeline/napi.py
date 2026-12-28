@@ -21,6 +21,13 @@ def main() -> int:
     kezdes = datetime.datetime.now(datetime.timezone.utc)
     futas = {"verzio": VERSION, "kezdes": kezdes.isoformat(timespec="seconds"), "lepesek": {}, "siker": False}
     try:
+        try:  # a webapp elfogadott emberi javításai: az API nem írhatja a nyilvános adattárat, ezért innen másoljuk ki,
+            # még a névfeloldás és a közterület-oldalak előtt (api/fiok.py)
+            from api import fiok
+            futas["lepesek"]["emberi_javitasok"] = {"valtozott": fiok.kimasol()}
+        except Exception as e:  # noqa: BLE001
+            log.error("Emberi javítások: %s", e)
+            futas["lepesek"]["emberi_javitasok"] = {"hiba": str(e)}
         futas["lepesek"]["rendeletek"] = rendeletek.run()
         try:
             futas["lepesek"]["hatarozatok"] = hatarozatok.run()
