@@ -91,8 +91,8 @@ def osszevon(fajl: dict, app: dict) -> dict:
 # A gépi megerősítés forrásai: a pipeline/kozteruletek.py jelzői. Csak szabadon használható, hiteles vagy nyílt
 # listák; zárt térképszolgáltatót (Google, Apple, Azure/Bing) nem kérdezünk le: a feltételeik tiltják a tárolást és a
 # származtatott adatbázist, és az OpenStreetMapnek sem adhatnánk vissza (2026-12-28). Egy forrás egy megerősítés.
-LISTANEVEK = {"nvi": "NVI címjegyzék", "varosi_jegyzek": "városi jegyzék", "tankerulet": "tankerületi körzetlista",
-              "osm": "OpenStreetMap"}
+LISTANEVEK = {"elnevezes": "elnevező határozat", "nvi": "NVI címjegyzék", "varosi_jegyzek": "városi jegyzék",
+              "tankerulet": "tankerületi körzetlista", "osm": "OpenStreetMap"}
 
 ALAPINDOK = {"kezi": "elírás", "valodi": "létező közterület", "nem_kozterulet": "nem közterület"}
 

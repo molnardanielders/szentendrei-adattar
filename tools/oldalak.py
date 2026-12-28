@@ -487,8 +487,9 @@ OLDALAK["javitas.html"] = ("Javítás", "Miért kell javítani a szentendrei.hu 
   <p class="p-javitas"><a class="btn" href="/app/">Segítek javítani: a szentendrei API alkalmazás</a></p>
 
   <h2 id="forrasok">Honnan tudjuk, milyen közterületek vannak?</h2>
-  <p>Szentendrének nincs egyetlen, mindenki által használt, géppel olvasható utcalistája. Négy forrásból rakjuk össze, és mindegyik más célra készült:</p>
+  <p>Szentendrének nincs egyetlen, mindenki által használt, géppel olvasható utcalistája. Öt forrásból rakjuk össze, és mindegyik más célra készült:</p>
   <ul class="j-lista">
+    <li><b>A város elnevező határozatai.</b> Amikor a képviselő-testület (vagy veszélyhelyzetben a polgármester) elnevez vagy átnevez egy közterületet, a határozat kimondja az új nevet és a helyrajzi számot. Ezeket a gép az adattárunkban lévő határozatokból gyűjti ki (<a href="/api/v1/kozterulet-elnevezesek.json">kozterulet-elnevezesek.json</a>). Ez a leghitelesebb forrás: az így elnevezett közterület akkor is felkerül a listánkra, ha a többi forrásban még nem szerepel. A régebbi elnevezések azonban nem mind vannak meg az adattárban.</li>
     <li><b>OpenStreetMap.</b> Önkéntesek által szerkesztett, nyílt térkép: ebből tudjuk, hol fut egy utca, melyik utcákhoz csatlakozik, és egyirányú-e. Hetente frissítjük. Az új vagy ritkán járt utcák hiányozhatnak belőle, és a nevet sem mindig a hivatalos alakban írja.</li>
     <li><b>A Nemzeti Választási Iroda szavazóköri címjegyzéke.</b> A Központi Címregiszterből készül, ezért a lakott közterületek nevét hitelesen írja. Ha az OpenStreetMap másképp írja ugyanazt a nevet, ezt az alakot tekintjük mérvadónak. A lakatlan közterületek (terek, sétányok, külterületi utak) viszont hiányoznak belőle.</li>
     <li><b>A város saját közterület-jegyzéke:</b> a <a href="/dokumentum/hatalyos-2019-02">2/2019. (I. 22.) behajtási rendelet</a> 1. melléklete, egy táblázatos utcalista. Ez a város hivatalos felsorolása, de nem térkép: nem derül ki belőle, hol van az utca. A rendeletet 2027. január 1-jétől új rendelet váltja fel; a jegyzék utolsó változatát megőrizzük, mert a közterületek nevei ettől nem változnak.</li>

@@ -973,3 +973,53 @@ def test_ksh_telepulesreszek_xlsx_bol():
                    '2006/main"><sheetData/></worksheet>')
         z.writestr("xl/worksheets/sheet2.xml", lap)
     assert kt.ksh_feldolgoz(buf.getvalue()) == [{"nev": "Annavölgy", "kulterulet": "lakóhely", "nepesseg": 25}]
+
+
+ELNEVEZO_SZOVEGEK = {
+    "hatarozat-2022-072": "Szentendre Város Önkormányzat Képviselő-testülete úgy dönt, hogy 1. a 898 hrsz-ú közterületet "
+                          "„Deim Pál tér”-nek nevezi el; 2. felkéri a Jegyzőt, hogy a közterületnév-változásról …",
+    "hatarozat-2010-453": "Képviselő-testülete 1. a 7021 hrsz-ú névtelen utca megjelölésű területet Pálma utcának "
+                          "nevezi el; 2. felkéri a Jegyzőt",
+    "hatarozat-2009-342": "Képviselő-testülete: 1. 2009. november 1-től a 2942/2 hrsz-ú közterületet Modok Mária tér "
+                          "– nek nevezi el; 2. felkéri",
+    "hatarozat-2018-170": "úgy dönt, hogy 1. a 7791 hrsz-ú közterület elnevezését Szivárvány utcáról „Bodza utca”-ra "
+                          "módosítja; 2. felkéri",
+    "hatarozat-2025-127": "úgy dönt, hogy a Kőzúzó utcai sporttelepet Batári Csaba sporttelepnek nevezi el.",
+    "hatarozat-2020-102": "úgy dönt, hogy a 4441 helyrajzi számú ingatlanon található Városi Csónakházat Pirk Ambrusról "
+                          "nevezi el",
+}
+
+
+def test_elnevezes_kinyer():
+    """A város elnevező határozatai: idézőjeles és régi, idézőjel nélküli mondatforma, átnevezés; ami nem közterület
+    (sporttelep, csónakház), kimarad."""
+    from pipeline import kozteruletek as kt
+    ki = {i: kt.elnevezes_kinyer(s) for i, s in ELNEVEZO_SZOVEGEK.items()}
+    assert ki["hatarozat-2022-072"] == [{"nev": "Deim Pál tér", "hrsz": ["898"]}]
+    assert ki["hatarozat-2010-453"] == [{"nev": "Pálma utca", "hrsz": ["7021"]}]
+    assert ki["hatarozat-2009-342"] == [{"nev": "Modok Mária tér", "hrsz": ["2942/2"]}]
+    assert ki["hatarozat-2018-170"] == [{"nev": "Bodza utca", "hrsz": ["7791"], "regi_nev": "Szivárvány utca"}]
+    assert ki["hatarozat-2025-127"] == [] and ki["hatarozat-2020-102"] == []
+
+
+def test_elnevezes_uj_tetelt_hoz_letre(tmp_path, monkeypatch):
+    """Az elnevező határozat a város döntése: a csak ott szereplő közterület is felkerül a listára; a meglévőhöz
+    hozzákerül a határozat; a közterület oldalán látszik, melyik határozat adta a nevét."""
+    import sqlite3
+
+    from pipeline import kozterulet_oldalak as ko
+    from pipeline import kozteruletek as kt
+    db = tmp_path / "a.sqlite"
+    with sqlite3.connect(db) as con:
+        con.execute("CREATE TABLE dokumentum (id TEXT, datum TEXT, cim TEXT, szoveg TEXT)")
+        for i, s in ELNEVEZO_SZOVEGEK.items():
+            con.execute("INSERT INTO dokumentum VALUES (?, ?, ?, ?)", (i, i[10:14] + "-01-01", f"{i} – cím", s))
+    monkeypatch.setattr(kt, "DB_PATH", db)
+    el = kt.elnevezesek()
+    assert [t["nev"] for t in el] == ["Modok Mária tér", "Pálma utca", "Bodza utca", "Deim Pál tér"]
+    osm = {kt.kulcs(n): {"nev": n} for n in ("Pálma utca", "Bodza utca")}
+    t = {x["nev"]: x for x in kt.egyesit(osm, [], [], None, None, el)}
+    assert t["Deim Pál tér"]["elnevezes"]["hatarozat"] == "hatarozat-2022-072" and not t["Deim Pál tér"]["osm"]
+    assert t["Pálma utca"]["osm"] and t["Pálma utca"]["elnevezes"]["hrsz"] == ["7021"]
+    resz = ko.elnevezes_resz(el[2])
+    assert 'href="/dokumentum/hatarozat-2018-170"' in resz and "7791 hrsz" in resz and "Korábbi neve: Szivárvány utca." in resz

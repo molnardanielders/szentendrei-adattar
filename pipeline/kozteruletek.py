@@ -59,6 +59,8 @@ TANKERULET_CACHE = ADATOK / "kozteruletek" / "tankerulet.json"
 KSH_URL = "https://www.ksh.hu/docs/helysegnevtar/hnt_letoltes_{ev}.xlsx"
 KSH_KOD = "15440"   # Szentendre KSH-kódja
 KSH_CACHE = ADATOK / "kozteruletek" / "ksh_telepulesreszek.json"
+# A város elnevező határozatai (a saját adattárunkból): „a 898 hrsz-ú közterületet »Deim Pál tér«-nek nevezi el”.
+ELNEVEZES_KIMENET = SITE_API / "kozterulet-elnevezesek.json"
 
 LEKERDEZES = """[out:json][timeout:180];
 area["boundary"="administrative"]["admin_level"="8"]["name"="Szentendre"]->.a;
@@ -233,7 +235,8 @@ def rovidites_parja(nev: str, kulcsok) -> str | None:
 
 
 def egyesit(osm: dict[str, dict], jegyzek: list[str], nvi: list[str] | None = None,
-            tankerulet: list[str] | None = None, ismeretlen: list | None = None) -> list[dict]:
+            tankerulet: list[str] | None = None, ismeretlen: list | None = None,
+            elnevezes: list[dict] | None = None) -> list[dict]:
     """A források egyesítése egy közterületlistává. A tankerületi lista csak megerősít (tankerulet mező): új tételt
     nem hoz létre, mert iskolai körzetlista, nem címnyilvántartás; amit nem tudunk egy meglévő tételhez kötni, az az
     „ismeretlen” listába kerül (a reggeli levélbe), nem a közterületek közé."""
@@ -249,6 +252,12 @@ def egyesit(osm: dict[str, dict], jegyzek: list[str], nvi: list[str] | None = No
         if par and par not in allami:
             nvi_rovid[par] = allami.pop(k)
     osszes = set(osm) | set(hivatalos) | set(allami) | set(nvi_rovid)
+    elnev: dict[str, dict] = {}
+    for t in elnevezes or []:   # időrendben: a későbbi felülírja a korábbit
+        k = kulcs(t["nev"])
+        elnev[rovidites_parja(t["nev"], osszes) or k if k not in osszes else k] = t
+    elnev_nev = {k: t["nev"] for k, t in elnev.items() if k not in osszes}
+    osszes |= set(elnev)
     tk = set()
     for n in tankerulet or []:
         k = kulcs(n)
@@ -260,13 +269,14 @@ def egyesit(osm: dict[str, dict], jegyzek: list[str], nvi: list[str] | None = No
     tetelek = []
     for k in sorted(osszes):
         o = osm.get(k)
-        nev = allami.get(k) or (o or {}).get("nev") or hivatalos[k]
+        nev = allami.get(k) or (o or {}).get("nev") or hivatalos.get(k) or elnev_nev[k]
         tetel = {
             "nev": nev,
             "osm": bool(o),
             "varosi_jegyzek": k in hivatalos,
             "nvi": k in allami or k in nvi_rovid,
             "tankerulet": k in tk,
+            "elnevezes": ({x: elnev[k][x] for x in ("hatarozat", "datum", "hrsz")} if k in elnev else None),
             "csatlakozik": (o or {}).get("csatlakozik", []),
             "egyiranyu_osm": (o or {}).get("egyiranyu_osm"),
             "kozeppont": (o or {}).get("kozeppont"),
@@ -440,6 +450,83 @@ def ksh_adat(friss: bool = False) -> tuple[dict | None, str | None]:
     return regi, hiba or "a helységnévtár fájlja nem található"
 
 
+_EL_JELL = set(JELLEGEK) | {"dűlő", "tanya", "villasor", "fasor", "lakótelep", "sor"}
+_EL_JELL_RE = "|".join(sorted(_EL_JELL, key=len, reverse=True))
+_NAGY = "A-ZÁÉÍÓÖŐÚÜŰ"
+_ELNEVEZ = re.compile(r"nevezi\s*el")
+_IDEZETT = re.compile(r"„\s*([^”„]+?)\s*”\s*[–-]?\s*-?\s*(?:nak|nek)?\s*$")
+_IDEZETLEN = re.compile(rf"((?:[{_NAGY}][\w.\-]*\s+(?:[a-záéíóöőúüű]+\s+)?){{0,5}}?[{_NAGY}]?[\w.\-]*?)\s*[-–]?\s*"
+                        r"([a-záéíóöőúüű]+(?:-?(?:nak|nek)))\s*$")
+_ATNEVEZ = re.compile(r"(\d{1,5}(?:/\d{1,4})?) hrsz-ú közterület elnevezését ([^„]+?)(?:ról|ről) „\s*([^”]+?)\s*”"
+                      r"\s*-?\s*(?:ra|re) módosítja")
+
+
+def _toldalek_nelkul(szo: str) -> str:
+    """A szóvégi á/é visszaállítása: „utcá” (az „utcának”, „utcáról” tövéből) → „utca”."""
+    return szo[:-1] + {"á": "a", "é": "e"}.get(szo[-1:], szo[-1:])
+
+
+def _jelleg_alap(szo: str) -> str | None:
+    """„utcának” → „utca”, „köznek” → „köz”, „útnak” → „út”, „partnak” → „part”."""
+    s = re.sub(r"-?(?:nak|nek)$", "", szo)
+    return next((j for j in sorted(_EL_JELL, key=len, reverse=True) if j in (s, _toldalek_nelkul(s))), None)
+
+
+def elnevezes_kinyer(szoveg: str) -> list[dict]:
+    """Egy határozat szövegéből a közterület-elnevezések: [{nev, hrsz, (regi_nev)}]. Két mondatforma:
+    „a 898 hrsz-ú közterületet »Deim Pál tér«-nek nevezi el” (régebben idézőjel nélkül: „Pálma utcának nevezi el”),
+    és „a 7791 hrsz-ú közterület elnevezését Szivárvány utcáról »Bodza utca«-ra módosítja”. Ami nem közterület
+    (csónakház, sporttelep), az kimarad: a név utolsó szava közterület-jelleg kell legyen, és hrsz vagy közterület,
+    út szerepeljen a mondatban."""
+    s = re.sub(r"\s+", " ", szoveg)
+    s = re.sub(r"\s*[–-]\s*(nak|nek)\b", r"\1", s)   # „Modok Mária tér – nek” → „térnek”
+    ki = []
+    for m in _ELNEVEZ.finditer(s):
+        elotte = s[max(0, m.start() - 500):m.start()]
+        # a döntés tagmondata: az utolsó „úgy dönt”, „testülete:” vagy pontszám után
+        vag = max([x.end() for x in re.finditer(r"úgy dönt(?:, hogy|:)?|testülete:?|(?<![\d/])\d\.\s", elotte)] or [0])
+        tag = elotte[vag:]
+        q = _IDEZETT.search(tag)
+        if q:
+            nev, elo = q.group(1).strip(), tag[:q.start()]
+        else:
+            u = _IDEZETLEN.search(tag)
+            if not u:
+                continue
+            alap = _jelleg_alap(u.group(2).lstrip("-"))
+            elotag = u.group(1).strip().rstrip("-– ")
+            m2 = re.match(rf"(.*?)[-\s]?({_EL_JELL_RE})$", elotag)
+            if alap is None and m2:
+                alap, elotag = m2.group(2), m2.group(1)
+            if alap is None or not elotag or not elotag[:1].isupper():
+                continue
+            nev, elo = f"{elotag.rstrip('- ')} {alap}", tag[:u.start()]
+        nev = re.sub(r"\s*-\s*", "-", nev).strip()
+        if not nev.split() or nev.split()[-1] not in _EL_JELL:
+            continue
+        if "hrsz" not in elo and not re.search(r"közterület|utat|utakat|közutat|közutakat|magánutat|szakasz", elo):
+            continue
+        hrsz = re.findall(r"(?<![\d./])(\d{1,5}(?:/\d{1,4})?)(?![\d./-])", elo[:elo.rfind("hrsz")] if "hrsz" in elo else "")
+        ki.append({"nev": nev, "hrsz": list(dict.fromkeys(hrsz))})
+    for m in _ATNEVEZ.finditer(s):
+        ki.append({"nev": m.group(3), "hrsz": [m.group(1)], "regi_nev": _toldalek_nelkul(m.group(2).strip())})
+    return ki
+
+
+def elnevezesek() -> list[dict]:
+    """A város határozataiból (az adattár adatbázisából) minden közterület-elnevezés, időrendben."""
+    if not DB_PATH.exists():
+        return []
+    ki = []
+    with sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True) as con:
+        sorok = con.execute("SELECT id, datum, cim, szoveg FROM dokumentum WHERE id LIKE 'hatarozat-%' AND "
+                            "(szoveg LIKE '%nevezi%el%' OR szoveg LIKE '%elnevezését%')").fetchall()
+    for id_, datum, cim, szoveg in sorok:
+        for t in elnevezes_kinyer(szoveg or ""):
+            ki.append({**t, "hatarozat": id_, "datum": datum or "", "cim": cim or "", "url": f"/dokumentum/{id_}"})
+    return sorted(ki, key=lambda t: (t["datum"], t["hatarozat"]))
+
+
 def tanev_elmult(tanev: str | None, ma: datetime.date | None = None) -> bool:
     """A „2025/2026” tanév augusztus 31-én véget ér."""
     if not tanev:
@@ -519,7 +606,16 @@ def run(friss: bool = False) -> dict:
     tk, tk_hiba = tankerulet_adat(friss)
     ksh, ksh_hiba = ksh_adat(friss)
     tk_ismeretlen: list[str] = []
-    tetelek = egyesit(osm, jegyzek, nvi_nevek(nvi), (tk or {}).get("nevek"), tk_ismeretlen)
+    elnev = elnevezesek()
+    tetelek = egyesit(osm, jegyzek, nvi_nevek(nvi), (tk or {}).get("nevek"), tk_ismeretlen, elnev)
+    regi_elnev = {(t["hatarozat"], t["nev"]) for t in (read_json(ELNEVEZES_KIMENET, {}) or {}).get("elnevezesek", [])}
+    write_json(ELNEVEZES_KIMENET, {
+        "leiras": "Szentendre közterület-elnevezései és -átnevezései a város határozataiból, gépi kinyeréssel "
+                  "(pipeline/kozteruletek.py): az új név, a helyrajzi szám(ok), a határozat és a dátuma. Az irányadó "
+                  "mindig a határozat szövege.",
+        "licenc": "CC-BY-4.0",
+        "darab": len(elnev),
+        "elnevezesek": elnev})
     elozo = read_json(KIMENET, {})
     ki = {
         "leiras": "Szentendre közterületei: név, csatlakozó utcák, egyirányúság (OpenStreetMap), és hogy szerepel-e "
@@ -528,7 +624,9 @@ def run(friss: bool = False) -> dict:
                   "OpenStreetMap-alak a nev_osm mezőben; ha az NVI rövidítve írja („B.”), a teljes alak a név, a rövidített a "
                   "nev_nvi mezőben. A tankerulet mező: szerepel-e a Váci Tankerületi Központ általános iskolai "
                   "felvételi körzeteinek utcalistájában (megerősítés; új tételt ez a lista nem hoz létre, a hozzá nem "
-                  "köthető nevek a tankerulet_ismeretlen listában vannak).",
+                  "köthető nevek a tankerulet_ismeretlen listában vannak). Az elnevezes mező: a város elnevező "
+                  "határozata (azonosító, dátum, helyrajzi szám), ha van; az ilyen közterület akkor is a listában "
+                  "van, ha más forrásban még nem szerepel.",
         "licenc": "ODbL-1.0",
         "forras": "© OpenStreetMap-közreműködők (https://www.openstreetmap.org/copyright); "
                   "Szentendre 2/2019. (I.22.) önkormányzati rendelet 1. melléklete; "
@@ -536,6 +634,7 @@ def run(friss: bool = False) -> dict:
                   f"Váci Tankerületi Központ, az általános iskola felvételi körzete ({(tk or {}).get('tanev') or '?'}. tanév): "
                   f"{(tk or {}).get('url', TANKERULET_URL)}",
         "tankerulet_tanev": (tk or {}).get("tanev"),
+        "elnevezesek": "/api/v1/kozterulet-elnevezesek.json",
         "telepulesreszek": (ksh or {}).get("telepulesreszek", []),
         "telepulesreszek_forras": (f"KSH, Magyarország helységnévtára ({(ksh or {}).get('allapot')}): {ksh.get('url')}"
                                    if ksh else None),
@@ -553,6 +652,10 @@ def run(friss: bool = False) -> dict:
     if nvi_hiba:
         gondok["kozteruletek:nvi"] = (f"A Nemzeti Választási Iroda címjegyzéke nem tölthető le ({nvi_hiba}); a korábbi "
                                       f"adattal dolgozunk. Új választásnál az NVI_VALASZTAS azonosítót át kell írni.")
+    uj_elnev = [t for t in elnev if (t["hatarozat"], t["nev"]) not in regi_elnev]
+    if uj_elnev and regi_elnev:
+        gondok["kozteruletek:elnevezes"] = ("Új közterület-elnevezés a város határozataiban: " + "; ".join(
+            f"{t['nev']} ({t['hatarozat']})" for t in uj_elnev[:10]) + ". A közterületlistába bekerült.")
     if ksh_hiba:
         gondok["kozteruletek:ksh"] = (f"A KSH helységnévtára nem tölthető le ({ksh_hiba}); a településrészeket a korábbi "
                                       f"adatból vesszük.")
@@ -576,13 +679,15 @@ def run(friss: bool = False) -> dict:
                                           f"NVI (állami) címjegyzékében; az NVI-alakot mutatjuk: {', '.join(uj_eltero[:10])}.")
     eredmeny = {"osszes": len(tetelek), "osm": len(osm), "varosi_jegyzek": len(jegyzek), "nvi": len(nvi_nevek(nvi)),
                 "tankerulet": sum(1 for t in tetelek if t["tankerulet"]), "tankerulet_ismeretlen": len(set(tk_ismeretlen)),
+                "elnevezes": len(elnev), "csak_hatarozatban": sum(1 for t in tetelek if t["elnevezes"] and not
+                                                                   (t["osm"] or t["nvi"] or t["varosi_jegyzek"])),
                 "csak_jegyzekben": sum(1 for t in tetelek if not t["osm"]), "irasmod_elteres": len(eltero),
                 "letoltve": bool(letoltve), "valtozott": valtozott}
     if gondok:
         eredmeny["gondok"] = gondok
     log.info("Közterületek: %s", eredmeny)
     ellenorzes_rogzit("kozteruletek", {"forras": "OpenStreetMap; 2/2019. (I.22.) rendelet 1. melléklete; NVI címjegyzék; "
-                                                 "tankerületi felvételi körzetek",
+                                                 "tankerületi felvételi körzetek; elnevező határozatok",
                                        "osm_letoltve": ki["osm_letoltve"], "osszes": len(tetelek)})
     return eredmeny
 

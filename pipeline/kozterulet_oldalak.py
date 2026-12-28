@@ -247,8 +247,20 @@ def emberi_resz(nev: str, emberi: list[dict]) -> str:
             f'<p class="p-forras">Miért kell emberi javítás: <a href="/javitas">Javítás</a>.</p></section>')
 
 
+def elnevezes_resz(t: dict | None) -> str:
+    """Ha a város határozata nevezte el (vagy át) a közterületet: melyik határozat, mikor, melyik helyrajzi számot."""
+    if not t:
+        return ""
+    hatarozat = (t.get("cim") or t["hatarozat"]).split(" – ")[0]
+    reszlet = "; ".join(x for x in (t.get("datum", "").replace("-", ". ") + "." if t.get("datum") else "",
+                                    f"{', '.join(t['hrsz'])} hrsz" if t.get("hrsz") else "") if x)
+    regi = f" Korábbi neve: {e(t['regi_nev'])}." if t.get("regi_nev") else ""
+    return (f'<p class="kt-elnevezes">A nevét a <a href="{e(t["url"])}">{e(hatarozat)}</a> adta'
+            f'{f" ({e(reszlet)})" if reszlet else ""}.{regi}</p>')
+
+
 def oldal(nev: str, k: str, utcak: Utcak, zonak: dict, hulladek: dict, doks: list[dict], osszes: int,
-          emberi: list[dict] | None = None) -> tuple[str, str, str]:
+          emberi: list[dict] | None = None, elnevezes: dict | None = None) -> tuple[str, str, str]:
     """(cím, leírás, tartalom) a tools/oldalak.lap() számára."""
     leiras = (f"{nev}, Szentendre: parkolási zóna és díj, hulladékszállítási napok, és a város határozatai, "
               f"előterjesztései, amelyek {'említik' if doks else 'a közterületre vonatkoznak'}.")
@@ -262,6 +274,7 @@ def oldal(nev: str, k: str, utcak: Utcak, zonak: dict, hulladek: dict, doks: lis
         f'<h1>{e(nev)}</h1>'
         f'<p class="alcim">Közterület Szentendrén. Minden egy helyen, ami rá vonatkozik a város nyilvános adataiból: '
         f'parkolás, hulladékszállítás, határozatok és előterjesztések.</p>'
+        f'{elnevezes_resz(elnevezes)}'
         f'{mini_terkep(k, utcak)}'
         f'{parkolas_resz(nev, zonak)}{hulladek_resz(nev, hulladek)}{dokumentum_resz(nev, doks, osszes)}'
         f'{emberi_resz(nev, emberi or [])}'
@@ -314,6 +327,8 @@ def run() -> dict:
     hulladek = read_json(SITE_API / "hulladek-terkep.json") or {}
     emberi = (read_json(SITE_API / "emberi-javitasok.json") or {}).get("javitasok", [])
     testverek = testver_nevek((read_json(SITE_API / "kozteruletek.json") or {}).get("kozteruletek", []))
+    elnev = {kulcs(t["nev"]): t for t in (read_json(SITE_API / "kozterulet-elnevezesek.json") or {})
+             .get("elnevezesek", [])}   # időrendben: a legutóbbi határozat marad
     cel = ADATOK / "kozterulet"
     cel.mkdir(parents=True, exist_ok=True)
     nevek = {k: n for k, n in utcak.nevek.items() if k not in FOUT and not NEM_KOZTERULET.search(n)}
@@ -327,7 +342,7 @@ def run() -> dict:
             slugok[s] = nev
             doks, osszes = emlitesek_nevekkel(con, [nev, *testverek.get(nev, [])])  # a jegyzékbeli alak említései is
             emlitett += bool(doks)
-            cim, leiras, tartalom = oldal(nev, k, utcak, zonak, hulladek, doks, osszes, emberi)
+            cim, leiras, tartalom = oldal(nev, k, utcak, zonak, hulladek, doks, osszes, emberi, elnev.get(kulcs(nev)))
             szoveg = lap(cim, leiras, tartalom, f"/kozterulet/{s}", True, FEJ)
             ut = cel / f"{s}.html"
             if not ut.exists() or ut.read_text(encoding="utf-8") != szoveg:

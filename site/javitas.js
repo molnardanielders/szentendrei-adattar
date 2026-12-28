@@ -43,7 +43,7 @@
         `<li><a href="${appLink(x.id)}">${esc(x.cim)}</a><span class="j-indok"> (${esc(x.rendelet)} rendelet, ${esc((x.sorok || []).join(", "))})</span></li>`).join("")}</ul></details>` : ""}
       ${biztos.length ? `<details><summary>biztos javítás: ${biztos.length} név</summary><ul class="j-tetelek">${biztos.sort((a, b) => a.eredeti.localeCompare(b.eredeti, "hu")).map((x) =>
         `<li>„${esc(x.eredeti)}”${x.nev ? ` → ${esc(x.nev)}` : ""}<span class="j-indok"> – ${esc(jeloles(x))}</span></li>`).join("")}</ul></details>` : ""}
-      ${biztos.length ? `<p class="p-forras">A biztos javításoknál látszik, melyik gépi szabály vagy hány emberi javítás döntött, és hány hiteles listában (NVI címjegyzék, városi jegyzék, tankerületi körzetlista, OpenStreetMap) szerepel a javított név. Minél több forrás és ember erősíti meg, annál megbízhatóbb.</p>` : ""}
+      ${biztos.length ? `<p class="p-forras">A biztos javításoknál látszik, melyik gépi szabály vagy hány emberi javítás döntött, és hány hiteles forrásban (elnevező határozat, NVI címjegyzék, városi jegyzék, tankerületi körzetlista, OpenStreetMap) szerepel a javított név. Minél több forrás és ember erősíti meg, annál megbízhatóbb.</p>` : ""}
       <p class="p-forras">Egy tételre kattintva az alkalmazásban nyílik meg, ott javasolhat. A lista a napi gépi feldolgozásból jön.</p>`;
   });
 })();
