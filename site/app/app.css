@@ -110,3 +110,4 @@ main{max-width:640px;margin:0 auto;padding:16px var(--a-gutter) calc(24px + env(
 @media (max-width:400px){.a-nev{font-size:16px}.a-logo svg{width:30px;height:24px}}
 a.btn.a-nagy{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .a-urlap .a-gombsor{margin-top:14px}
+.a-kiemel{background:var(--ochre-soft);border:1px solid var(--ochre);border-radius:12px;padding:10px 14px}

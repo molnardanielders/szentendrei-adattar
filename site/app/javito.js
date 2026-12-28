@@ -115,17 +115,18 @@
     m.attributionControl.setPrefix(false).addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>');
     m.createPane("alap").style.zIndex = 250;
     m.setView(SZENTENDRE, 14);
-    m.on("click", (e) => {
-      jeloltPont = [Number(e.latlng.lat.toFixed(6)), Number(e.latlng.lng.toFixed(6))];
-      pontJel?.remove();
-      pontJel = L.circleMarker(e.latlng, {radius: 10, color: "#fff", weight: 3, fillColor: css("--j-pont"), fillOpacity: 1}).addTo(m)
-        .bindTooltip("Az Ön jelölése", {direction: "top"}).openTooltip();
-      $("pontJel").textContent = "Megjelölte a helyét. Ha máshol van, koppintson oda.";
-      $("pontJel").classList.add("van");
-    });
+    m.on("click", (e) => pontJelol(e.latlng));
     fetch("/api/v1/terkepalap.json").then((r) => (r.ok ? r.json() : Promise.reject())).then((ta) => { alapterkep(ta); alapKesz = true; })
       .catch(() => { /* alaptérkép nélkül is használható: a feladat vonalai látszanak */ });
     return m;
+  }
+  function pontJelol(latlng) {  // a látogató jelölése a térképen (koppintás vagy a félretett piszkozat)
+    jeloltPont = [Number(Number(latlng.lat).toFixed(6)), Number(Number(latlng.lng).toFixed(6))];
+    pontJel?.remove();
+    pontJel = L.circleMarker(latlng, {radius: 10, color: "#fff", weight: 3, fillColor: css("--j-pont"), fillOpacity: 1}).addTo(m)
+      .bindTooltip("Az Ön jelölése", {direction: "top"}).openTooltip();
+    $("pontJel").textContent = "Megjelölte a helyét. Ha máshol van, koppintson oda.";
+    $("pontJel").classList.add("van");
   }
   function alapterkep(ta) {
     const vaszon = L.canvas({padding: 0.5, pane: "alap"});
@@ -213,16 +214,65 @@
     $("kuldGomb").disabled = false;
     $("pontJel").textContent = "Ha tudja, hol van, koppintson a helyére a térképen."; $("pontJel").classList.remove("van");
     tavKiir();
-    if (window.L) { terkepKell(); setTimeout(() => { m.invalidateSize(); feladatRajz(f); }, 0); }
+    const p = piszkozat(f.id);
+    if (window.L) { terkepKell(); setTimeout(() => { m.invalidateSize(); feladatRajz(f); if (p?.pont) pontJelol({lat: p.pont[0], lng: p.pont[1]}); }, 0); }
     if (!hely) helyKell();
+    if (p) piszkozatVissza(p);
+  }
+
+  // --- piszkozat: ha a beküldéskor derül ki, hogy be kell lépni, a kitöltött javítás nem vész el ------------------
+  // A telefon félreteszi (választás, leírás, pont, fotók a kitakarással együtt), belépés után az app visszavisz a
+  // feladathoz, minden kitöltve. 24 óráig él; sikeres beküldés után törlődik.
+  const PISZKOZAT_KULCS = "szentendrei-app-piszkozat";
+  function piszkozat(id) {
+    const p = olvas(PISZKOZAT_KULCS, null);
+    if (!p || Date.now() - p.t > 86400000) return null;
+    return id === undefined || p.tetel === id ? p : null;
+  }
+  function piszkozatMent() {
+    const ad = new FormData($("urlap"));
+    const p = {tetel: aktualis.id, valasz: ad.get("valasz") || "", szoveg: ad.get("szoveg") || "", pont: jeloltPont, t: Date.now(),
+      fotok: fotok.map((x) => x.kimenet()), hozzajarulas: !!ad.get("kep_hozzajarulas")};
+    if (ir(PISZKOZAT_KULCS, p)) return true;
+    p.fotok = []; p.fotoElmaradt = true;  // a fotó nem fér el a telefon tárhelyén: a többit így is eltesszük
+    return ir(PISZKOZAT_KULCS, p);
+  }
+  const piszkozatTorol = () => { try { localStorage.removeItem(PISZKOZAT_KULCS); } catch (e) { /* mindegy */ } };
+  async function piszkozatVissza(p) {
+    if (p.pont) jeloltPont = p.pont;
+    if (p.valasz) for (const r of document.querySelectorAll("#fLehetosegek input[name=valasz]")) r.checked = r.value === p.valasz;
+    if (p.szoveg) { $("urlap").elements.szoveg.value = p.szoveg; $("urlap").querySelector("details.a-tobb").open = true; }
+    for (const x of p.fotok || []) {
+      const kep = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = x.kep; });
+      if (!kep) continue;
+      const alap = document.createElement("canvas");
+      alap.width = kep.naturalWidth; alap.height = kep.naturalHeight;
+      alap.getContext("2d").drawImage(kep, 0, 0);
+      const {kep: _, ...meta} = x;
+      fotoHozzaad(alap, meta);
+    }
+    if (p.hozzajarulas && fotok.length) $("urlap").elements.kep_hozzajarulas.checked = true;
+    const all = $("allapot");
+    all.classList.remove("hiba");
+    all.textContent = token ? "Visszatöltöttük, amit a belépés előtt kitöltött. Ha minden rendben, küldje be."
+      : "Ezt a javítást a belépés előtt félretettük.";
+    if (p.fotoElmaradt) all.textContent += " A fotót nem tudtuk eltenni (nem fért el a telefonon), kérjük, csatolja újra.";
+  }
+  function belepesUtan() {  // ha volt félretett javítás, oda megyünk vissza
+    const p = piszkozat();
+    if (p && feladatok.some((f) => f.id === p.tetel)) { megy(`#f-${encodeURIComponent(p.tetel)}`); return true; }
+    return false;
   }
 
   async function bekuld(e) {
     e.preventDefault();
     const f = aktualis, ad = new FormData($("urlap")), all = $("allapot");
     all.classList.remove("hiba");
-    if (!token) {
-      all.innerHTML = 'A beküldéshez kérjük, <a href="#fiok">lépjen be</a> (e-mail-címmel, jelszó nélkül). A választása itt marad.'; all.classList.add("hiba"); return;
+    if (!token) {  // a kitöltött javítást félretesszük, és belépés után visszahozzuk
+      const elteve = piszkozatMent();
+      all.innerHTML = `A beküldéshez be kell lépnie (e-mail-címmel, jelszó nélkül). ${elteve ? "Amit kitöltött, félretettük: belépés után visszavisszük ide, és csak be kell küldenie." : ""} <a href="#fiok">Belépek</a>`;
+      all.classList.add("hiba");
+      return;
     }
     if (!ad.get("valasz") && !String(ad.get("szoveg") || "").trim() && !jeloltPont && !fotok.length) {
       all.textContent = "Kérjük, válasszon, jelöljön a térképen, készítsen fotót, vagy írjon megjegyzést."; all.classList.add("hiba"); return;
@@ -237,6 +287,7 @@
     const v = await kuld(adat);
     if (v.ok) {
       jelol(f.id, "kuldve");
+      if (piszkozat(f.id)) piszkozatTorol();
       kesz(v.uzenet || "Köszönjük a javaslatot!");
     } else if (v.kesobb) {
       kimeno.push(adat);
@@ -247,6 +298,7 @@
         return;
       }
       jelol(f.id, "var");
+      if (piszkozat(f.id)) piszkozatTorol();
       kesz(v.okSzoveg);
       utemez();
     } else {
@@ -432,7 +484,7 @@
     const t = new URLSearchParams(location.search).get("belepes");
     if (!t) return;
     history.replaceState(null, "", "/app/" + location.hash);
-    try { const j = await api("/api/v1/fiok/megerosites", {method: "POST", body: JSON.stringify({token: t})}); token = j.token; ir(MUNKAMENET_KULCS, token); if (!location.hash) location.hash = "#fiok"; }
+    try { const j = await api("/api/v1/fiok/megerosites", {method: "POST", body: JSON.stringify({token: t})}); token = j.token; ir(MUNKAMENET_KULCS, token); piszkozatUtan = true; if (!location.hash) location.hash = "#fiok"; }
     catch (e) { location.hash = "#fiok"; setTimeout(() => { $("belepAllapot").textContent = e.message; $("belepAllapot").classList.add("hiba"); }, 0); }
   }
   async function fiokFrissit() {
@@ -457,7 +509,8 @@
     const all = $("belepAllapot");
     try {
       const j = await api("/api/v1/fiok/megerosites", {method: "POST", body: JSON.stringify({email: belepEmail, kod: new FormData($("kodUrlap")).get("kod")})});
-      token = j.token; ir(MUNKAMENET_KULCS, token); await fiokFrissit(); kiurit(); fiokMutat();
+      token = j.token; ir(MUNKAMENET_KULCS, token); await fiokFrissit(); kiurit();
+      if (!belepesUtan()) fiokMutat();
     } catch (err) { all.textContent = err.message; all.classList.add("hiba"); }
   }
   const JALL = {var: "ellenőrzésre vár", elfogadva: "elfogadva", elvetve: "nem fogadtuk el"};
@@ -465,6 +518,7 @@
     mutat("nezetFiok");
     if (token) await fiokFrissit();  // mindig friss: pontok, döntések
     $("fiokKi").hidden = !!en; $("fiokBe").hidden = !en;
+    $("piszkozatJel").hidden = !piszkozat() || !!en;
     if (!en) return;
     $("fiokPontok").innerHTML = `<b>${en.pont}</b> pont${en.fuggo_pont ? ` · még ${en.fuggo_pont} pont ellenőrzésre vár` : ""}<br>${en.javitasok_szama} beküldött javítás`;
     $("nevUrlap").elements.nev.value = en.nev;
@@ -542,6 +596,7 @@
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); telepito = e; telepitesJavaslat(); });
 
   // --- indítás ------------------------------------------------------------------------------------------------------
+  let piszkozatUtan = false;  // a levélben kapott linkkel lépett be: a feladatok betöltése után vissza a piszkozathoz
   async function betolt() {
     try {
       const r = await fetch("/api/v1/feladatok.json", {cache: "no-cache"});
@@ -553,7 +608,7 @@
       $("szamlalo").textContent = "A feladatok most nem tölthetők be. Kérjük, ellenőrizze az internetkapcsolatot, és próbálja újra.";
     }
     $("kozeliGomb").disabled = $("listaGomb").disabled = !feladatok.length;
-    utvonal();
+    if (!(piszkozatUtan && token && belepesUtan())) utvonal();
   }
   function indit() {
     $("kozeliGomb").addEventListener("click", kozeli);

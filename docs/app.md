@@ -33,7 +33,9 @@ Kód: `api/fiok.py`, tesztek: `tests/test_fiok.py`. A funkció embereknek kész�
   e-mail-címenként óránként 3 belépő levél; kódból 5 próbálkozás.
 - **Név:** alapból „Javító #123456”; átírható becenévre vagy a valódi névre (2–40 betű, e-mail-cím és link nélkül).
   Később a fórum modul is ezt használja.
-- **Beküldés:** csak belépve, e-mail-cím nélkül: `POST /api/v1/javitas`. A javítás az adatbázisba kerül
+- **Beküldés:** csak belépve, e-mail-cím nélkül: `POST /api/v1/javitas`. Böngészni belépés nélkül is lehet. Ha a beküldéskor
+  derül ki, hogy be kell lépni, a kitöltött javítás (fotókkal együtt) a telefonon félrekerül (`szentendrei-app-piszkozat`,
+  24 óra), és belépés után az app visszavisz a feladathoz, minden kitöltve. A javítás az adatbázisba kerül
   („ellenőrzésre vár”), az adminisztrátorok (`ADMIN_EMAILS`) értesítő levelet kapnak.
 - **Jóváhagyás:** a webapp Jóváhagyás lapján (`#jovahagyas`, csak adminisztrátornak): válasz, leírás, jelölt pont,
   fotó a helyadattal; „Elfogadom” vagy „Elvetem”, megjegyzéssel a beküldőnek.
