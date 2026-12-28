@@ -5,7 +5,8 @@ szavazóköri címjegyzékével (a Központi Címregiszterből; a lakott közter
 
 A név írásmódjában az állami forrás (NVI) a mérvadó (Molnár Dániel Ders döntése, 2026-12-13): ha az OpenStreetMap
 másképp írja („Vanilia” – „Vanília”), az NVI-alak kerül a „nev” mezőbe, az OSM-alak a „nev_osm”-ba, és az új eltérésekről
-a reggeli levél szól.
+a reggeli levél szól. Ha az NVI rövidítve írja a nevet („Apáti Abkarovics B. utca”), és a térképen vagy a
+jegyzékben pontosan egy teljes alak illik rá, ugyanaz a közterület: a teljes alak a név, a rövidített a „nev_nvi”-ben.
 
 Kimenet: <adattár>/api/v1/kozteruletek.json – ODbL 1.0 licenccel (© OpenStreetMap-közreműködők),
 külön a CC BY 4.0 alatti dokumentumadatoktól. Az MI-kereső ebből tudja, hogy egy utca létezik-e,
@@ -197,18 +198,46 @@ def nvi_letolt() -> dict:
     return adat
 
 
+def rovidites_parja(nev: str, kulcsok) -> str | None:
+    """Ha a név rövidített szót tartalmaz („Apáti Abkarovics B. utca”), és pontosan egy kulcs illik rá, amelyben a
+    rövidítés helyén azzal kezdődő teljes szó áll, a többi szó pedig azonos („apati abkarovics bela utca”), azt adja
+    vissza. Csak a ponttal jelölt, legfeljebb 3 betűs rövidítést oldjuk fel; a rövid és hosszú alakot („Stromfeld
+    utca” ↔ Stromfeld Aurél utca) nem, mert az két külön közterület is lehet."""
+    szavak = nev.split()
+    rovid = {i for i, w in enumerate(szavak) if w.endswith(".") and 1 <= len(w.rstrip(".")) <= 3
+             and not re.fullmatch(r"[IVXLC]+", w.rstrip("."))}   # a római szám („Quad track I.”) nem rövidítés
+    if not rovid:
+        return None
+    ks = kulcs(nev).split()
+    if len(ks) != len(szavak):
+        return None
+    jo = [k for k in kulcsok if len(k.split()) == len(ks) and k != kulcs(nev)
+          and all(a == b or (i in rovid and b.startswith(a) and len(b) > len(a))
+                  for i, (a, b) in enumerate(zip(ks, k.split())))]
+    return jo[0] if len(jo) == 1 else None
+
+
 def egyesit(osm: dict[str, dict], jegyzek: list[str], nvi: list[str] | None = None) -> list[dict]:
     hivatalos = {kulcs(n): n for n in jegyzek}
     allami = {kulcs(n): n for n in (nvi or [])}
+    # Az NVI néha rövidítve írja a nevet („Apáti Abkarovics B. utca”); ha a térképen vagy a jegyzékben pontosan egy
+    # teljes alak illik rá, ugyanaz a közterület: a teljes alakot mutatjuk, a rövidítettet a „nev_nvi” mezőben (2026-12-28).
+    nvi_rovid = {}
+    for k, n in list(allami.items()):
+        if k in osm or k in hivatalos:
+            continue
+        par = rovidites_parja(n, set(osm) | set(hivatalos))
+        if par and par not in allami:
+            nvi_rovid[par] = allami.pop(k)
     tetelek = []
-    for k in sorted(set(osm) | set(hivatalos) | set(allami)):
+    for k in sorted(set(osm) | set(hivatalos) | set(allami) | set(nvi_rovid)):
         o = osm.get(k)
         nev = allami.get(k) or (o or {}).get("nev") or hivatalos[k]
         tetel = {
             "nev": nev,
             "osm": bool(o),
             "varosi_jegyzek": k in hivatalos,
-            "nvi": k in allami,
+            "nvi": k in allami or k in nvi_rovid,
             "csatlakozik": (o or {}).get("csatlakozik", []),
             "egyiranyu_osm": (o or {}).get("egyiranyu_osm"),
             "kozeppont": (o or {}).get("kozeppont"),
@@ -216,6 +245,8 @@ def egyesit(osm: dict[str, dict], jegyzek: list[str], nvi: list[str] | None = No
         }
         if o and o.get("nev") != nev:
             tetel["nev_osm"] = o["nev"]   # írásmód-eltérés: az állami alak a mérvadó
+        if k in nvi_rovid:
+            tetel["nev_nvi"] = nvi_rovid[k]   # az NVI rövidített alakja
         tetelek.append(tetel)
     return tetelek
 
@@ -310,7 +341,8 @@ def run(friss: bool = False) -> dict:
         "leiras": "Szentendre közterületei: név, csatlakozó utcák, egyirányúság (OpenStreetMap), és hogy szerepel-e "
                   "a város behajtási rendeletének közterület-jegyzékében, illetve a Nemzeti Választási Iroda "
                   "szavazóköri címjegyzékében (nvi). A név írásmódja az NVI szerinti, ha ott szerepel; az eltérő "
-                  "OpenStreetMap-alak a nev_osm mezőben.",
+                  "OpenStreetMap-alak a nev_osm mezőben; ha az NVI rövidítve írja („B.”), a teljes alak a név, a rövidített a "
+                  "nev_nvi mezőben.",
         "licenc": "ODbL-1.0",
         "forras": "© OpenStreetMap-közreműködők (https://www.openstreetmap.org/copyright); "
                   "Szentendre 2/2019. (I.22.) önkormányzati rendelet 1. melléklete; "

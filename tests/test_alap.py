@@ -886,3 +886,19 @@ def test_kozteruletek_nvi_forras_es_irasmod():
     assert t["Vanília utca"]["nev_osm"] == "Vanilia utca" and t["Vanília utca"]["osm"] and t["Vanília utca"]["nvi"]
     assert t["Csepp utca"]["nvi"] and not t["Csepp utca"]["osm"]          # csak az állami listában: létező utca
     assert "nev_osm" not in t["Fő tér"] and not t["Fő tér"]["nvi"]
+
+
+def test_nvi_roviditett_nev_osszevonva():
+    """Az NVI rövidítve írja: „Apáti Abkarovics B. utca” = a térkép és a jegyzék „Apáti Abkarovics Béla utca”-ja (egy
+    tétel, három forrással); rövid és hosszú alakot („Stromfeld utca”) és több jelöltet nem vonunk össze."""
+    from pipeline import kozteruletek as kt
+    osm = {kt.kulcs(n): {"nev": n} for n in ("Apáti Abkarovics Béla utca", "Stromfeld Aurél utca",
+                                             "Kovács Béla utca", "Kovács Bálint utca")}
+    t = {x["nev"]: x for x in kt.egyesit(osm, ["Apáti Abkarovics Béla utca"],
+                                         ["Apáti Abkarovics B. utca", "Stromfeld utca", "Kovács B. utca"])}
+    a = t["Apáti Abkarovics Béla utca"]
+    assert a["osm"] and a["varosi_jegyzek"] and a["nvi"] and a["nev_nvi"] == "Apáti Abkarovics B. utca"
+    assert "Apáti Abkarovics B. utca" not in t
+    assert t["Stromfeld utca"]["nvi"] and not t["Stromfeld utca"]["osm"]       # rövid alak: nem vonjuk össze
+    assert "Kovács B. utca" in t and not t["Kovács Béla utca"]["nvi"]          # két jelölt: nem döntünk
+    assert kt.rovidites_parja("Quad track I.", {"quad track ii"}) is None
