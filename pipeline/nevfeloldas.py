@@ -86,6 +86,11 @@ def osszevon(fajl: dict, app: dict) -> dict:
     return ki
 
 
+# A gépi megerősítés forrásai: a pipeline/kozteruletek.py jelzői. Csak szabadon használható, hiteles vagy nyílt
+# listák; zárt térképszolgáltatót (Google, Apple, Azure/Bing) nem kérdezünk le: a feltételeik tiltják a tárolást és a
+# származtatott adatbázist, és az OpenStreetMapnek sem adhatnánk vissza (2026-12-28). Egy forrás egy megerősítés.
+LISTANEVEK = {"nvi": "NVI címjegyzék", "varosi_jegyzek": "városi jegyzék", "osm": "OpenStreetMap"}
+
 ALAPINDOK = {"kezi": "elírás", "valodi": "létező közterület", "nem_kozterulet": "nem közterület"}
 
 
@@ -126,6 +131,7 @@ class Feloldas:
     indok: str = ""
     jeloltek: list = field(default_factory=list)
     emberi: int = 0            # hány ember erősítette meg (emberi döntésnél), név nélkül
+    nev_forrasai: list = field(default_factory=list)  # a javított név mely hiteles listákban szerepel (gépi megerősítés)
 
 
 def _ekezet_nelkul(s: str) -> str:
@@ -193,8 +199,10 @@ def _km(a: tuple, b: tuple) -> float:
 class Nevtar:
     """A létező közterületek listája (név → középpont, ha ismert) és az emberi döntések."""
 
-    def __init__(self, nevek: dict[str, tuple | None], dontesek: dict | None = None):
+    def __init__(self, nevek: dict[str, tuple | None], dontesek: dict | None = None,
+                 listak: dict[str, list[str]] | None = None):
         self.nevek = dict(nevek)
+        self.listak = dict(listak or {})   # név → mely forráslistákban szerepel (LISTANEVEK)
         self.pontos = {tisztit(n).lower(): n for n in self.nevek}
         self.ekezet = {}
         for n in self.nevek:
@@ -206,9 +214,17 @@ class Nevtar:
     def betolt(cls) -> "Nevtar":
         lista = (read_json(NEVLISTA, {}) or {}).get("kozteruletek", [])
         return cls({k["nev"]: tuple(k["kozeppont"]) if k.get("kozeppont") else None for k in lista},
-                   osszevon(read_json(DONTESEK, {}) or {}, emberi_dontesek()))  # a kézi döntési fájl az erősebb
+                   osszevon(read_json(DONTESEK, {}) or {}, emberi_dontesek()),  # a kézi döntési fájl az erősebb
+                   {k["nev"]: [cim for mezo, cim in LISTANEVEK.items() if k.get(mezo)] for k in lista})
 
     def felold(self, nev: str, kozep: tuple | list | None = None) -> Feloldas:
+        """Mint a _felold(), és a javított névhez hozzáírja, mely hiteles listákban szerepel."""
+        f = self._felold(nev, kozep)
+        if f.nev:
+            f.nev_forrasai = list(self.listak.get(f.nev, []))
+        return f
+
+    def _felold(self, nev: str, kozep: tuple | list | None = None) -> Feloldas:
         """Melyik létező közterület ez a név? kozep: a környezet – egy középpont, vagy (jobb) a környezet ismert
         pontjainak listája, pl. a körzet pontosan azonosított utcáinak középpontjai."""
         t = tisztit(nev)
@@ -385,9 +401,17 @@ def jelentes_ir(tetelek: list[dict]) -> dict:
             "dokumentumbol": sum(1 for t in lista if t.get("dok"))}
 
 
+def gepi(f: Feloldas) -> dict:
+    """A gépi rész: a szabály (emberi döntésnél nincs), és a hiteles listák, amelyekben a javított név szerepel.
+    Független forrásokat számolunk, nem lekérdezéseket: ugyanabból az adatból dolgozó szolgáltatók egynek számítanának."""
+    return {"szabaly": None if f.mod in ("kezi", "valodi", "nem_kozterulet") else (f.indok or None),
+            "forrasok": list(f.nev_forrasai)}
+
+
 def tetel(f: Feloldas, forras: str, kozep: tuple | None = None, forras_url: str = "") -> dict:
     """Egy feloldás a jelentéshez: hol láttuk (forrás, link), és a környezet közepe (a /javitas oldal térképéhez)."""
     return {"eredeti": f.eredeti, "nev": f.nev, "mod": f.mod, "biztos": f.biztos, "indok": f.indok, "emberi": f.emberi,
+            "gepi": gepi(f),
             "jeloltek": f.jeloltek, "forras": forras, "forras_url": forras_url,
             "kozep": (lambda k: [round(k[0], 5), round(k[1], 5)] if k else None)(
                 kozeppont(kozep) if isinstance(kozep, list) else kozep)}

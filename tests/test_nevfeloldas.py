@@ -107,3 +107,17 @@ def test_jelleg_cim_es_kornyezet_pontjai():
     nagy = [(47.667, 19.065), (47.72, 19.04)]
     assert n.felold("Piapcs utca", nagy).biztos
     assert not n.felold("Piapcs utca", [(47.72, 19.04)]).biztos
+
+
+def test_gepi_megerosites_forrasonkent():
+    """A biztos javítás jelölése: a gépi szabály, és mely hiteles listákban szerepel a javított név (egy forrás egy
+    megerősítés); emberi döntésnél nincs gépi szabály, csak a források és az emberek száma."""
+    from pipeline.nevfeloldas import tetel
+    n = Nevtar({"Pipacs utca": None, "Füzes köz": None},
+               {"Fürk köz": {"helyes": "Füzes köz", "indok": "elírás", "emberek": 2}},
+               {"Pipacs utca": ["NVI címjegyzék", "városi jegyzék", "OpenStreetMap"], "Füzes köz": ["OpenStreetMap"]})
+    g = tetel(n.felold("Piapcs utca"), "teszt")["gepi"]
+    assert g == {"szabaly": "elütés (1 betű eltérés)", "forrasok": ["NVI címjegyzék", "városi jegyzék", "OpenStreetMap"]}
+    t = tetel(n.felold("Fürk köz"), "teszt")
+    assert t["gepi"] == {"szabaly": None, "forrasok": ["OpenStreetMap"]} and t["emberi"] == 2
+    assert tetel(n.felold("Nincs ilyen tér"), "teszt")["gepi"] == {"szabaly": "nincs hasonló név a listákban (legfeljebb 2 betű eltéréssel)", "forrasok": []}

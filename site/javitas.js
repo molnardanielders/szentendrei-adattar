@@ -11,6 +11,17 @@
   const tolt = (u) => fetch(u, {cache: "no-cache"}).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const MOD = {elires: "elütés", jelleg: "más vagy hiányzó jelleg", alak: "rövid és hosszú alak", ismeretlen: "nem ismert név", kezi: "emberi döntés"};
   const appLink = (id) => `/app/#f-${encodeURIComponent(id)}`;
+  // Egy biztos javítás jelölése (2026-12-28): mi volt a hiba (emberi döntésnél) vagy melyik gépi szabály javította,
+  // hány hiteles listában szerepel a javított név (független források, egy forrás egy gépi megerősítés), és hány
+  // emberi javítás erősítette meg. Pl. „elírás · a név 2 forrásban: városi jegyzék, OpenStreetMap · 1 emberi javítás”.
+  const jeloles = (x) => {
+    const g = x.gepi || {}, f = g.forrasok || [], r = [];
+    if (x.emberi) r.push(String(x.indok || "").replace(/\s*\(\d+ emberi javítás\)$/, "") || MOD[x.mod] || "");
+    else r.push(`gépi szabály: ${g.szabaly || x.indok || MOD[x.mod] || ""}`);
+    if (f.length) r.push(`a név ${f.length} forrásban: ${f.join(", ")}`);
+    if (x.emberi) r.push(`${x.emberi} emberi javítás`);
+    return r.filter(Boolean).join(" · ");
+  };
 
   Promise.all([tolt("/api/v1/kozterulet-nevek.json"), tolt("/api/v1/parkolasi-zonak.json")]).then(([nevek, zonak]) => {
     if (!nevek && !zonak) { doboz.innerHTML = "<h2>Most</h2><p>Az adatok most nem tölthetők be.</p>"; return; }
@@ -31,7 +42,8 @@
       ${park.length ? `<details><summary>parkolási zónatérkép: ${park.length} tétel</summary><ul class="j-tetelek">${park.map((x) =>
         `<li><a href="${appLink(x.id)}">${esc(x.cim)}</a><span class="j-indok"> (${esc(x.rendelet)} rendelet, ${esc((x.sorok || []).join(", "))})</span></li>`).join("")}</ul></details>` : ""}
       ${biztos.length ? `<details><summary>biztos javítás: ${biztos.length} név</summary><ul class="j-tetelek">${biztos.sort((a, b) => a.eredeti.localeCompare(b.eredeti, "hu")).map((x) =>
-        `<li>„${esc(x.eredeti)}” → ${esc(x.nev)}<span class="j-indok"> (${esc(x.indok || MOD[x.mod] || "")})</span></li>`).join("")}</ul></details>` : ""}
+        `<li>„${esc(x.eredeti)}” → ${esc(x.nev)}<span class="j-indok"> – ${esc(jeloles(x))}</span></li>`).join("")}</ul></details>` : ""}
+      ${biztos.length ? `<p class="p-forras">A biztos javításoknál látszik, melyik gépi szabály vagy hány emberi javítás döntött, és hány hiteles listában (OpenStreetMap, NVI címjegyzék, városi jegyzék) szerepel a javított név. Minél több forrás és ember erősíti meg, annál megbízhatóbb.</p>` : ""}
       <p class="p-forras">Egy tételre kattintva az alkalmazásban nyílik meg, ott javasolhat. A lista a napi gépi feldolgozásból jön.</p>`;
   });
 })();
