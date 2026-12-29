@@ -5,15 +5,51 @@ Minden futásról összefoglaló kerül a <adattár>/futasok/<dátum>.json fájl
 Hiba esetén a korábbi adattár érintetlen marad, és a kilépési kód 1.
 """
 import datetime
+import importlib
+import os
 import resource
 import shutil
 import sys
+import time
 import traceback
 
-from . import (epites, forrasfigyelo, hatalyos, hatarozatok, hulladek_figyelo, kozteruletek, rendeletek, szovegek,
-               tervezetek, ulesanyagok, ulesdokumentumok)
+from . import (epites, forrasfigyelo, hatalyos, hatarozatok, hulladek_figyelo, kozteruletek, rendeletek, riasztas,
+               szovegek, tervezetek, ulesanyagok, ulesdokumentumok)
 from .cegek import dokumentumok as cegdokumentumok
 from .common import ADATOK, VERSION, ellenorzes_rogzit, log, setup_logging, write_json
+
+
+# A gyors, kizárólag weboldalakból dolgozó lépések: ezeket érdemes megismételni, ha a forráskiszolgáló kiesett.
+UJRAPROBALHATO = {"ugyintezes": "ugyintezes", "tajekoztatok": "tajekoztatok", "hev": "kozlekedes"}
+UJRAPROBA_VARAKOZAS = int(os.environ.get("SZENTENDREI_UJRAPROBA_PERC", "20")) * 60
+
+
+def ujraprobalas(lepesek: dict, *, varakozas: int | None = None, alvas=time.sleep) -> dict:
+    """Ha egy gyors lépés gondjai között kapcsolódási hiba van (a kiszolgáló el sem érhető), vár egy kicsit, és a lépést
+    még egyszer lefuttatja: egy pár perces reggeli kiesés miatt ne kapjunk tucatnyi riasztást. Visszaad: mit ismételt."""
+    erintett = {lepes: sorted({g for v in (e.get("gondok") or {}).values() if (g := riasztas.kiesett_gazda(v))})
+                for lepes, e in lepesek.items() if lepes in UJRAPROBALHATO and isinstance(e, dict)}
+    erintett = {k: v for k, v in erintett.items() if v}
+    if not erintett:
+        return {}
+    gazdak = sorted({g for v in erintett.values() for g in v})
+    varakozas = UJRAPROBA_VARAKOZAS if varakozas is None else varakozas
+    log.warning("Kapcsolódási hiba (%s): %s perc múlva újrapróbálom ezeket a lépéseket: %s",
+                ", ".join(gazdak), varakozas // 60, ", ".join(erintett))
+    alvas(varakozas)
+    for lepes in erintett:
+        try:
+            modul = importlib.import_module(f".{UJRAPROBALHATO[lepes]}", __package__)
+            elso = lepesek[lepes].get("esemenyek") or []
+            lepesek[lepes] = modul.run()
+            # az első futás eseményei (pl. menetrend-változás) ne vesszenek el: az ismétlés már nem látja őket újnak
+            lepesek[lepes]["esemenyek"] = [*elso, *[x for x in lepesek[lepes].get("esemenyek") or [] if x not in elso]]
+        except Exception as e:  # noqa: BLE001 – a régi eredmény marad
+            log.error("Újrapróbálás, %s: %s", lepes, e)
+    maradt = sorted({g for lepes in erintett for v in (lepesek[lepes].get("gondok") or {}).values()
+                     if (g := riasztas.kiesett_gazda(v))})
+    log.info("Újrapróbálás kész; továbbra sem elérhető: %s", ", ".join(maradt) or "nincs")
+    return {"gazdak": gazdak, "lepesek": sorted(erintett), "tovabbra_sem": maradt}
 
 
 def main() -> int:
@@ -137,6 +173,10 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             log.error("HÉV: %s", e)
             futas["lepesek"]["hev"] = {"hiba": str(e)}
+        try:  # ha egy forráskiszolgáló épp nem volt elérhető, a gyors lépéseket később még egyszer lefuttatjuk
+            futas["ujraprobalas"] = ujraprobalas(futas["lepesek"])
+        except Exception as e:  # noqa: BLE001
+            log.error("Újrapróbálás: %s", e)
         try:  # az időjárás-gyűjtő külön, 15 percenként fut (szentendrei-idojaras.timer); itt csak az állapotát nézzük
             from . import idojaras
             futas["lepesek"]["idojaras"] = idojaras.napi_ellenorzes()

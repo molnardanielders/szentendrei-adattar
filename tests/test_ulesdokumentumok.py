@@ -284,3 +284,12 @@ def test_regi_kinyeroval_kimaradt_xls_egyszer_ujraprobal(tmp_path, monkeypatch):
     assert elo_txt.read_text() == "KÉZI JELÖLŐ\n" and e["uj_kimaradt_db"] == 0
     assert len(json.loads((adatok / "ulesdokumentumok" / "testuleti.json").read_text())) == 3
     assert ud.run()["feldolgozva"] == 0  # egyszer próbálja újra
+
+
+def test_szoveg_nelkuli_kep():
+    from pipeline import ulesdokumentumok as ud
+    ok = "üres: a fájlban nincs kinyerhető szöveg (szövegfelismeréssel sem)"
+    assert ud.szoveg_nelkuli_kep(f"Testületi ülések/2022/01/a.zip / velemeny/DSC05482.JPG: {ok}")
+    assert not ud.szoveg_nelkuli_kep(f"Testületi ülések/2022/01/jegyzokonyv.pdf: {ok}")
+    assert not ud.szoveg_nelkuli_kep("2023/04. Április/Readme.md: nem szöveges vagy ismeretlen formátum (.md)")
+    assert not ud.szoveg_nelkuli_kep("2023/04/kep.png: hibás fájl")

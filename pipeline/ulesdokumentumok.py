@@ -298,6 +298,20 @@ def zip_bejar(z: zipfile.ZipFile, mappa: Path, elotag: str = "", melyseg: int = 
                 cel.unlink(missing_ok=True)
 
 
+KEP_KITERJESZTESEK = (".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tif", ".tiff", ".heic", ".webp")
+URES_OK = "üres:"
+
+
+def _kep_ures(ut: str, ok: str) -> bool:
+    return ut.lower().endswith(KEP_KITERJESZTESEK) and ok.startswith(URES_OK)
+
+
+def szoveg_nelkuli_kep(sor: str) -> bool:
+    """A kimaradtak listájának egy sora („<út>[ / <belső út>]: <ok>”) szöveg nélküli fénykép-e."""
+    ut, elvalaszto, _ = sor.rpartition(": " + URES_OK)
+    return bool(elvalaszto) and _kep_ures(ut, URES_OK)
+
+
 def feldolgoz(fajl: dict, gyujtemeny: str, ut: Path, ocr_keret: list[int],
               folytat: dict | None = None) -> tuple[list, dict, dict]:
     """Egy archivált fájl → (dokumentumok, {belső útvonal: a következő OCR-re váró oldal}, {belső útvonal: hiba oka}).
@@ -341,7 +355,7 @@ def run(korlat: int = KORLAT, ocr_oldal: int = OCR_OLDAL) -> dict:
     allapot = read_json(KIMENET / "_allapot.json", {})  # fájl-azonosító → {sha256, dokumentumok, ocr_var}
     ocr_keret = [ocr_oldal]
     e = {"feldolgozva": 0, "dokumentum": 0, "hatravan": 0, "ocr_var": 0, "hibas": 0, "hibas_fajlok": [],
-         "uj_kimaradt": [], "kimaradt": 0}
+         "uj_kimaradt": [], "kimaradt": 0, "kimaradt_kep": 0, "uj_kep_szoveg_nelkul": 0}
     for gyujtemeny in GYUJTEMENYEK:
         fajlok = read_json(ADATOK / "ulesanyagok" / f"{gyujtemeny}.json", [])
         kimenet = KIMENET / f"{gyujtemeny}.json"
@@ -409,6 +423,13 @@ def run(korlat: int = KORLAT, ocr_oldal: int = OCR_OLDAL) -> dict:
     e["ocr_var"] = sum(len(a.get("ocr_var") or []) for a in allapot.values())
     e["kimaradt"] = sum(1 for a in allapot.values() for b, ok in (a.get("hibak") or {}).items()
                         if not _tervrajz_hiba(a.get("ut", ""), b, ok))
+    # A szöveg nélküli fényképek (pl. egy beszkennelt vélemény fotója, amelyen a szövegfelismerés sem talál szöveget)
+    # várhatóak: nem napi esemény, csak az összesítőben számoljuk őket.
+    kepek = [x for x in e["uj_kimaradt"] if szoveg_nelkuli_kep(x)]
+    e["uj_kimaradt"] = [x for x in e["uj_kimaradt"] if not szoveg_nelkuli_kep(x)]
+    e["uj_kep_szoveg_nelkul"] = len(kepek)
+    e["kimaradt_kep"] = sum(1 for a in allapot.values() for b, ok in (a.get("hibak") or {}).items()
+                            if not _tervrajz_hiba(a.get("ut", ""), b, ok) and _kep_ures(b or a.get("ut", ""), ok))
     e["uj_kimaradt_db"], e["uj_kimaradt"] = len(e["uj_kimaradt"]), e["uj_kimaradt"][:20]
     e["hibas_fajlok"] = e["hibas_fajlok"][:20]
     e["ocr_oldal"] = ocr_oldal - ocr_keret[0]

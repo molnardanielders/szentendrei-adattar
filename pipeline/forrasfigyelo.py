@@ -317,8 +317,10 @@ def gyujtok_gondjai(futas: dict, gondok: dict[str, str], esemenyek: list[str]) -
     ud = lepesek.get("ulesdokumentumok") or {}
     if ud.get("kimaradt"):
         gondok["kimaradt:ulesdokumentumok"] = (
-            f"{ud['kimaradt']} ülésanyag-dokumentum szövege nem nyerhető ki (a dokumentum a címével kereshető, az eredeti "
-            f"archiválva). A teljes lista okkal: python -m pipeline.ulesdokumentumok --kimaradt")
+            f"{ud['kimaradt']} ülésanyag-dokumentum szövege nem nyerhető ki"
+            + (f" (ebből {ud['kimaradt_kep']} szöveg nélküli fénykép)" if ud.get("kimaradt_kep") else "")
+            + "; a dokumentum a címével kereshető, az eredeti archiválva. A teljes lista okkal: "
+            "python -m pipeline.ulesdokumentumok --kimaradt")
     if ud.get("uj_kimaradt"):
         db = ud.get("uj_kimaradt_db", len(ud["uj_kimaradt"]))
         esemenyek.append(f"{db} új ülésanyag-dokumentum szövege nem nyerhető ki{', pl.' if db > 5 else ':'} "

@@ -226,3 +226,32 @@ def test_cimsor_elotti_tartalom_is_szakasz():
             '</table></div><h2>Más téma</h2><p>x</p></div>')
     a = u.szentendre_oldal(html, r"^\(az oldal eleje\)$")
     assert a["cim"] == "2000 Szentendre, Duna korzó 25." and a["nyitva"] == {"hetfo": "8:00–20:00", "szerda": "11:00–16:00"}
+
+
+def test_olvashatatlan_forrasnal_az_elteres_jelzese_megmarad(tmp_path, monkeypatch):
+    """Ha az összevetett második forrás nem olvasható, a korábbi eltérés nem „áll helyre”."""
+    from pipeline import riasztas
+    beall = {"kozlemenyek": [], "csoportok": [{"azonosito": "x", "cim": "X", "helyek": [
+        {"nev": "Tahi", "tipus": "kh_jarasi", "url": "https://a/1", "egyseg": "Tahitótfalu",
+         "tovabbi_forrasok": [{"tipus": "kh_jarasi", "url": "https://a/2", "egyseg": "Tahitótfalu"}]}]}]}
+    (tmp_path / "b.json").write_text(json.dumps(beall), encoding="utf-8")
+    monkeypatch.setattr(u, "BEALLITAS", tmp_path / "b.json")
+    monkeypatch.setattr(u, "KIMENET", tmp_path / "ki.json")
+    monkeypatch.setattr(u, "VALTOZAS", tmp_path / "v.json")
+    monkeypatch.setattr(u, "ellenorzes_rogzit", lambda *a, **k: None)
+    monkeypatch.setattr(riasztas, "ALLAPOT", tmp_path / "riasztasok.json")
+
+    class V:
+        def __init__(self, t): self.text = t
+    oldalak = {"https://a/1": KH_JARASI, "https://a/2": KH_JARASI.replace("Kedd: 8:00-16:00", "Kedd: 11:00-19:00")}
+
+    def letolto(url, timeout):
+        if oldalak[url] is None:
+            raise ConnectionError("Connection refused")
+        return V(oldalak[url])
+    e = u.run(datetime.date(2026, 12, 12), letolto=letolto)
+    riasztas.write_json(riasztas.ALLAPOT, {k: {"leiras": v} for k, v in e["gondok"].items()})
+    oldalak["https://a/2"] = None                                            # a második forrás kiesik
+    e = u.run(datetime.date(2026, 12, 13), letolto=letolto)
+    assert "ugyintezes:elteres:Tahi" in e["gondok"]
+    assert "ugyintezes:forras:Tahi:https://a/2" in e["gondok"]

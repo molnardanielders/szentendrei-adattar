@@ -143,6 +143,35 @@ def vonal_sorrend(kivonat: dict) -> list[str]:
     return max(fele or menetek or [[]], key=len)
 
 
+def _napi_menetek(kivonat: dict) -> dict[str, list]:
+    """{nap (ÉÉÉÉHHNN): a nap menetei tartalom szerint (megállók és idők) rendezve}: a menetazonosítók változatonként
+    mások lehetnek, ezért a tartalmat vetjük össze."""
+    napok = defaultdict(list)
+    for m in kivonat.get("menetek", {}).values():
+        tartalom = (m.get("cel") or "", tuple(tuple(x) for x in m["megallok"]))
+        for nap in kivonat.get("napok", {}).get(m["szolg"], ()):
+            napok[nap].append(tartalom)
+    return {n: sorted(l) for n, l in napok.items()}
+
+
+def valtozott_napok(regi: dict, uj: dict, ma: datetime.date) -> list[str]:
+    """Azok a mai vagy későbbi napok, amelyeken a két változat menetrendje eltér (csak a mindkettőben szereplő napok:
+    a lejárt és az újonnan hozzáadott napok nem változások)."""
+    r, u = _napi_menetek(regi), _napi_menetek(uj)
+    tol = ma.strftime("%Y%m%d")
+    kozos = {n for n in (set(r) | set(u)) if n >= tol
+             and _lefed(regi, n) and _lefed(uj, n)}
+    return sorted(n for n in kozos if r.get(n, []) != u.get(n, []))
+
+
+def _lefed(kivonat: dict, nap: str) -> bool:
+    return (kivonat.get("ervenyes_tol") or "0") <= nap <= (kivonat.get("ervenyes_ig") or "9")
+
+
+def _nap_kiir(nap: str) -> str:
+    return f"{nap[:4]}. {nap[4:6]}. {nap[6:8]}." if len(nap) == 8 else nap
+
+
 def menetrend_frissites(allapot: dict, gondok: dict, esemenyek: list, letolto=None) -> dict | None:
     """Letölti a GTFS-t, ha megváltozott (ETag/Last-Modified), és elmenti a H5 kivonatát. Visszaad: a kivonat."""
     kivonat = read_json(H5_FAJL)
@@ -167,7 +196,15 @@ def menetrend_frissites(allapot: dict, gondok: dict, esemenyek: list, letolto=No
         if not uj["menetek"]:
             raise ValueError("a menetrendben nincs egyetlen H5-ös menet sem")
         if kivonat and kivonat.get("verzio") != uj["verzio"]:
-            esemenyek.append(f"HÉV: új menetrend-változat a BKK adatbázisában ({uj['verzio']}, érvényes {uj['ervenyes_ig']}-ig).")
+            # A BKK naponta új változatszámot ad ki akkor is, ha a H5 menetrendje nem változott: csak a tényleges
+            # változás (más indulások egy napon, vagy más érvényességi vég) esemény.
+            valtozott = valtozott_napok(kivonat, uj, datetime.datetime.now(TZ).date())
+            if valtozott:
+                esemenyek.append(f"HÉV: megváltozott a H5 menetrendje a BKK adatbázisában {len(valtozott)} napon, "
+                                 f"pl. {', '.join(_nap_kiir(n) for n in valtozott[:5])} ({uj['verzio']}).")
+            if kivonat.get("ervenyes_ig") and kivonat.get("ervenyes_ig") != uj["ervenyes_ig"]:
+                esemenyek.append(f"HÉV: a BKK menetrendjének érvényessége {_nap_kiir(kivonat['ervenyes_ig'])} helyett "
+                                 f"{_nap_kiir(uj['ervenyes_ig'])} ({uj['verzio']}).")
         write_json(H5_FAJL, uj, tomor=True)
         allapot["etag"] = r.headers.get("ETag")
         allapot["letoltve"] = datetime.datetime.now(TZ).isoformat(timespec="seconds")

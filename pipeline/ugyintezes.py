@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
 
+from . import riasztas
 from .common import DATA, ROOT, SITE_API, ellenorzes_rogzit, http_get, log, read_json, setup_logging, write_json
 
 BEALLITAS = ROOT / "pipeline" / "forrasok" / "ugyintezes.json"
@@ -456,8 +457,15 @@ def run(ma: datetime.date | None = None, letolto=http_get) -> dict:
                 valasztott_f, valasztott = valaszt(jok, {f"{f['url']}": valtozasok[f"{hb['nev']}|{f['url']}"]
                                                          for f, _ in jok})
                 elterok = [f for f, adat in jok if not _egyezik(adat, valasztott)]
+                kulcs_elteres = f"ugyintezes:elteres:{hb['nev']}"
+                if not elterok and len(jok) < len(kinyert):
+                    # Nem minden forrás volt olvasható: az összevetés nem teljes, ezért a korábbi eltérés jelzése
+                    # megmarad (különben „helyreálltként” jelezne, pedig csak nem tudtuk megnézni).
+                    korabbi = riasztas.korabbi_gond(kulcs_elteres)
+                    if korabbi:
+                        gondok[kulcs_elteres] = korabbi
                 if elterok:
-                    gondok[f"ugyintezes:elteres:{hb['nev']}"] = (
+                    gondok[kulcs_elteres] = (
                         f"Ügyintézés oldal: a(z) „{hb['nev']}” adata eltér a források között; az oldalon a(z) "
                         f"{valasztott_f['url']} adata látszik (" + ("ez változott legutóbb" if
                         valtozasok[f"{hb['nev']}|{valasztott_f['url']}"].get("valtozott") else "elsődleges forrás")

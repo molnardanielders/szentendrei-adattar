@@ -134,3 +134,15 @@ def test_budapestrol_szentendre_fele(tmp_path):
     assert hetfo["Batthyány tér"] == {"Szentendre felé": [{"ido": "23:50", "cel": "Szentendre"}]}
     assert "Békásmegyer" not in hetfo                         # oda csak a Békásmegyerig járó érkezik
     assert k.vonal_sorrend(kv) == ["Batthyány tér", "Pannóniatelep", "Szentendre"]
+
+
+def test_valtozott_napok_csak_a_tenyleges_menetrend_valtozas(tmp_path):
+    regi = json.loads(json.dumps(k.gtfs_kivonat(_zip(tmp_path))))           # a mentett (JSON) alak: listák
+    uj = k.gtfs_kivonat(_zip(tmp_path))
+    uj["verzio"] = "2901.20261213"
+    ma = datetime.date(2026, 12, 13)
+    assert k.valtozott_napok(regi, uj, ma) == []                             # csak a változatszám más
+    uj["menetek"]["T1"]["megallok"][0] = ("09142221", "05:20")
+    assert k.valtozott_napok(regi, uj, ma) == ["20261214"]
+    assert k.valtozott_napok(regi, uj, datetime.date(2026, 12, 15)) == []   # a múlt nem számít
+    assert k._nap_kiir("20261214") == "2026. 12. 14."
