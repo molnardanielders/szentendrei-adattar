@@ -23,11 +23,25 @@
   }
 
   const IRANYOK = [["Budapest felé", "Szentendréről Budapestre"], ["Szentendre felé", "Budapestről Szentendrére"]];
-  let adat, most, valasztas = {nap: null, allomas: "Szentendre", irany: "Budapest felé"};
+  const TAROLO = "szentendrei-hev";
+  // A választás a böngészőben megmarad (irány és irányonként a megálló); ha a tároló nem érhető el, nem baj.
+  let adat, most, valasztas = {nap: null, irany: "Budapest felé", allomas: {"Budapest felé": "Szentendre", "Szentendre felé": "Batthyány tér"}};
+  try { const t = JSON.parse(localStorage.getItem(TAROLO) || "null"); if (t && t.irany) valasztas = {...valasztas, irany: t.irany, allomas: {...valasztas.allomas, ...t.allomas}}; } catch (e) { /* nincs tároló */ }
+  const ment = () => { try { localStorage.setItem(TAROLO, JSON.stringify({irany: valasztas.irany, allomas: valasztas.allomas})); } catch (e) { /* nincs tároló */ } };
 
-  function gombsor(id, lehetosegek, aktiv, cimke) {
-    return `<div class="valaszto h-valaszto" role="group" aria-label="${esc(cimke)}" id="${id}">` +
-      lehetosegek.map(([ertek, szoveg]) => `<button type="button" data-ertek="${esc(ertek)}" aria-pressed="${ertek === aktiv}">${esc(szoveg)}</button>`).join("") + "</div>";
+  // Vezérlők: az irány szegmentált kapcsoló (két lehetőség, mindig látszik), a megálló és a nap lenyíló lista
+  // (sok lehetőség, kevés hely). Mind felirattal, a választás azonnal érvényes.
+  function vezerlok(iranyok, allomasok, napok) {
+    const opcio = (ertek, szoveg, aktiv) => `<option value="${esc(ertek)}"${ertek === aktiv ? " selected" : ""}>${esc(szoveg)}</option>`;
+    return `<div class="h-vezerlok">
+      <div class="h-mezo h-mezo-irany"><span class="h-cimke" id="hIranyCimke">Irány</span>
+        <div class="h-szegmens" role="radiogroup" aria-labelledby="hIranyCimke" id="hIrany">${iranyok.map(([ertek, szoveg]) =>
+          `<button type="button" role="radio" data-ertek="${esc(ertek)}" aria-checked="${ertek === valasztas.irany}"${ertek === valasztas.irany ? "" : ' tabindex="-1"'}>${esc(szoveg)}</button>`).join("")}</div></div>
+      <div class="h-mezo"><label class="h-cimke" for="hAllomas">Honnan indul?</label>
+        <select id="hAllomas">${allomasok.map((a) => opcio(a, a, valasztas.allomas[valasztas.irany])).join("")}</select></div>
+      <div class="h-mezo"><label class="h-cimke" for="hNap">Melyik nap?</label>
+        <select id="hNap">${napok.map((d) => opcio(d, napCimke(d, most.datum), valasztas.nap)).join("")}</select></div>
+    </div>`;
   }
 
   function rajzol() {
@@ -38,11 +52,12 @@
     // Szentendre felé elöl a budapesti felszállóhelyek (Batthyány tér, Békásmegyer), utánuk Pannóniatelep.
     const iranyok = IRANYOK.filter(([ir]) => Object.values(nap).some((m) => (m[ir] || []).length));
     if (!iranyok.some(([ir]) => ir === valasztas.irany)) valasztas.irany = iranyok[0]?.[0] || "Budapest felé";
-    const allomasok = (adat.menetrend.allomasok || []).filter((a) => (nap[a.nev] || {})[valasztas.irany])
-      .sort((a, b) => valasztas.irany === "Szentendre felé" ? (b.budapesti ? 1 : 0) - (a.budapesti ? 1 : 0) : 0)
-      .map((a) => a.nev);
-    if (!allomasok.includes(valasztas.allomas)) valasztas.allomas = allomasok[0];
-    const lista = (nap[valasztas.allomas] || {})[valasztas.irany] || [];
+    // A megállók a vonal sorrendjében: Szentendre felé Budapesttől, Budapest felé Szentendrétől.
+    const allomasok = (adat.menetrend.allomasok || []).map((a) => a.nev).filter((a) => ((nap[a] || {})[valasztas.irany] || []).length);
+    if (valasztas.irany === "Budapest felé") allomasok.reverse();
+    if (!allomasok.includes(valasztas.allomas[valasztas.irany])) valasztas.allomas[valasztas.irany] = allomasok[0];
+    const allomas = valasztas.allomas[valasztas.irany];
+    const lista = (nap[allomas] || {})[valasztas.irany] || [];
 
     let kovetkezo = "";
     if (valasztas.nap === most.datum) {
@@ -64,19 +79,25 @@
       (celok.length > 1 ? `<p class="u-megj">Felső index: ${celok.slice(1).map((c) => `<sup>${esc(c[0])}</sup> = ${esc(c)} felé`).join(", ")}; a többi ${esc(celok[0])} felé.</p>` : `<p class="u-megj">Minden indulás ${esc(celok[0])} felé.</p>`)
       : `<p>Ezen a napon nincs indulás ebbe az irányba.</p>`;
 
-    document.getElementById("hMenetrend").innerHTML =
-      gombsor("hNap", napok.map((d) => [d, napCimke(d, most.datum)]), valasztas.nap, "Nap") +
-      (iranyok.length > 1 ? gombsor("hIrany", iranyok, valasztas.irany, "Irány") : "") +
-      gombsor("hAllomas", allomasok.map((a) => [a, a]), valasztas.allomas, "Megálló") +
-      `<h3>${esc(valasztas.allomas)} → ${esc(valasztas.irany)} · ${esc(napCimke(valasztas.nap, most.datum))} · ${lista.length} indulás</h3>` +
+    const fokusz = document.activeElement?.closest?.("#hIrany") ? "hIrany" : document.activeElement?.id;
+    document.getElementById("hMenetrend").innerHTML = vezerlok(iranyok, allomasok, napok) +
+      `<h3>${esc(allomas)} → ${esc(valasztas.irany)} · ${esc(napCimke(valasztas.nap, most.datum))} · ${lista.length} indulás</h3>` +
       kovetkezo + tabla;
 
-    for (const [id, kulcs] of [["hNap", "nap"], ["hAllomas", "allomas"], ["hIrany", "irany"]]) {
-      document.getElementById(id)?.addEventListener("click", (e) => {
-        const b = e.target.closest("button[data-ertek]");
-        if (b) { valasztas[kulcs] = b.dataset.ertek; rajzol(); }
-      });
-    }
+    const iranyValt = (ertek) => { valasztas.irany = ertek; ment(); rajzol(); };
+    const iranyGomb = document.getElementById("hIrany");
+    iranyGomb.addEventListener("click", (e) => { const b = e.target.closest("button[data-ertek]"); if (b) iranyValt(b.dataset.ertek); });
+    iranyGomb.addEventListener("keydown", (e) => {   // rádiócsoport: nyilakkal is váltható
+      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+      e.preventDefault();
+      const i = iranyok.findIndex(([ir]) => ir === valasztas.irany);
+      iranyValt(iranyok[(i + (e.key === "ArrowLeft" || e.key === "ArrowUp" ? iranyok.length - 1 : 1)) % iranyok.length][0]);
+    });
+    document.getElementById("hAllomas").addEventListener("change", (e) => { valasztas.allomas[valasztas.irany] = e.target.value; ment(); rajzol(); });
+    document.getElementById("hNap").addEventListener("change", (e) => { valasztas.nap = e.target.value; rajzol(); });
+    // Újrarajzolás után a fókusz ott marad, ahol volt (billentyűzettel használóknak).
+    if (fokusz === "hIrany") document.querySelector('#hIrany [aria-checked="true"]')?.focus();
+    else if (fokusz === "hAllomas" || fokusz === "hNap") document.getElementById(fokusz)?.focus();
   }
 
   async function indul() {

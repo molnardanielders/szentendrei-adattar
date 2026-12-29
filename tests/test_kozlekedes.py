@@ -119,16 +119,18 @@ def test_esemeny_vege():
 
 
 def test_budapestrol_szentendre_fele(tmp_path):
-    """A budapesti felszállóhelyekről csak a Szentendréig közlekedő menetek: a Békásmegyerig járó nem visz Szentendrére,
-    és Budapest felé innen nem mutatunk indulást."""
+    """A vonal budapesti megállóiról csak a Szentendréig közlekedő menetek: a Békásmegyerig járó nem visz Szentendrére,
+    és Budapest felé innen nem mutatunk indulást. A megállók sorrendje a vonalé."""
     eredeti = dict(GTFS)
     try:
         GTFS["trips.txt"] += "H5,T4,HK,Békásmegyer,1,,,,\n"
         GTFS["stops.txt"] += "09002,Békásmegyer,47.6,19.05,09002,,,,\n"
         GTFS["stop_times.txt"] += "T4,09001,06:00:00,06:00:00,1,,,,\nT4,09002,06:25:00,06:25:00,2,,,,\n"
-        hetfo = k.indulasok(k.gtfs_kivonat(_zip(tmp_path)), datetime.date(2026, 12, 14))
+        kv = k.gtfs_kivonat(_zip(tmp_path))
+        hetfo = k.indulasok(kv, datetime.date(2026, 12, 14))
     finally:
         GTFS.clear()
         GTFS.update(eredeti)
     assert hetfo["Batthyány tér"] == {"Szentendre felé": [{"ido": "23:50", "cel": "Szentendre"}]}
-    assert hetfo["Békásmegyer"] == {}
+    assert "Békásmegyer" not in hetfo                         # oda csak a Békásmegyerig járó érkezik
+    assert k.vonal_sorrend(kv) == ["Batthyány tér", "Pannóniatelep", "Szentendre"]
