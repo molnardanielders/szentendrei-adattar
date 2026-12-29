@@ -267,13 +267,55 @@ def test_forrasnal_nem_letezo_fajl_hetente_es_kulon_okkal(tmp_path, monkeypatch)
     monkeypatch.setattr(szovegek, "http_get", nincs)
     e = szovegek.run()
     assert e["hibas"] == [] and e["forrasnal_hianyzik"] == ["19/2017"]
-    assert e["mellekletek"]["hibas"] == 0 and e["mellekletek"]["forrasnal_hianyzik"] == [mell]
+    assert e["mellekletek"]["hibas"] == 0 and e["mellekletek"]["forrasnal_hianyzik"] == [f"19/2017 melléklete: {mell}"]
     gondok, esem = {}, []
     ff.gyujtok_gondjai({"lepesek": {"szovegek": e}}, gondok, esem)
     assert list(gondok) == ["hianyzik:forras"] and "404" in gondok["hianyzik:forras"]
     hivasok.clear()
-    e = szovegek.run()  # másnap: nem kérjük le újra, de továbbra is jelezzük
-    assert hivasok == [] and e["forrasnal_hianyzik"] == ["19/2017"]
+    e = szovegek.run()  # másnap: a várost nem kérjük le újra (csak a Jogszabálytárat), de továbbra is jelezzük
+    assert not [h for h in hivasok if "szentendre" in h] and e["forrasnal_hianyzik"] == ["19/2017"]
+
+
+NJT_OLDAL = """<html><body><div id="jogszab"><div class="hataly">2017. 05. 16.</div>
+<h1>Szentendre Város Önkormányzat Képviselő-testületének 19/2017. (V.15.) önkormányzati rendelete</h1>
+<p>a szentendrei lokálpatriotizmus erősítéséről</p><p>1. § A rendelet célja …</p></div></body></html>"""
+
+
+def test_404_es_rendelet_szovege_a_jogszabalytarbol(tmp_path, monkeypatch):
+    """Ha a város linkje nem létező fájlra mutat, a rendelet szövege a Nemzeti Jogszabálytárból pótlódik, és a
+    hiányzó melléklet jelzésében ott, hogy melyik dokumentumé; a már nem hivatkozott régi hiányzó kikerül."""
+    import requests as rq
+    from types import SimpleNamespace
+    from pipeline import archiv, szovegek
+    adatok = tmp_path / "adatok"
+    (adatok / "rendeletek").mkdir(parents=True)
+    url = "https://archiv.szentendre.hu/wp-content/uploads/2017/08/19.-rossz-nevE.doc"
+    (adatok / "rendeletek" / "2017.json").write_text(json.dumps(
+        [{"id": "rendelet-2017-19", "szam": "19/2017", "url": url, "mellekletek": []}]), encoding="utf-8")
+    (adatok / "szoveg").mkdir()
+    (adatok / "szoveg" / "_allapot.json").write_text(json.dumps(
+        {"_hianyzo_mellekletek": {"https://regi/x.pdf": {"url": "https://regi/x.pdf", "ota": "2026-12-01",
+                                                          "utolso_proba": "2026-12-28"}}}), encoding="utf-8")
+    monkeypatch.setattr(szovegek, "ADATOK", adatok)
+    monkeypatch.setattr(szovegek, "ALLAPOT", adatok / "szoveg" / "_allapot.json")
+    monkeypatch.setattr(szovegek, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(archiv, "ARCHIV", tmp_path / "archiv")
+
+    def letolt(u, **k):
+        if "njt.jog.gov.hu" in u:
+            return SimpleNamespace(text=NJT_OLDAL, content=NJT_OLDAL.encode())
+        raise rq.HTTPError("404 Client Error", response=SimpleNamespace(status_code=404))
+    monkeypatch.setattr(szovegek, "http_get", letolt)
+    e = szovegek.run()
+    assert e["forrasnal_hianyzik"] == [] and e["njt_potolva"] == ["19/2017"]
+    assert e["mellekletek"]["forrasnal_hianyzik"] == []                   # a régi, már nem hivatkozott kikerült
+    assert "lokálpatriotizmus" in (adatok / "szoveg" / "rendelet-2017-19.txt").read_text(encoding="utf-8")
+    a = json.loads((adatok / "szoveg" / "_allapot.json").read_text(encoding="utf-8"))["rendelet-2017-19"]
+    assert a["szoveg_forras"].endswith("2017-19-SP-5Y420.0") and a["szoveg_idoallapot"] == "2017-05-16"
+    gondok, esem = {}, []
+    ff.gyujtok_gondjai({"lepesek": {"szovegek": e}}, gondok, esem)
+    assert "hianyzik:forras" not in gondok and any("Jogszabálytárból pótoltuk" in x for x in esem)
+    assert szovegek.njt_potlas({"id": "hatarozat-2017-19"}) is None       # határozat nincs a Jogszabálytárban
 
 
 def test_level_targya_a_tagolast_koveti():

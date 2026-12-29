@@ -336,6 +336,9 @@ def gyujtok_gondjai(futas: dict, gondok: dict[str, str], esemenyek: list[str]) -
     mell = sz.get("mellekletek") or {}
     if mell.get("hibas"):
         gondok["letoltes:mellekletek"] = f"{mell['hibas']} melléklet nem tölthető le (a következő futás újrapróbálja)."
+    if sz.get("njt_potolva"):
+        esemenyek.append(f"{len(sz['njt_potolva'])} rendelet szövegét a Nemzeti Jogszabálytárból pótoltuk, mert a város "
+                         f"oldalán a linkje nem létező fájlra mutat: {', '.join(sz['njt_potolva'][:10])}.")
     hianyzik = [*sz.get("forrasnal_hianyzik", []), *mell.get("forrasnal_hianyzik", [])]
     if hianyzik:
         # A forrás maga hivatkozik nem létező fájlra (404): ezen mi nem tudunk javítani, hetente újrapróbáljuk.

@@ -293,3 +293,25 @@ def test_szoveg_nelkuli_kep():
     assert not ud.szoveg_nelkuli_kep(f"Testületi ülések/2022/01/jegyzokonyv.pdf: {ok}")
     assert not ud.szoveg_nelkuli_kep("2023/04. Április/Readme.md: nem szöveges vagy ismeretlen formátum (.md)")
     assert not ud.szoveg_nelkuli_kep("2023/04/kep.png: hibás fájl")
+
+
+def test_onkicsomagolo_exe(tmp_path, monkeypatch):
+    """A ZIP-alapú önkicsomagoló .exe-t futtatás nélkül kibontjuk; a más típusú futtatható fájl kimarad, okkal."""
+    import io
+    import zipfile as zf
+    from pipeline import ulesdokumentumok as ud
+    monkeypatch.setattr(ud, "ADATOK", tmp_path)
+    (tmp_path / "szoveg").mkdir()
+    puffer = io.BytesIO()
+    with zf.ZipFile(puffer, "w") as z:
+        z.writestr("meghivo.txt", "Meghívó a rendkívüli testületi ülésre " * 10)
+    sfx = tmp_path / "a.exe"
+    sfx.write_bytes(b"MZ" + b"\x00" * 5000 + puffer.getvalue())       # program-előtag + ZIP
+    fajl = {"id": "f1", "ut": "Testületi ülések/2020/03 márc/TESTÜLETI 202003 RK.EXE", "nev": "TESTÜLETI 202003 RK.EXE",
+            "url": "https://nextcloud.example/x/TESTÜLETI 202003 RK.EXE", "ev": "2020"}
+    dokok, _, hibak = ud.feldolgoz(fajl, "testuleti", sfx, [100])
+    assert [d["belso_ut"] for d in dokok] == ["meghivo.txt"] and hibak == {}
+    rar = tmp_path / "b.exe"
+    rar.write_bytes(b"MZ" + b"\x00" * 100 + b"Rar!\x1a\x07\x00" + b"\x00" * 100)
+    dokok, _, hibak = ud.feldolgoz(fajl, "testuleti", rar, [100])
+    assert dokok == [] and "RAR önkicsomagoló" in hibak[""]

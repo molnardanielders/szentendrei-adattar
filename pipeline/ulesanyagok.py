@@ -43,7 +43,9 @@ GYUJTEMENYEK = {
 }
 FORRAS_OLDAL = "https://szentendre.hu/varoshaza/onkormanyzat/kepviselo-testulet/testuleti-ulesek"
 NAPI_GB = float(os.environ.get("ULESANYAG_NAPI_GB", "3"))
-KIHAGYOTT = (".exe", ".msi", ".bat", ".cmd", ".com", ".scr")  # futtatható fájlt nem töltünk le
+# Futtatható fájlt nem töltünk le. Kivétel az .exe: ez az ülésanyagoknál önkicsomagoló archívum szokott lenni, ezért
+# letöltjük, de soha nem futtatjuk; a szövegkinyerő ZIP-ként bontja ki, ha az (pipeline/ulesdokumentumok.py).
+KIHAGYOTT = (".msi", ".bat", ".cmd", ".com", ".scr")
 SZUNET = 1.0
 _PROPFIND = ('<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop>'
              '<d:getcontentlength/><d:getetag/><d:getlastmodified/><d:resourcetype/></d:prop></d:propfind>')

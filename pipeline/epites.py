@@ -44,7 +44,7 @@ def datum_szovegbol(szam: str, szoveg: str) -> str:
 
 
 # A keresési találatban is kellő mezők a típus-közös oszlopokon túl (az SQLite „extra” oszlopa, JSON-ban).
-EXTRA_MEZOK = ("forras_elerhetetlen", "forrasbol_eltunt", "nincs_kozzeteve_ota", "becsult_datum", "nev_eltakarva", "nev_dontesre_var", "sajat_masolat", "testulet", "belso_ut", "ules_honap",
+EXTRA_MEZOK = ("forras_elerhetetlen", "szoveg_forras", "szoveg_idoallapot", "forrasbol_eltunt", "nincs_kozzeteve_ota", "becsult_datum", "nev_eltakarva", "nev_dontesre_var", "sajat_masolat", "testulet", "belso_ut", "ules_honap",
                # hatálybalépés és hatályon kívül helyezés (pipeline/hatalyba.py)
                "hatalyba_lep", "hatalyon_kivul_helyezi", "hatalyat_veszti", "helyebe", "helyebe_id")
 
@@ -144,6 +144,8 @@ def osszegyujt(rejtett_db: list | None = None) -> list[dict]:
     tetelek = []
     elerhetetlen = read_json(ADATOK / "figyelo" / "elerhetetlen.json", {})
     rejtett = read_json(REJTETT, {})
+    # ha a szöveg nem a város fájljából, hanem pótlásként máshonnan (Jogszabálytár) való: pipeline/szovegek.py
+    szoveg_allapot = read_json(ADATOK / "szoveg" / "_allapot.json", {})
     for mappa in MAPPA.values():
         for path in sorted((ADATOK / mappa).glob("*.json")):
             if path.name.startswith("_"):
@@ -151,6 +153,9 @@ def osszegyujt(rejtett_db: list | None = None) -> list[dict]:
             for t in read_json(path, []):
                 txt = ADATOK / "szoveg" / f"{t['id']}.txt"
                 t = dict(t, szoveg=txt.read_text(encoding="utf-8") if txt.exists() else "")
+                sz = szoveg_allapot.get(t["id"])
+                if isinstance(sz, dict) and sz.get("szoveg_forras"):
+                    t["szoveg_forras"], t["szoveg_idoallapot"] = sz["szoveg_forras"], sz.get("szoveg_idoallapot", "")
                 if not t.get("datum") and t["szoveg"] and "/" in t["szam"]:
                     t["datum"] = datum_szovegbol(t["szam"], t["szoveg"])
                 t = forras_allapot(t, elerhetetlen)

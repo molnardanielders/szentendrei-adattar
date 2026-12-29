@@ -312,6 +312,20 @@ def szoveg_nelkuli_kep(sor: str) -> bool:
     return bool(elvalaszto) and _kep_ures(ut, URES_OK)
 
 
+EXE_ALAIRASOK = ((b"Rar!\x1a\x07", "RAR önkicsomagoló"), (b"7z\xbc\xaf\x27\x1c", "7-Zip önkicsomagoló"),
+                 (b"MSCF\x00\x00\x00\x00", "CAB önkicsomagoló"))
+
+
+def exe_tipus(ut: Path) -> str:
+    """Mi lehet egy nem ZIP-alapú .exe: a benne talált archívum-aláírás alapján (az első 4 MB-ban)."""
+    with open(ut, "rb") as f:
+        eleje = f.read(4 << 20)
+    for alairas, nev in EXE_ALAIRASOK:
+        if alairas in eleje:
+            return nev
+    return "program vagy ismeretlen archívum"
+
+
 def feldolgoz(fajl: dict, gyujtemeny: str, ut: Path, ocr_keret: list[int],
               folytat: dict | None = None) -> tuple[list, dict, dict]:
     """Egy archivált fájl → (dokumentumok, {belső útvonal: a következő OCR-re váró oldal}, {belső útvonal: hiba oka}).
@@ -339,6 +353,16 @@ def feldolgoz(fajl: dict, gyujtemeny: str, ut: Path, ocr_keret: list[int],
 
     with open(ut, "rb") as f:
         zip_e = f.read(2) == b"PK" and fajl["nev"].lower().endswith(".zip")
+    if fajl["nev"].lower().endswith(".exe"):
+        # Önkicsomagoló archívum: a ZIP-alapút a zipfile futtatás nélkül megnyitja (a program-előtagot átugorja);
+        # minden más futtatható fájl kimarad, és soha nem futtatjuk.
+        if zipfile.is_zipfile(ut):
+            zip_e = True
+        else:
+            if folytat is None:
+                hibak[""] = f"futtatható fájl, nem ZIP-alapú önkicsomagoló archívum ({exe_tipus(ut)}); nem futtatjuk"
+                log.warning("Ülésanyag: %s – %s", fajl["ut"], hibak[""])
+            return dokok, var, hibak
     if zip_e:
         with _ideiglenes() as mappa, zipfile.ZipFile(ut) as z:
             for belso, hely, hiba in zip_bejar(z, mappa):

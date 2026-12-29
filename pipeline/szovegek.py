@@ -417,6 +417,47 @@ def _hianyzo_rogzit(tar: dict, kulcs: str, url: str) -> dict:
     return b
 
 
+RENDELET_ID_RE = re.compile(r"^rendelet-(\d{4})-(\d+)$")
+
+
+def njt_potlas(t: dict, letolto=None) -> tuple[str, str, str] | None:
+    """Ha a város egy rendeletnél nem létező fájlra hivatkozik (404), a szöveg a Nemzeti Jogszabálytárból: előbb az
+    eredeti (első) időállapot, ha az nem érhető el, a ma hatályos egységes szerkezet. Visszaad: (szöveg, cím,
+    időállapot) vagy None. Csak rendeletnél (a határozatok nincsenek a Jogszabálytárban)."""
+    from .hatalyos import NJT, SZENTENDRE_KOD, njt_szoveg
+    m = RENDELET_ID_RE.match(t.get("id", ""))
+    if not m:
+        return None
+    ev, szam = m.group(1), int(m.group(2))
+    letolto = letolto or http_get
+    alap = f"{NJT}/jogszabaly/{ev}-{szam}-SP-{SZENTENDRE_KOD}"
+    for url in (f"{alap}.0", alap):
+        try:
+            valasz = letolto(url, timeout=90)
+            eredm = njt_szoveg(valasz.text)
+        except Exception as e:  # noqa: BLE001
+            log.info("Jogszabálytár-pótlás, %s: %s", url, e)
+            continue
+        if eredm and re.search(rf"\b{szam}/{ev}\b", eredm[1][:2000]):
+            archiv.ment(valasz.content, azonosito=t["id"], url=url, forras="Nemzeti Jogszabálytár")
+            return eredm[1], url, eredm[0]
+    return None
+
+
+def _njt_potol(t: dict, txt: Path, allapot: dict, eredmeny: dict) -> bool:
+    """A 404-es rendelet szövegét a Jogszabálytárból pótolja; True, ha sikerült."""
+    p = njt_potlas(t)
+    if not p:
+        return False
+    szoveg, url, idoallapot = p
+    txt.write_text(szoveg + "\n", encoding="utf-8")
+    allapot[t["id"]] = {"sha256": hashlib.sha256(szoveg.encode()).hexdigest(), "karakter": len(szoveg),
+                        "szoveg_forras": url, "szoveg_idoallapot": idoallapot}
+    eredmeny.setdefault("njt_potolva", []).append(t["szam"])
+    log.info("A(z) %s szövege a város oldalán nem létezik (404); pótolva a Jogszabálytárból: %s", t["szam"], url)
+    return True
+
+
 def mellekletek_archivalasa(listak: list, allapot: dict, korlat: int = MELLEKLET_KORLAT) -> dict:
     """A rendeletek és határozatok mellékletei az archívumba (szöveg nélkül; a kereshetővé tétel külön lépés).
 
@@ -425,10 +466,13 @@ def mellekletek_archivalasa(listak: list, allapot: dict, korlat: int = MELLEKLET
     kesz = allapot.setdefault("_mellekletek", {})
     hianyzo = allapot.setdefault("_hianyzo_mellekletek", {})  # URL → {ota, utolso_proba}: a forrásnál 404
     e = {"letoltve": 0, "hibas": 0, "hatravan": 0, "lemez_megallitotta": False}
+    hivatkozo: dict[str, str] = {}  # melléklet URL → a dokumentum száma (vagy azonosítója)
     for path in listak:
         if path.name.startswith("_"):
             continue
         for t in read_json(path, []):
+            for url in t.get("mellekletek") or []:
+                hivatkozo.setdefault(url, t.get("szam") or t["id"])
             for i, url in enumerate(t.get("mellekletek") or [], 1):
                 if url in kesz or not letoltheto(url) or not _hianyzo_proba_esedekes(hianyzo.get(url)):
                     continue
@@ -453,7 +497,11 @@ def mellekletek_archivalasa(listak: list, allapot: dict, korlat: int = MELLEKLET
                 kesz[url] = rek["sha256"]
                 hianyzo.pop(url, None)
                 e["letoltve"] += 1
-    e["forrasnal_hianyzik"] = sorted(hianyzo)
+    # Csak azok a hiányzó mellékletek számítanak, amelyekre ma is hivatkozik egy dokumentum (a régi, azóta javított vagy
+    # levett hivatkozás kikerül), és a jelzésben ott, hogy melyik dokumentumé.
+    for url in [u for u in hianyzo if u not in hivatkozo]:
+        hianyzo.pop(url)
+    e["forrasnal_hianyzik"] = sorted(f"{hivatkozo[u]} melléklete: {u}" for u in hianyzo)
     if e["lemez_megallitotta"]:
         log.warning("Mellékletek: a lemezvédelem megállította a letöltést (hátravan %s).", e["hatravan"])
     return e
@@ -494,7 +542,8 @@ def run(force: bool = False, oldalak: bool = False, korlat: int = LETOLTES_KORLA
             else:
                 h = hianyzo.get(t["id"])
                 if h and h.get("url") == t["url"] and not _hianyzo_proba_esedekes(h) and not force:
-                    eredmeny["forrasnal_hianyzik"].append(t["szam"])
+                    if not _njt_potol(t, txt, allapot, eredmeny):
+                        eredmeny["forrasnal_hianyzik"].append(t["szam"])
                     continue
                 if letoltve >= korlat:
                     eredmeny["hatravan"] += 1
@@ -508,7 +557,8 @@ def run(force: bool = False, oldalak: bool = False, korlat: int = LETOLTES_KORLA
                         if h and h.get("url") != t["url"]:
                             hianyzo.pop(t["id"], None)  # új link, az is rossz: újrakezdjük a számlálást
                         _hianyzo_rogzit(hianyzo, t["id"], t["url"])
-                        eredmeny["forrasnal_hianyzik"].append(t["szam"])
+                        if not _njt_potol(t, txt, allapot, eredmeny):
+                            eredmeny["forrasnal_hianyzik"].append(t["szam"])
                     else:
                         eredmeny["hibas"].append(t["szam"])
                     continue

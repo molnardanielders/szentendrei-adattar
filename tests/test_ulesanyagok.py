@@ -45,19 +45,21 @@ def _kornyezet(tmp_path, monkeypatch, lemez=True):
     return letoltott
 
 
-def test_legfrissebb_elol_keret_exe_nelkul_es_nem_ismetel(tmp_path, monkeypatch):
+def test_legfrissebb_elol_keret_es_nem_ismetel(tmp_path, monkeypatch):
+    """Az .exe-t is letöltjük (önkicsomagoló archívum lehet; soha nem futtatjuk), a többi futtathatót nem."""
     letoltott = _kornyezet(tmp_path, monkeypatch)
     e = u.run(napi_gb=0.000001)  # 1000 bájt: az első fájl mindig mehet, a többi a keret miatt vár
-    assert letoltott == ["eloterjesztesek.zip"] and e["hatravan_db"] == 1  # az .exe-t nem is számolja
+    assert letoltott == ["eloterjesztesek.zip", "telepito.exe"] and e["hatravan_db"] == 1
+    assert e["futtathato_kihagyva"] == []
     e = u.run(napi_gb=1)
-    assert letoltott == ["eloterjesztesek.zip", "meghivo.pdf"] and e["hatravan_db"] == 0
+    assert letoltott == ["eloterjesztesek.zip", "telepito.exe", "meghivo.pdf"] and e["hatravan_db"] == 0
     assert len(json.loads((tmp_path / "adatok" / "ulesanyagok" / "testuleti.json").read_text())) == 3
 
 
 def test_lemezvedelem_megallit(tmp_path, monkeypatch):
     letoltott = _kornyezet(tmp_path, monkeypatch, lemez=False)
     e = u.run(napi_gb=1)
-    assert letoltott == [] and e["lemez_megallitotta"] and e["hatravan_db"] == 2
+    assert letoltott == [] and e["lemez_megallitotta"] and e["hatravan_db"] == 3
 
 
 def test_folyamkent_mentes(tmp_path, monkeypatch):

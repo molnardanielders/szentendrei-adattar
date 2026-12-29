@@ -268,15 +268,20 @@ def oldal(t: dict, jelzes: str, kozteruletek: list[tuple[str, str]], kapcsolodo:
         meta.append(e(t["testulet"]))
     linkek = []
     if t.get("url"):
-        linkek.append(f'<a href="{e(t["url"])}" rel="noopener">{"Eredeti (ZIP a város fájlmegosztóján)" if t.get("belso_ut") else "Eredeti dokumentum"}</a>')
+        linkek.append(f'<a href="{e(t["url"])}" rel="noopener">{("Eredeti (önkicsomagoló archívum a város fájlmegosztóján)" if t["url"].lower().endswith(".exe") else "Eredeti (ZIP a város fájlmegosztóján)") if t.get("belso_ut") else "Eredeti dokumentum"}</a>')
     for i, m in enumerate(t.get("mellekletek") or [], 1):
         linkek.append(f'<a href="{e(m)}" rel="noopener">Melléklet{" " + str(i) if len(t["mellekletek"]) > 1 else ""}</a>')
+    if t.get("szoveg_forras"):
+        linkek.append(f'<a href="{e(t["szoveg_forras"])}" rel="noopener">A szöveg forrása (Nemzeti Jogszabálytár)</a>')
     if t.get("forras"):
         linkek.append(f'<a href="{e(t["forras"])}" rel="noopener">A forrás oldala</a>')
     linkek.append(f'<a href="/api/v1/{API_MAPPA.get(t["tipus"], t["tipus"])}/{e(t["id"])}.json">Adat (JSON, CC BY 4.0)</a>')
     figy = []
     if jelzes:
         figy.append(e(jelzes.lstrip(" –,")))
+    if t.get("szoveg_forras"):
+        figy.append("A város oldalán a dokumentum linkje nem létező fájlra mutat; a szöveg a Nemzeti Jogszabálytárból való"
+                    + (f" ({e(nap_hu(t['szoveg_idoallapot']))}-i időállapot)" if t.get("szoveg_idoallapot") else "") + ".")
     if t.get("forras_elerhetetlen"):
         figy.append(f"Az eredeti {e(nap_hu(t['forras_elerhetetlen']))} óta nem érhető el a forrásnál; a szöveg a saját másolatunkból.")
     if t.get("forrasbol_eltunt"):
