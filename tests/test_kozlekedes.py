@@ -116,3 +116,19 @@ def test_esemeny_vege():
     assert k.esemeny_vege("Március 3. és 4. között nem jár a H5", "2027-02-25") == "2027-03-04"
     assert k.esemeny_vege("December 12-től rövidített útvonalon jár a H5", "2026-12-10") is None
     assert k.esemeny_vege("Rövidített útvonalon jár a H5-ös HÉV", "2026-12-04") is None
+
+
+def test_budapestrol_szentendre_fele(tmp_path):
+    """A budapesti felszállóhelyekről csak a Szentendréig közlekedő menetek: a Békásmegyerig járó nem visz Szentendrére,
+    és Budapest felé innen nem mutatunk indulást."""
+    eredeti = dict(GTFS)
+    try:
+        GTFS["trips.txt"] += "H5,T4,HK,Békásmegyer,1,,,,\n"
+        GTFS["stops.txt"] += "09002,Békásmegyer,47.6,19.05,09002,,,,\n"
+        GTFS["stop_times.txt"] += "T4,09001,06:00:00,06:00:00,1,,,,\nT4,09002,06:25:00,06:25:00,2,,,,\n"
+        hetfo = k.indulasok(k.gtfs_kivonat(_zip(tmp_path)), datetime.date(2026, 12, 14))
+    finally:
+        GTFS.clear()
+        GTFS.update(eredeti)
+    assert hetfo["Batthyány tér"] == {"Szentendre felé": [{"ido": "23:50", "cel": "Szentendre"}]}
+    assert hetfo["Békásmegyer"] == {}

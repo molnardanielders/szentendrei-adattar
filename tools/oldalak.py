@@ -661,7 +661,7 @@ def hev_ikon() -> str:
 
 
 OLDALAK["hev.html"] = ("HÉV Szentendrén (H5)",
-                       "A H5-ös HÉV indulásai Szentendréről és Pannóniatelepről a következő hét napra, a HÉV-et érintő forgalmi hírek és a város HÉV-ről szóló döntései, naponta frissítve.",
+                       "A H5-ös HÉV indulásai Szentendréről és Pannóniatelepről, valamint Budapestről (Batthyány tér, Békásmegyer) Szentendre felé a következő hét napra, a HÉV-et érintő forgalmi hírek és a város HÉV-ről szóló döntései, naponta frissítve.",
                        """<div class="wrap page hev">
   <h1>HÉV Szentendrén (H5)</h1>
   <p class="p-uzenet" id="hBetolt" role="status" aria-live="polite">Betöltés…</p>

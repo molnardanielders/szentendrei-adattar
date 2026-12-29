@@ -22,6 +22,7 @@
     return kul === 0 ? `ma (${nev})` : kul === 1 ? `holnap (${nev})` : `${nev}, ${datum.slice(5).replace("-", ". ")}.`;
   }
 
+  const IRANYOK = [["Budapest felé", "Szentendréről Budapestre"], ["Szentendre felé", "Budapestről Szentendrére"]];
   let adat, most, valasztas = {nap: null, allomas: "Szentendre", irany: "Budapest felé"};
 
   function gombsor(id, lehetosegek, aktiv, cimke) {
@@ -33,8 +34,14 @@
     const napok = Object.keys(adat.menetrend?.napok || {});
     if (!valasztas.nap || !napok.includes(valasztas.nap)) valasztas.nap = napok.includes(most.datum) ? most.datum : napok[0];
     const nap = adat.menetrend.napok[valasztas.nap] || {};
-    const iranyok = Object.keys(nap[valasztas.allomas] || {});
-    if (!iranyok.includes(valasztas.irany)) valasztas.irany = iranyok.includes("Budapest felé") ? "Budapest felé" : iranyok[0];
+    // Előbb az irány (Szentendréről vagy Szentendrére), utána a megálló: Budapest felé a szentendrei megállók,
+    // Szentendre felé elöl a budapesti felszállóhelyek (Batthyány tér, Békásmegyer), utánuk Pannóniatelep.
+    const iranyok = IRANYOK.filter(([ir]) => Object.values(nap).some((m) => (m[ir] || []).length));
+    if (!iranyok.some(([ir]) => ir === valasztas.irany)) valasztas.irany = iranyok[0]?.[0] || "Budapest felé";
+    const allomasok = (adat.menetrend.allomasok || []).filter((a) => (nap[a.nev] || {})[valasztas.irany])
+      .sort((a, b) => valasztas.irany === "Szentendre felé" ? (b.budapesti ? 1 : 0) - (a.budapesti ? 1 : 0) : 0)
+      .map((a) => a.nev);
+    if (!allomasok.includes(valasztas.allomas)) valasztas.allomas = allomasok[0];
     const lista = (nap[valasztas.allomas] || {})[valasztas.irany] || [];
 
     let kovetkezo = "";
@@ -59,8 +66,8 @@
 
     document.getElementById("hMenetrend").innerHTML =
       gombsor("hNap", napok.map((d) => [d, napCimke(d, most.datum)]), valasztas.nap, "Nap") +
-      gombsor("hAllomas", (adat.menetrend.allomasok || []).map((a) => [a.nev, a.nev]), valasztas.allomas, "Megálló") +
-      (iranyok.length > 1 ? gombsor("hIrany", iranyok.map((i) => [i, i]), valasztas.irany, "Irány") : "") +
+      (iranyok.length > 1 ? gombsor("hIrany", iranyok, valasztas.irany, "Irány") : "") +
+      gombsor("hAllomas", allomasok.map((a) => [a, a]), valasztas.allomas, "Megálló") +
       `<h3>${esc(valasztas.allomas)} → ${esc(valasztas.irany)} · ${esc(napCimke(valasztas.nap, most.datum))} · ${lista.length} indulás</h3>` +
       kovetkezo + tabla;
 

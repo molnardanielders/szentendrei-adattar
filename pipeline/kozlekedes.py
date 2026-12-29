@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: EUPL-1.2
-"""A HÉV-oldal adatai: a H5-ös HÉV szentendrei indulásai, a forgalmi hírek és a város HÉV-ről szóló döntései.
+"""A HÉV-oldal adatai: a H5-ös HÉV szentendrei indulásai (és Budapestről a Szentendre felé indulók), a forgalmi
+hírek és a város HÉV-ről szóló döntései.
 
 Források (mind naponta, gépi úton):
   - menetrend: a BKK nyilvános GTFS-menetrendje (https://bkk.hu/gtfs/budapest_gtfs.zip; a HÉV-et a MÁV üzemelteti,
@@ -39,6 +40,10 @@ MAVINFORM_RSS = "https://www.mavcsoport.hu/mavinform/rss.xml"
 VAROS_HIREK = "https://szentendre.hu/hirek"
 JARAT = "H5"
 ALLOMASOK = ["Szentendre", "Pannóniatelep"]          # a H5 szentendrei megállói
+# Budapesti felszállóhelyek, ahonnan a Szentendre felé induló szerelvényeket mutatjuk (2026-12-29). Innen csak a
+# Szentendréig közlekedő menetek számítanak; a Békásmegyerig járók nem visznek Szentendrére.
+BUDAPESTI_ALLOMASOK = ["Batthyány tér", "Békásmegyer"]
+MINDEN_ALLOMAS = ALLOMASOK + BUDAPESTI_ALLOMASOK
 NAPOK_ELORE = 8                                      # ennyi napra adjuk ki az indulásokat (ma + 7)
 LEJARAT_FIGYELMEZTETES = 10                          # ha a menetrend ennyi napon belül lejár: riasztás
 HIR_MINTA = re.compile(r"\bH5\b|szentendrei HÉV|HÉV.*Szentendr|Szentendr.*HÉV", re.I)
@@ -107,12 +112,13 @@ def gtfs_kivonat(zip_utvonal, jarat: str = JARAT) -> dict:
 
 
 def indulasok(kivonat: dict, nap: datetime.date) -> dict:
-    """Egy nap indulásai a szentendrei megállókból: {megálló: {irány: [{"ido", "cel"}]}} időrendben.
+    """Egy nap indulásai: {megálló: {irány: [{"ido", "cel"}]}} időrendben. A szentendrei megállókból mindkét irány,
+    a budapesti felszállóhelyekről (BUDAPESTI_ALLOMASOK) csak a Szentendréig közlekedő, Szentendre felé induló menetek.
 
     Irány: „Budapest felé” (a végállomás felé haladó menetek, a cél a GTFS szerinti), illetve „Szentendre felé”.
     A végállomásra (Szentendre) érkező menet ott nem indulás."""
     kulcs = nap.strftime("%Y%m%d")
-    ki = {a: defaultdict(list) for a in ALLOMASOK}
+    ki = {a: defaultdict(list) for a in MINDEN_ALLOMAS}
     for m in kivonat["menetek"].values():
         if kulcs not in kivonat["napok"].get(m["szolg"], ()):
             continue
@@ -122,6 +128,8 @@ def indulasok(kivonat: dict, nap: datetime.date) -> dict:
             if nev not in ki or i == len(nevek) - 1:      # az utolsó megálló érkezés, nem indulás
                 continue
             irany = "Szentendre felé" if nevek[-1] == "Szentendre" else "Budapest felé"
+            if nev in BUDAPESTI_ALLOMASOK and irany != "Szentendre felé":
+                continue
             ki[nev][irany].append({"ido": ido, "cel": m["cel"] or nevek[-1]})
     return {a: {ir: sorted(l, key=lambda x: x["ido"]) for ir, l in sorted(iranyok.items())} for a, iranyok in ki.items()}
 
@@ -286,10 +294,14 @@ def run(ma: datetime.date | None = None, letolto=http_get, gtfs_letolto=None) ->
             gondok["hev:ures"] = f"HÉV-oldal: ezekre a napokra nincs H5-ös indulás a menetrendben: {', '.join(ures)}"
         megallok = {}
         for s in kivonat["megallok"].values():
-            if s["nev"] in ALLOMASOK:
-                megallok.setdefault(s["nev"], {"nev": s["nev"], "lat": s["lat"], "lon": s["lon"]})
+            if s["nev"] in MINDEN_ALLOMAS:
+                megallok.setdefault(s["nev"], {"nev": s["nev"], "lat": s["lat"], "lon": s["lon"],
+                                               "budapesti": s["nev"] in BUDAPESTI_ALLOMASOK})
+        hianyzo = [a for a in MINDEN_ALLOMAS if a not in megallok]
+        if hianyzo:
+            gondok["hev:allomas"] = f"HÉV-oldal: ezek a megállók nincsenek a menetrendben: {', '.join(hianyzo)}"
         menetrend_adat = {"napok": menetrend, "verzio": kivonat.get("verzio"), "ervenyes_ig": vege,
-                          "allomasok": [megallok[a] for a in ALLOMASOK if a in megallok]}
+                          "allomasok": [megallok[a] for a in MINDEN_ALLOMAS if a in megallok]}
     else:
         menetrend_adat = elozo.get("menetrend") or {}
 
