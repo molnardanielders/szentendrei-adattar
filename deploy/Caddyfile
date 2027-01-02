@@ -60,9 +60,10 @@ szentendrei.hu {
 		file_server
 	}
 
-	# Weboldal (a kódtároló site/ mappája). Szigorú tartalombiztonsági szabály: csak saját fájlok.
+	# Weboldal (a kódtároló site/ mappája). Szigorú tartalombiztonsági szabály: csak saját fájlok. A blob: kép a
+	# webapp jóváhagyó felületéhez kell: a beküldött fotót bejelentkezve, a böngészőben letöltött adatként mutatja.
 	handle {
-		header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		header Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 		# Betűk: sosem változnak. Minden más: a böngésző mindig rákérdez, van-e újabb (így egy frissítés azonnal látszik).
 		@betuk path /fonts/*
 		header @betuk Cache-Control "public, max-age=31536000, immutable"
