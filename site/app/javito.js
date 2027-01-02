@@ -306,6 +306,16 @@
       $("kuldGomb").disabled = false;
     }
   }
+  // A szerver hibaüzenete olvasható alakban: a saját üzeneteink szövegek, a mezőellenőrzésé (422) lista.
+  function hibaSzoveg(detail, status) {
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail) && detail.length) {
+      const mezo = String((detail[0].loc || []).slice(-1)[0] || "");
+      if (mezo === "szoveg") return "A leírás túl hosszú (legfeljebb 1500 karakter).";
+      if (mezo === "kep" || mezo === "fotok") return "Valamelyik fotó túl nagy, vagy túl sok a fotó (legfeljebb 3).";
+    }
+    return `A küldés nem sikerült (hibakód: ${status}). Kérjük, próbálja újra, vagy írjon nekünk.`;
+  }
   // Egy javaslat elküldése. {ok} | {kesobb, okSzoveg}: eltesszük, és később magától elmegy | {hiba}: a látogató javítsa.
   async function kuld(adat) {
     let v;
@@ -318,8 +328,9 @@
     if (v.ok) return {ok: true, uzenet: j.uzenet};
     if (v.status === 401) { kijelentkezett(); return {hiba: "Lejárt a belépése. Kérjük, lépjen be újra (Fiók), és küldje el ismét.", belep: true}; }
     if (v.status === 429) return {kesobb: true, korlat: true, okSzoveg: "Sok javaslat érkezett egymás után. Eltettük, és kicsit később magától elküldjük. Köszönjük!"};
+    if (v.status === 413) return {hiba: "A javaslat a fotókkal együtt túl nagy. Kérjük, küldjön kevesebb vagy kisebb fotót."};
     if (v.status >= 500) return {kesobb: true, okSzoveg: "A szerver most nem érhető el. A javaslatot eltettük, és később magától elküldjük."};
-    return {hiba: typeof j.detail === "string" ? j.detail : "A küldés nem sikerült. Kérjük, ellenőrizze a választ."};
+    return {hiba: hibaSzoveg(j.detail, v.status)};
   }
   function kesz(szoveg) {
     $("urlap").hidden = true;
