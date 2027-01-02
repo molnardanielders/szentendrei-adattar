@@ -104,6 +104,7 @@ def test_javitas_foto_jovahagyas_es_kivonat(k):
     admin = belep(k, "admin@pelda.hu")
     lista = k.get("/api/v1/admin/javitasok", headers=admin).json()["javitasok"]
     assert len(lista) == 1 and lista[0]["fotok"][0]["helyadat"] == 1 and lista[0]["fotok"][0]["lat"] == 47.6712
+    assert lista[0]["fotok"][0]["hely_forras"] == "foto"  # jelölés nélkül a fájl saját helyadata
     fid = lista[0]["fotok"][0]["id"]
     assert k.get(f"/api/v1/admin/foto/{fid}", headers=admin).headers["content-type"] == "image/jpeg"
     assert k.post(f"/api/v1/admin/javitas/{lista[0]['id']}", json={"allapot": "elfogadva"}, headers=admin).status_code == 200
@@ -162,3 +163,22 @@ def test_emberi_javitasok_szama_nev_nelkul(tmp_path, monkeypatch):
     assert nevfeloldas.dontes_indok({"nem_kozterulet": True}, "nem_kozterulet") == "nem közterület (1 emberi javítás)"
     t = nevfeloldas.Nevtar({"Fürj köz": None, "Csipke köz": None}, d).felold("Fürk köz")
     assert t.mod == "kezi" and t.nev == "Fürj köz" and t.emberi == 3 and "döntése" not in t.indok
+
+
+def test_foto_helye_a_telefonrol_es_regi_adatbazis(k):
+    from api import fiok
+    # régi adatbázis: a foto táblában még nincs hely_forras oszlop; a db() magától hozzáadja
+    with fiok.db() as con:
+        con.execute("DROP TABLE foto")
+        con.execute("CREATE TABLE foto (id INTEGER PRIMARY KEY, javitas_id INTEGER NOT NULL, fajl TEXT, lat REAL, lon REAL, "
+                    "keszult TEXT, helyadat INTEGER NOT NULL DEFAULT 0, letrehozva TEXT NOT NULL, torolve TEXT)")
+        con.commit()
+    fej = belep(k)
+    fotok = [{"kep": _kep_b64(), "lat": 47.6701, "lon": 19.0751, "hely_forras": "telefon", "pontossag": 12},
+             {"kep": _kep_b64(), "keszult": "2027:01:02 15:04:14"},
+             {"kep": _kep_b64(), "lat": 47.67, "lon": 19.07, "hely_forras": "barmi"}]
+    r = k.post("/api/v1/javitas", json={"tetel": "nev-cinke-koz", "fotok": fotok, "kep_hozzajarulas": True}, headers=fej)
+    assert r.status_code == 200, r.text
+    with fiok.db() as con:
+        sorok = [tuple(x) for x in con.execute("SELECT helyadat, hely_forras FROM foto ORDER BY id")]
+    assert sorok == [(1, "telefon"), (0, None), (1, "foto")]

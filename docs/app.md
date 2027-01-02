@@ -54,6 +54,12 @@ Kód: `api/fiok.py`, tesztek: `tests/test_fiok.py`. A funkció embereknek kész�
 - **A helyadat megmarad (2026-12-28-tól):** a telefon az eredeti fájlból kiolvassa a GPS-koordinátát és a készítés
   idejét (EXIF), és külön mezőben elküldi. A kép kicsinyítve, metaadat nélkül újrakódolva megy, a szerver még
   egyszer ellenőrzi és újrakódolja (`kep_feldolgoz`), és a `data/fiokok/fotok/` mappába menti.
+- **A telefon helye a fotózáskor (2027-01-02-től):** a böngésző a kiválasztott fájlból gyakran kiveszi a helyadatot
+  (iPhone Safari, újabb Android Chrome), a készítés idejét viszont meghagyja. Ha a fotó az app „Fotót készítek”
+  gombjával készül, és nincs benne helyadat, az app a fotózás pillanatában lekérdezi a telefon helyét (ha a látogató
+  engedélyezi, és ±100 m-nél pontosabb), és azt küldi el a fotó helyeként, `hely_forras: "telefon"` jelöléssel; a
+  fájlból kiolvasott hely `"foto"`. A jóváhagyó felület és a fotó alatti szöveg megmondja, melyik. Ha egyik sincs, az
+  app kéri, hogy a helyet a térképen jelölje meg.
 - **Törlés:** a képfájl a döntés után, legkésőbb 30 nap múlva törlődik (`takarit`); a metaadat (helyadatos fotó
   volt, hol, mikor) megmarad, így később is értelmezhető: „koordinátával ellátott fotó, rajta a közterület táblája”.
 - A fotó a `JAVASLAT_KEP=1` kapcsolóval érhető el (a webapp a `GET /api/v1/javaslat` válaszából tudja).
@@ -61,7 +67,9 @@ Kód: `api/fiok.py`, tesztek: `tests/test_fiok.py`. A funkció embereknek kész�
 ## Adatvédelem
 
 - A látogató tartózkodási helyét **csak a telefon** használja (a legközelebbi feladathoz), a szerverre nem jut el.
-  A fotó saját helyadata más: azt a felhasználó küldi el a fotóval, bizonyítékként.
+  Kivétel: ha az app kamerájával fotóz, és a fotóban nincs helyadat, a fotózás pillanatának helyét a fotóval együtt
+  elküldjük, a fotó helyeként (ezt a fotó alatt ki is írjuk). A fotó saját helyadata más: azt a felhasználó küldi el
+  a fotóval, bizonyítékként.
 - Tárolás: SQLite, `data/fiokok/javitasok.sqlite` (vagy `JAVITAS_ADAT`); a gitbe és a nyilvános adattárba soha nem
   kerül (`.gitignore`). A belépő linkből, a kódból és a munkamenetből csak a SHA-256 lenyomat.
 - A nyilvános kivonatban nincs név és e-mail-cím. Az adatkezelési tájékoztató öt sora írja le a fiókot, a javítást,

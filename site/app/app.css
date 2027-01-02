@@ -100,6 +100,7 @@ main{max-width:640px;margin:0 auto;padding:16px var(--a-gutter) calc(24px + env(
 .a-h2{font-size:19px;margin:22px 0 6px}
 .a-pontok{margin-top:4px}
 .a-fotok .tipp.hely{color:var(--ink)}
+.a-fotok .tipp.hely.nincs{color:var(--brick);font-weight:600}
 .a-jova-elem{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 14px}
 .a-jova-elem h2{font-size:18px;margin:0 0 4px}
 .a-jova-elem img{display:block;max-width:100%;height:auto;border-radius:8px}

@@ -5,7 +5,9 @@
 // jóváhagyja, és az elfogadott javításért pont jár (választás 1, leírás 3, fotó 5). Belépés jelszó nélkül: e-mailben
 // kapott link vagy kód, 30 napig érvényes munkamenet (a token a telefonon, localStorage). A látogató helyét csak a
 // telefon használja (a legközelebbi feladathoz), a szerverre nem küldjük el; a fotó saját helyadatát (EXIF GPS) viszont
-// a telefon kiolvassa és elküldi, mert ez bizonyítja, hol készült. Külső szolgáltató nincs.
+// a telefon kiolvassa és elküldi, mert ez bizonyítja, hol készült. A böngésző a fájlból gyakran kiveszi a helyadatot
+// (iPhone, újabb Android); ezért ha a fotó az app kamerájával készül, és nincs benne helyadat, a fotózás pillanatában
+// lekérdezzük a telefon helyét, és azt küldjük el a fotó helyeként, megjelölve. Külső szolgáltató nincs.
 (() => {
   "use strict";
   const $ = (s) => document.getElementById(s);
@@ -395,6 +397,7 @@
     return ki;
   }
   let fotok = [], kepBe = false, kepOldal = 1600, kepDb = 3;
+  const FOTO_PONTOSSAG_M = 100;  // ennél pontatlanabb telefonhelyet nem küldünk el a fotó helyeként
   function fotokTorol() { fotok = []; $("fotok").innerHTML = ""; $("fotoHozza").hidden = true; fotoGombok(); }
   function fotoGombok() { for (const id of ["fotoKamera", "fotoGaleria"]) $(id).closest("label").hidden = fotok.length >= kepDb; }
   async function kepBetolt(fajl) {
@@ -431,7 +434,7 @@
     fig.innerHTML = '<figcaption><button type="button" data-m="kitakar" aria-pressed="false">Kitakarás</button>'
       + '<button type="button" data-m="vissza">Visszavonás</button><button type="button" data-m="torol">Törlés</button>'
       + '<span class="tipp" hidden>Húzza át az ujját azon, amit el akar homályosítani (arc, rendszám).</span>'
-      + `<span class="tipp hely">${meta.lat !== undefined ? `Helyadat a fotóban: ${meta.lat.toFixed(5)}, ${meta.lon.toFixed(5)}${meta.keszult ? ` (${esc(meta.keszult)})` : ""}. Ez bizonyítja, hol készült.` : "A fotóban nincs helyadat (a telefon kamerájában bekapcsolható). Így is jól jön, de a helyadatos fotó erősebb bizonyíték."}</span></figcaption>`;
+      + `<span class="tipp hely${meta.lat === undefined ? " nincs" : ""}">${fotoHelySzoveg(meta)}</span></figcaption>`;
     fig.prepend(vaszon);
     $("fotok").appendChild(fig);
     let kezd = null;
@@ -450,11 +453,28 @@
     $("fotoHozza").hidden = false;
     fotoGombok();
   }
+  // A fotó helyének magyarázata: a fájl saját helyadata, a telefon helye a fotózáskor, vagy egyik sem.
+  function fotoHelySzoveg(meta) {
+    if (meta.lat === undefined) return "Ebben a fotóban nincs helyadat. Kérjük, jelölje meg a helyet a térképen.";
+    const hol = `${meta.lat.toFixed(5)}, ${meta.lon.toFixed(5)}`, mikor = meta.keszult ? ` (${esc(meta.keszult)})` : "";
+    if (meta.hely_forras === "telefon")
+      return `A telefon helye a fotózáskor: ${hol}${meta.pontossag ? ` (±${meta.pontossag} m)` : ""}. Ezt küldjük el a fotó helyeként.`;
+    return `Helyadat a fotóban: ${hol}${mikor}. Ez bizonyítja, hol készült.`;
+  }
   async function fotoValasztas(e) {
+    const kamerabol = e.target.id === "fotoKamera";
     const fajlok = [...e.target.files].slice(0, kepDb - fotok.length);
     e.target.value = "";
     for (const fajl of fajlok) {
-      try { fotoHozzaad(await kepBetolt(fajl), await exifOlvas(fajl)); } catch (err) { $("allapot").textContent = "Ezt a képet nem tudjuk megnyitni."; }
+      try {
+        const meta = await exifOlvas(fajl);
+        if (meta.lat !== undefined) meta.hely_forras = "foto";
+        else if (kamerabol) {  // a böngésző kivette a helyadatot: a telefon mostani helye, ha engedélyezi és elég pontos
+          const h = await helyKell();
+          if (h && h.pontossag <= FOTO_PONTOSSAG_M) Object.assign(meta, {lat: Number(h.lat.toFixed(6)), lon: Number(h.lon.toFixed(6)), hely_forras: "telefon", pontossag: Math.round(h.pontossag)});
+        }
+        fotoHozzaad(await kepBetolt(fajl), meta);
+      } catch (err) { $("allapot").textContent = "Ezt a képet nem tudjuk megnyitni."; }
     }
   }
   async function kepBeallitas() {  // be van-e kapcsolva a képküldés a szerveren (net nélkül a legutóbbi válasz)
@@ -563,7 +583,7 @@
       ${j.valasz ? `<p><b>Válasz:</b> ${esc(j.valasz)}</p>` : ""}${j.szoveg ? `<p><b>Leírás:</b> ${esc(j.szoveg)}</p>` : ""}
       ${j.lat ? `<p><b>Pont a térképen:</b> ${osm(j.lat, j.lon)}</p>` : ""}
       ${j.fotok.map((f) => `<figure>${f.van ? `<img alt="Beküldött fotó" data-foto="${f.id}">` : '<p class="a-megj">A fotó már törölve.</p>'}
-        <figcaption>${f.helyadat ? `Helyadat: ${osm(f.lat, f.lon)}` : "Nincs helyadat"}${f.keszult ? ` · ${esc(f.keszult)}` : ""}</figcaption></figure>`).join("")}
+        <figcaption>${f.helyadat ? `${f.hely_forras === "telefon" ? "A telefon helye a fotózáskor" : "Helyadat a fotóban"}: ${osm(f.lat, f.lon)}` : "Nincs helyadat"}${f.keszult ? ` · ${esc(f.keszult)}` : ""}</figcaption></figure>`).join("")}
       <p><a href="#f-${encodeURIComponent(j.tetel)}">A feladat a térképen</a></p>
       ${j.allapot === "var" ? `<label class="a-blokk">Megjegyzés a beküldőnek (nem kötelező)<input name="megj" maxlength="500"></label>
       <div class="a-also"><button type="button" class="btn masodlagos" data-dontes="elvetve">Elvetem</button><button type="button" class="btn" data-dontes="elfogadva">Elfogadom</button></div>`

@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS javitas (
   allapot TEXT NOT NULL DEFAULT 'var', dontes_ido TEXT, dontes_megj TEXT, pont INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS foto (
   id INTEGER PRIMARY KEY, javitas_id INTEGER NOT NULL, fajl TEXT, lat REAL, lon REAL, keszult TEXT,
-  helyadat INTEGER NOT NULL DEFAULT 0, letrehozva TEXT NOT NULL, torolve TEXT);
+  helyadat INTEGER NOT NULL DEFAULT 0, letrehozva TEXT NOT NULL, torolve TEXT, hely_forras TEXT);
 CREATE INDEX IF NOT EXISTS javitas_allapot ON javitas(allapot);
 CREATE INDEX IF NOT EXISTS javitas_felh ON javitas(felhasznalo_id);
 """
@@ -86,6 +86,9 @@ def db() -> sqlite3.Connection:
     con = sqlite3.connect(adat_dir() / "javitasok.sqlite", timeout=10)
     con.row_factory = sqlite3.Row
     con.executescript(SEMA)
+    oszlopok = {r[1] for r in con.execute("PRAGMA table_info(foto)")}
+    if "hely_forras" not in oszlopok:  # 2027-01-02: honnan van a fotó helye (a régebbi adatbázisban még nincs ilyen oszlop)
+        con.execute("ALTER TABLE foto ADD COLUMN hely_forras TEXT")
     return con
 
 
@@ -306,6 +309,9 @@ class Foto(BaseModel):
     lat: float | None = None  # a fotó helyadata az eredeti fájlból (EXIF GPS), ha volt
     lon: float | None = None
     keszult: str = Field(default="", max_length=40)  # az eredeti fájl készítési ideje (EXIF)
+    # honnan van a hely: "foto" = a fájl saját helyadata (EXIF GPS); "telefon" = a telefon helye az app kamerájával
+    # fotózáskor (a böngésző a fájlból gyakran kiveszi a helyadatot, ezért a fotózás pillanatában kérdezzük le)
+    hely_forras: str = Field(default="", max_length=10)
 
 
 class Javitas(BaseModel):
@@ -350,8 +356,11 @@ def javitas_bekuld(j: Javitas, authorization: str | None = Header(default=None))
             fajl = f"{jid}-{i}-{secrets.token_hex(4)}.jpg"
             (adat_dir() / "fotok" / fajl).write_bytes(adat)
             hely = x.lat is not None and x.lon is not None and -90 <= x.lat <= 90 and -180 <= x.lon <= 180
-            con.execute("INSERT INTO foto (javitas_id, fajl, lat, lon, keszult, helyadat, letrehozva) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                        (jid, fajl, x.lat if hely else None, x.lon if hely else None, _tiszta(x.keszult)[:40], int(hely), _most()))
+            forras = (x.hely_forras if x.hely_forras in ("foto", "telefon") else "foto") if hely else None
+            con.execute("INSERT INTO foto (javitas_id, fajl, lat, lon, keszult, helyadat, letrehozva, hely_forras) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (jid, fajl, x.lat if hely else None, x.lon if hely else None, _tiszta(x.keszult)[:40], int(hely), _most(),
+                         forras))
         con.commit()
         takarit(con)
     for cim in admin_emailek():  # értesítés: új javítás vár jóváhagyásra (a tartalom a webappban, nem a levélben)
@@ -383,7 +392,7 @@ def admin_lista(allapot: str = "var", authorization: str | None = Header(default
             "WHERE j.allapot = ? ORDER BY j.id DESC LIMIT 200", (allapot,))]
         for s in sorok:
             s["fotok"] = [dict(r) for r in con.execute(
-                "SELECT id, lat, lon, keszult, helyadat, fajl IS NOT NULL AS van FROM foto WHERE javitas_id = ?", (s["id"],))]
+                "SELECT id, lat, lon, keszult, helyadat, hely_forras, fajl IS NOT NULL AS van FROM foto WHERE javitas_id = ?", (s["id"],))]
     return {"javitasok": sorok}
 
 
