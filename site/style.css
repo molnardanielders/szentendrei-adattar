@@ -640,3 +640,15 @@ i.p-jm-szagg{background:repeating-linear-gradient(90deg,var(--muted) 0 7px,trans
 .kt-emberi{border-left:4px solid #2E8B57}
 .kt-elnevezes{color:var(--muted);font-size:15px;margin:-4px 0 12px}
 .kt-nincs-terkep{background:var(--surface);border-left:4px solid var(--ochre);padding:10px 14px;border-radius:0 8px 8px 0;font-size:15px}
+
+/* Működés rovat: közös menü a rovat minden oldalán (/mukodes, a modulok, Adatforrások, Nyílt adat, Célok, Hiánylista, Javítás) */
+.mukodes-menu{padding-top:20px}
+.mukodes-menu .mm-cim{display:inline-block;font-family:"Bricolage Grotesque","Public Sans",system-ui,sans-serif;font-weight:700;font-size:15px;color:var(--muted);text-decoration:none;margin-bottom:8px}
+.mukodes-menu ul{list-style:none;margin:0;padding:0 0 12px;display:flex;flex-wrap:wrap;gap:6px 8px;border-bottom:1px solid var(--line)}
+.mukodes-menu a:not(.mm-cim){display:inline-block;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 14px;text-decoration:none;font-size:14px}
+.mukodes-menu a[aria-current="page"]{background:var(--danube);border-color:var(--danube);color:var(--surface);font-weight:600}
+.mukodes-menu + .page{padding-top:20px}
+.mukodes .lead{font-size:18px}
+.mukodes figure{margin:16px 0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px}
+.mukodes figure svg{display:block;width:100%;height:auto;font-family:inherit}
+.mukodes td.nw{white-space:nowrap}

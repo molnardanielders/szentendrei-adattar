@@ -6,6 +6,13 @@ A kimenet a site/*.html; a lapok tartalmát itt kell szerkeszteni, nem a kész H
 """
 import pathlib
 
+try:  # csomagként (api, tesztek) és szkriptként (python3 tools/oldalak.py) is
+    from tools.mukodes import KOZTERULETEK as MUKODES_KOZTERULETEK
+    from tools.mukodes import TARTALOM as TARTALOM_MUKODES
+except ImportError:
+    from mukodes import KOZTERULETEK as MUKODES_KOZTERULETEK
+    from mukodes import TARTALOM as TARTALOM_MUKODES
+
 SITE = pathlib.Path(__file__).resolve().parents[1] / "site"
 
 LOGO = """<svg viewBox="0 0 89 72" aria-hidden="true"><path class="l1" d="M4 64 V41 L11 34 L18 41 V64 Z"/><rect class="lw" x="9" y="46" width="4" height="5"/><path class="l2" d="M21 64 V25 L28 18 L35 25 V64 Z"/><rect class="lw" x="26" y="30" width="4" height="5"/><path class="l3" d="M38 64 V35 L45 28 L52 35 V64 Z"/><rect class="lw" x="43" y="40" width="4" height="5"/><path class="l4" d="M55 64 V17 L62 10 L69 17 V64 Z"/><rect class="lw" x="60" y="22" width="4" height="5"/><path class="l5" d="M72 64 V31 L79 24 L86 31 V64 Z"/><rect class="lw" x="77" y="36" width="4" height="5"/><rect class="l3" x="2" y="67" width="85" height="3"/></svg>"""
@@ -71,20 +78,16 @@ LABLEC = """<footer><div class="wrap">
   <nav class="foot" aria-label="Oldalak">
     <a href="/">Kereső</a>
     <a href="/adattar/">Adattár</a>
-    <a href="/adatforrasok">Adatforrások</a>
-    <a href="/nyilt-adat">Nyílt adat és API</a>
     <a href="/ugyintezes">Ügyintézés</a>
     <a href="/hev">HÉV</a>
     <a href="/idojaras">Időjárás</a>
     <a href="/parkolas">Parkolás</a>
     <a href="/hulladek">Hulladéknaptár</a>
     <a href="/kozterulet/">Közterületek</a>
-    <a href="/hianylista">Hiánylista</a>
     <a href="/javitas">Javítás</a>
-    <a href="/celok">Célok</a>
+    <a href="/mukodes">Működés</a>
     <a href="/adatkezeles">Adatkezelés</a>
     <a href="/impresszum">Impresszum</a>
-    <a href="https://github.com/molnardanielders/szentendrei-adattar">Forráskód</a>
     <a href="#kiserleti" id="kiserletiBeallitas">Kísérleti beállítás</a>
   </nav>
   <div class="foot-meta">
@@ -107,8 +110,25 @@ HULLADEK_FEJ = PARKOLAS_FEJ.replace('<script src="/parkolas.js" defer></script>'
                                     '<script src="/terkep.js" defer></script>\n<script src="/hulladek.js" defer></script>')
 
 
+# A Működés rovat (2027-01-02): az Áttekintés, a modulok leírása és a rendszerről szóló oldalak. A láblécben csak a
+# Működés link van; a rovat minden oldalának tetején ugyanaz a menü. A régi oldalak címe nem változott.
+MUKODES_MENU = {"/mukodes": "Áttekintés", "/mukodes/kozteruletek": "Közterületek modul", "/adatforrasok": "Adatforrások",
+                "/nyilt-adat": "Nyílt adat és API", "/celok": "Célok", "/hianylista": "Hiánylista", "/javitas": "Javítás"}
+MUKODES_RESZEI = {k: v for k, v in MUKODES_MENU.items() if k != "/mukodes"}
+
+
+def mukodes_menu(utvonal: str) -> str:
+    if utvonal not in MUKODES_MENU:
+        return ""
+    jelol = ' aria-current="page"'
+    elemek = "".join(f'<li><a href="{ut}"{jelol if ut == utvonal else ""}>{nev}</a></li>' for ut, nev in MUKODES_MENU.items())
+    return (f'<nav class="wrap mukodes-menu" aria-label="A szentendrei.hu működése">'
+            f'<a class="mm-cim" href="/mukodes">A szentendrei.hu működése</a><ul>{elemek}</ul></nav>\n')
+
+
 def lap(cim: str, leiras: str, tartalom: str, utvonal: str = "/", indexelheto: bool = True, fej: str = "") -> str:
     teljes = cim if cim.startswith("szentendrei.hu") else f"{cim} – szentendrei.hu"
+    tartalom = mukodes_menu(utvonal) + tartalom
     robot = "" if indexelheto else '<meta name="robots" content="noindex">\n'
     return f"""<!DOCTYPE html>
 <!-- SPDX-License-Identifier: EUPL-1.2 – a tools/oldalak.py állítja elő, ne kézzel szerkeszd. -->
@@ -698,6 +718,13 @@ OLDALAK["idojaras.html"] = ("Időjárás Szentendrén",
   <p class="p-forras">Forrás: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0), <a href="https://odp.met.hu/">HungaroMet – Meteorológiai Adattár</a>. Gépi formában: <a href="/api/v1/idojaras.json" download>idojaras.json</a>. Hibát talált? Írjon: <a href="mailto:johogy@szentendrei.hu">johogy@szentendrei.hu</a>.</p>
 </div>""")
 IDOJARAS_FEJ = '<script src="/idojaras.js" defer></script>\n'
+
+OLDALAK["mukodes.html"] = ("A szentendrei.hu működése",
+                           "Hogyan működik a szentendrei.hu: honnan jönnek az adatok, hogyan dolgozik a gép, milyen modulokból áll, "
+                           "és hol lehet segíteni.", TARTALOM_MUKODES)
+OLDALAK["mukodes/kozteruletek.html"] = ("Közterületek modul – a szentendrei.hu működése",
+                                        "A szentendrei.hu közterület-modulja: hét forrásból egy közterületlista, névfeloldás, "
+                                        "döntések, bizonytalanságok, és hol kérünk segítséget.", MUKODES_KOZTERULETEK)
 
 _c, _l, _t = OLDALAK["adatforrasok.html"]
 OLDALAK["adatforrasok.html"] = (_c, _l, _t.replace("{SZERVEZETEK}", szervezetek_szakasz()))

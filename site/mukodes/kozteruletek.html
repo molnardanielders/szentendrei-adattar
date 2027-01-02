@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: EUPL-1.2 – a tools/oldalak.py állítja elő, ne kézzel szerkeszd. -->
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Közterületek modul – a szentendrei.hu működése – szentendrei.hu</title>
+<meta name="description" content="A szentendrei.hu közterület-modulja: hét forrásból egy közterületlista, névfeloldás, döntések, bizonytalanságok, és hol kérünk segítséget.">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://szentendrei.hu/mukodes/kozteruletek">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="hu_HU">
+<meta property="og:site_name" content="szentendrei.hu">
+<meta property="og:title" content="Közterületek modul – a szentendrei.hu működése – szentendrei.hu">
+<meta property="og:description" content="A szentendrei.hu közterület-modulja: hét forrásból egy közterületlista, névfeloldás, döntések, bizonytalanságok, és hol kérünk segítséget.">
+<meta property="og:url" content="https://szentendrei.hu/mukodes/kozteruletek">
+<meta property="og:image" content="https://szentendrei.hu/megosztas.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/public-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#tartalom">Ugrás a tartalomra</a>
+<div class="notofficial"><div class="wrap"><b>Nem az önkormányzat oldala.</b> Független, állampolgári kezdeményezés – a város nyilvános adatait teszi kereshetővé.</div></div>
+<header class="top">
+  <div class="wrap bar">
+    <a class="logo" href="/" aria-label="szentendrei.hu – kezdőlap">
+      <svg viewBox="0 0 89 72" aria-hidden="true"><path class="l1" d="M4 64 V41 L11 34 L18 41 V64 Z"/><rect class="lw" x="9" y="46" width="4" height="5"/><path class="l2" d="M21 64 V25 L28 18 L35 25 V64 Z"/><rect class="lw" x="26" y="30" width="4" height="5"/><path class="l3" d="M38 64 V35 L45 28 L52 35 V64 Z"/><rect class="lw" x="43" y="40" width="4" height="5"/><path class="l4" d="M55 64 V17 L62 10 L69 17 V64 Z"/><rect class="lw" x="60" y="22" width="4" height="5"/><path class="l5" d="M72 64 V31 L79 24 L86 31 V64 Z"/><rect class="lw" x="77" y="36" width="4" height="5"/><rect class="l3" x="2" y="67" width="85" height="3"/></svg>
+      <span><span class="word">szentendrei.hu</span><span class="slogan">Ami nyilvános, az kereshető.</span></span>
+    </a>
+    <div class="fej-gombok">
+    <a class="ai-gomb" href="/" aria-label="AI-kereső a címlapon" title="Vissza a címlapra, az AI-keresőhöz">AI</a>
+    <div class="megjelenes">
+      <button type="button" class="megjelenes-gomb" id="megjelenesGomb" aria-expanded="false" aria-controls="megjelenesPanel">Megjelenés</button>
+      <div class="megjelenes-panel" id="megjelenesPanel" role="group" aria-label="Megjelenési beállítások" hidden>
+        <fieldset><legend>Téma</legend>
+          <div class="valaszto" data-beallitas="tema">
+            <button type="button" data-ertek="auto">Automatikus</button>
+            <button type="button" data-ertek="light">Világos</button>
+            <button type="button" data-ertek="dark">Sötét</button>
+            <button type="button" data-ertek="kontraszt">Nagy kontraszt</button>
+          </div>
+        </fieldset>
+        <fieldset><legend>Betűméret</legend>
+          <div class="valaszto" data-beallitas="betu">
+            <button type="button" data-ertek="normal" aria-label="Normál betűméret">A</button>
+            <button type="button" data-ertek="nagy" aria-label="Nagy betűméret"><span class="a-nagy">A</span></button>
+            <button type="button" data-ertek="nagyobb" aria-label="Még nagyobb betűméret, tágasabb elrendezés"><span class="a-nagyobb">A</span></button>
+          </div>
+        </fieldset>
+        <fieldset class="kiegeszitok"><legend>Kiegészítők</legend>
+          <label class="kapcsolo"><input type="checkbox" id="kockaMod"> <span><b>Kocka mód</b><br><small>Technikai részletek: API-hívás, nyers JSON, modell, tokenek</small></span></label>
+          <label class="kapcsolo"><input type="checkbox" id="jogaszMod"> <span><b>Jogász mód</b><br><small>Keresés dokumentumtípus szerint (rendelet, határozat, tervezet)</small></span></label>
+        </fieldset>
+      </div>
+    </div>
+    </div>
+  </div>
+</header>
+<main id="tartalom">
+<nav class="wrap mukodes-menu" aria-label="A szentendrei.hu működése"><a class="mm-cim" href="/mukodes">A szentendrei.hu működése</a><ul><li><a href="/mukodes">Áttekintés</a></li><li><a href="/mukodes/kozteruletek" aria-current="page">Közterületek modul</a></li><li><a href="/adatforrasok">Adatforrások</a></li><li><a href="/nyilt-adat">Nyílt adat és API</a></li><li><a href="/celok">Célok</a></li><li><a href="/hianylista">Hiánylista</a></li><li><a href="/javitas">Javítás</a></li></ul></nav>
+<div class="wrap page mukodes">
+<h1>Közterületek modul</h1>
+<p class="lead">Ez a lap bemutatja, mit csinál a közterület-modul, honnan veszi az adatait, miről és miért döntöttünk, és hol kérünk segítséget.</p>
+<h2>Mire jó</h2>
+<p>Szentendre minden közterületének, kb. 750 utcának, térnek, köznek és sétánynak saját oldala van a szentendrei.hu-n. Egy helyen látszik rajta, hol van, mikor viszik el a szemetet, mennyibe kerül ott a parkolás, és melyik városi dokumentum említi. Ha ismerjük, azt is mutatja, melyik testületi határozat adta a nevét.</p>
+<p>A modul másik feladata kevésbé látványos, de minden más erre épül: kideríteni, hogy egy dokumentumban vagy listában szereplő név melyik valódi közterületet jelenti. A város iratai, a hulladéknaptár és a térképek gyakran másképp írják ugyanazt az utcát („Barackis köz”, „József A. utca”, „Zivatal utca”). A modul a gépi szabályokkal biztosan eldönthető eseteket elintézi, a többiben a helyiek segítségét kéri.</p>
+<h2>Honnan jön az adat</h2>
+<p>Nincs egyetlen teljes, nyilvános és szabadon felhasználható lista Szentendre közterületeiről. Ezért hét forrást vetünk össze: egy név annál biztosabb, minél több egymástól független forrás említi. A hiteles, közhiteles lista a jegyző közterület-nyilvántartása, de az nem nyilvános; közérdekű adatigénylésben kértük ki (2026. december).</p>
+<div class="tbl" tabindex="0" role="region"><table><thead><tr><th>Forrás</th><th>Mit ad</th><th>Frissülés</th><th>Korlát</th></tr></thead><tbody><tr><td><a href="https://www.openstreetmap.org/">OpenStreetMap</a></td><td>a közterületek vonala a térképen, csatlakozó utcák, egyirányúság</td><td>hetente</td><td>önkéntesek rajzolják; új utca később kerül fel, egy-egy név elütéssel</td></tr><tr><td>Nemzeti Választási Iroda szavazóköri címjegyzéke</td><td>666 lakott közterület az állami címregiszterből; az írásmódban ez a mérvadó</td><td>választásonként</td><td>csak ahol lakik valaki; néha rövidítve írja a nevet</td></tr><tr><td>A város közterület-jegyzéke (<a href="https://szentendrei.hu/dokumentum/hatalyos-2019-02">a 2/2019. behajtási rendelet 1. melléklete</a>)</td><td>a város saját listája</td><td>nem frissül</td><td>2027. január 1-jétől új rendelet váltja fel, teljes lista nélkül; az utolsó változatot megőrizzük</td></tr><tr><td>Váci Tankerületi Központ iskolai felvételi körzetei</td><td>709 utcanév a 2025/2026. tanévből</td><td>tanévenként</td><td>csak megerősít, új tételt nem hoz; van benne elírás</td></tr><tr><td>KSH helységnévtára</td><td>településrészek (Annavölgy, Kőhegy, Sztaravoda…)</td><td>évente</td><td>ezek valódi helyek, de nem közterületek; utcanevet nem tartalmaz</td></tr><tr><td>A város elnevező határozatai (a saját adattárunkból)</td><td>80 elnevezés 2005-től: név, helyrajzi szám, határozat, dátum, korábbi név</td><td>naponta, új határozattal</td><td>gépi kinyerés két mondatformából; az adattár 2003 előtti határozatokat nem tartalmaz</td></tr><tr><td>Emberi döntések (a Javítás oldal és a webapp)</td><td>a lakosok és a szerkesztő döntése a kétes nevekről</td><td>folyamatos</td><td>csak jóváhagyás után kerül az adatba</td></tr></tbody></table></div>
+<p>A modul ezeket a listákat használja fel: a szolgáltató hulladéknaptára, a parkolási rendelet utcalistája és a város rendeletei, határozatai, ülésanyagai. Ezekben a nevek már nem forrásként, hanem feloldandó említésként szerepelnek.</p>
+<p>Nem használunk zárt térképszolgáltatót (Google, Apple, Microsoft): a feltételeik tiltják az adatok tárolását és a belőlük készült adatbázist, és a javításainkat sem adhatnánk vissza az OpenStreetMapnek.</p>
+<h2>Hogyan működik</h2>
+<figure><svg viewBox="0 0 760 484" role="img" aria-label="Hét forrásból egy lista; a kétes neveket a helyiek döntik el" font-size="13"><defs><marker id="kt-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--lead)"></path></marker></defs><text x="24" y="34" font-size="15" font-weight="600" fill="var(--ink)">Hét forrásból egy lista; a kétes neveket a helyiek döntik el</text><g fill="none" stroke="var(--lead)" stroke-width="1.25"><path d="M200 88H216V188"></path><path d="M200 128H216V188"></path><path d="M200 168H216V188"></path><path d="M200 208H216V188"></path><path d="M200 248H216V188"></path><path d="M200 288H216V188"></path><path d="M216 188H232" marker-end="url(#kt-arrow)"></path><path d="M368 188H400" marker-end="url(#kt-arrow)"></path><path d="M568 188H584"></path><path d="M584 108V268"></path><path d="M584 108H600" marker-end="url(#kt-arrow)"></path><path d="M584 148H600" marker-end="url(#kt-arrow)"></path><path d="M584 188H600" marker-end="url(#kt-arrow)"></path><path d="M584 228H600" marker-end="url(#kt-arrow)"></path><path d="M584 268H600" marker-end="url(#kt-arrow)"></path><path d="M200 380H408V236" marker-end="url(#kt-arrow)"></path><path d="M512 236V300" marker-end="url(#kt-arrow)"></path><path d="M568 328H600" marker-end="url(#kt-arrow)"></path><path d="M668 372V404" marker-end="url(#kt-arrow)"></path><path d="M600 428H432V236" marker-end="url(#kt-arrow)"></path></g><g><g><rect x="24" y="72" width="176" height="32" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect></g><g><rect x="24" y="112" width="176" height="32" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect></g><g><rect x="24" y="152" width="176" height="32" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect></g><g><rect x="24" y="192" width="176" height="32" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect></g><g><rect x="24" y="232" width="176" height="32" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect></g><g><rect x="24" y="272" width="176" height="32" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect></g><text x="112" y="92" text-anchor="middle" font-size="11.5" fill="var(--ink)">OpenStreetMap</text><text x="112" y="132" text-anchor="middle" font-size="11.5" fill="var(--ink)">NVI címjegyzék</text><text x="112" y="172" text-anchor="middle" font-size="11.5" fill="var(--ink)">Városi jegyzék (2019)</text><text x="112" y="212" text-anchor="middle" font-size="11.5" fill="var(--ink)">Tankerületi lista</text><text x="112" y="252" text-anchor="middle" font-size="11.5" fill="var(--ink)">KSH településrészek</text><text x="112" y="292" text-anchor="middle" font-size="11.5" fill="var(--ink)">Elnevező határozatok</text></g><g><rect x="232" y="156" width="136" height="64" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect><text x="300" y="182" text-anchor="middle" font-weight="600" fill="var(--ink)">Közterületlista</text><text x="300" y="202" text-anchor="middle" font-size="11.5" fill="var(--muted)">kb. 750 tétel</text></g><g><rect x="400" y="140" width="168" height="96" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect><text x="484" y="164" text-anchor="middle" font-weight="600" fill="var(--ink)">Névfeloldó</text><text x="484" y="184" text-anchor="middle" font-size="11.5" fill="var(--ink)">a biztos eseteket</text><text x="484" y="200" text-anchor="middle" font-size="11.5" fill="var(--ink)">gépi szabály dönti el,</text><text x="484" y="216" text-anchor="middle" font-size="11.5" fill="var(--ink)">a többi bizonytalan</text></g><g><g><rect x="600" y="92" width="136" height="32" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect></g><g><rect x="600" y="132" width="136" height="32" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect></g><g><rect x="600" y="172" width="136" height="32" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect></g><g><rect x="600" y="212" width="136" height="32" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect></g><g><rect x="600" y="252" width="136" height="32" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect></g><text x="668" y="112" text-anchor="middle" font-size="11.5" fill="var(--ink)">Közterület-oldalak</text><text x="668" y="152" text-anchor="middle" font-size="11.5" fill="var(--ink)">Hulladéktérkép</text><text x="668" y="192" text-anchor="middle" font-size="11.5" fill="var(--ink)">Parkolási térkép</text><text x="668" y="232" text-anchor="middle" font-size="11.5" fill="var(--ink)">Dokumentum-jelölés</text><text x="668" y="272" text-anchor="middle" font-size="11.5" fill="var(--ink)">MI-kereső</text></g><g><rect x="24" y="336" width="176" height="88" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect><text x="112" y="360" text-anchor="middle" font-weight="600" fill="var(--ink)">Feloldandó nevek</text><text x="112" y="376" text-anchor="middle" font-size="11.5" fill="var(--ink)">hulladéknaptár,</text><text x="112" y="392" text-anchor="middle" font-size="11.5" fill="var(--ink)">parkolási rendelet,</text><text x="112" y="408" text-anchor="middle" font-size="11.5" fill="var(--ink)">városi dokumentumok</text></g><g><rect x="456" y="300" width="112" height="56" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect><text x="512" y="324" text-anchor="middle" font-weight="600" fill="var(--ink)">Kétes nevek</text><text x="512" y="340" text-anchor="middle" font-size="11.5" fill="var(--muted)">pl. Alig utca</text></g><g><rect x="600" y="300" width="136" height="72" rx="8" fill="var(--danube)" fill-opacity="0.12" stroke="var(--danube)" stroke-width="2"></rect><text x="668" y="324" text-anchor="middle" font-weight="600" fill="var(--ink)"><tspan x="668">Javítás oldal,</tspan><tspan x="668" dy="16">webapp</tspan></text><text x="668" y="360" text-anchor="middle" font-size="11.5" fill="var(--ink)">a helyiek döntenek</text></g><g><rect x="600" y="404" width="136" height="56" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect><text x="668" y="428" text-anchor="middle" font-weight="600" fill="var(--ink)">Jóváhagyás</text><text x="668" y="444" text-anchor="middle" font-size="11.5" fill="var(--muted)">ellenőrzés után</text></g><text x="520" y="272" font-size="11.5" fill="var(--muted)">bizonytalan</text><text x="516" y="420" text-anchor="middle" font-size="11.5" fill="var(--muted)">emberi döntés</text></svg></figure>
+<p>A hat forrásból naponta egy közterületlista készül. A névfeloldó ehhez köti a hulladéknaptár, a parkolási rendelet és a városi dokumentumok neveit: a biztos eseteket rögzített szabályok döntik el, a bizonytalanokat a helyiek a Javítás oldalon vagy a webappban. Az elfogadott emberi döntés visszakerül a névfeloldóhoz, és minden közterületes oldal ebből dolgozik.</p>
+<h2>Döntések</h2>
+<p>A modul eddigi döntései, a legújabb elöl. Mindegyiknél ott az ok és a másik lehetőség, hogy bárki ellenőrizhesse, és ha téves, jelezhesse. A döntéseket eddig az üzemeltető, Molnár Dániel Ders hozta.</p>
+<div class="tbl" tabindex="0" role="region"><table><thead><tr><th>Mikor</th><th>Döntés</th><th>Miért</th><th>A másik lehetőség</th></tr></thead><tbody><tr><td class="nw">2026. december</td><td>Az elnevező határozat új tételt hozhat létre; a tankerületi lista csak megerősít.</td><td>A határozat a leghitelesebb forrás (hat közterület csak ebből derült ki, pl. Verbéna köz, Deim Pál tér); a tankerületi listában elírás is van.</td><td>Minden forrás egyenrangú: gyorsabban nő a lista, de elírások is bekerülnek.</td></tr><tr><td class="nw">2026. december</td><td>Oldalt kap az a közterület is, amely nincs az OpenStreetMapen, ha határozat vagy emberi döntés igazolja; térkép helyett jelzés, hogy ott még felrajzolható.</td><td>A valódi utca ne hiányozzon csak azért, mert a térképen még nincs rajta.</td><td>Csak a térképen szereplő utcák kapnak oldalt.</td></tr><tr><td class="nw">2026. december</td><td>Zárt térképszolgáltatót nem kérdezünk le és nem másolunk.</td><td>A feltételeik tiltják; és a javításokat vissza akarjuk adni az OpenStreetMapnek.</td><td>A Google Térkép nevével ellenőrizni: pontosabb lehetne, de jogilag nem tiszta, és nem adható vissza.</td></tr><tr><td class="nw">2026. december</td><td>A gépi megerősítés a független források száma (egy forrás egy megerősítés), és a Javítás oldal ki is írja, melyek.</td><td>Átlátható: látszik, mire alapozunk.</td><td>Egyetlen, nem magyarázott „megbízhatósági pontszám”.</td></tr><tr><td class="nw">2026. december</td><td>Emberi döntésnél nem a döntő neve látszik, hanem hogy hány ember javította; eltérő válaszoknál a többség dönt.</td><td>A javítók magánszemélyek; a több megerősítés megbízhatóbb.</td><td>Névvel jelölni a javítót (elismerés, de adatvédelmi teher).</td></tr><tr><td class="nw">2026. december</td><td>A javításokat a szerver tárolja, de csak jóváhagyás után kerülnek az adatba; a fotót a döntés után, legkésőbb 30 nap múlva töröljük, az arcok és rendszámok kitakarhatók.</td><td>Minőség és adatvédelem egyszerre.</td><td>Azonnali, ellenőrizetlen közzététel; vagy fotó nélkül.</td></tr><tr><td class="nw">2026. december</td><td>A város jogi szövegét nem írjuk át: az eltérő név szerkesztői megjegyzést kap, linket csak a biztos értelmezés.</td><td>A rendelet szövege hivatalos; a mi értelmezésünk csak segítség.</td><td>A javított név beírása a szövegbe: olvashatóbb, de meghamisítaná a forrást.</td></tr><tr><td class="nw">2026. december</td><td>Automatikusan csak az egyértelmű eseteket javítjuk (ékezet, rövidítés, utca ↔ út, kis elütés, ha a környezetébe illik); köz, tér, sor eltérésnél nem.</td><td>Szentendrén gyakran két külön közterület van ugyanazzal a névvel (utca és köz).</td><td>Bátor gépi javítás: kevesebb emberi munka, több téves összevonás.</td></tr><tr><td class="nw">2026. december</td><td>Az írásmódban az állami forrás (NVI) a mérvadó; az eltérő térképi alakot megőrizzük, és jelezzük.</td><td>Az állami címregiszterből származik.</td><td>Az OpenStreetMap írásmódja (Vanilia – Vanília).</td></tr></tbody></table></div>
+<h2>Ahol tévedhetünk</h2>
+<p>Ezekben nem vagyunk biztosak. Ha valaki jobban tudja, az javít az adaton.</p>
+<ul>
+<li><b>Alig utca vagy Aliga utca?</b> A tankerületi lista „Alig utcát” ír; a város iratai között mindkét alak előfordul. Nem tudjuk, melyik a valódi, és létezik-e egyáltalán.</li>
+<li><b>Kétes nevek a hulladéknaptárban.</b> 45 név nem azonosítható biztosan (pl. Fürj Galamb utca, Réti utca/sétány, Vadzsa utca, Kadacsúcs). A Javítás oldalon tételenként látszanak.</li>
+<li><b>Ugyanaz vagy két külön közterület?</b> A rövid és a hosszú alak (Stromfeld utca – Stromfeld Aurél utca) vagy az utca és a köz ugyanazzal a névvel lehet egy, de lehet kettő is. Ilyenkor nem vonunk össze.</li>
+<li><b>Gépi kinyerés a határozatokból.</b> Az elnevezéseket két mondatformából olvassuk ki. Ha egy határozat máshogy fogalmaz, kimaradhat, vagy tévesen kerülhet be.</li>
+<li><b>A régi átnevezések.</b> Az adattárunkban 2003 előtti határozat nincs, ezért az 1990 körüli átnevezések hiányoznak.</li>
+<li><b>Az állami forrás is tévedhet.</b> Az NVI írásmódját követjük, de az is hibázhat; a jegyzői nyilvántartás döntene.</li>
+</ul>
+<h2>Ebben kérünk segítséget</h2>
+<p>A legtöbb feladathoz nem kell szakma, csak az, hogy valaki ismerje a várost.</p>
+<div class="tbl" tabindex="0" role="region"><table><thead><tr><th>Kinek</th><th>Mit</th><th>Hogyan</th></tr></thead><tbody><tr><td><b>Aki ismeri a környékét</b></td><td>Eldönteni egy-egy kétes nevet: melyik utcáról van szó, létezik-e. Egy fotó az utcanévtábláról perdöntő lehet.</td><td>A <a href="https://szentendrei.hu/javitas">Javítás oldalon</a>, vagy a telefonos webappban a közelben lévő feladatokkal; egy feladat egy perc.</td></tr><tr><td><b>Helytörténészek, régi szentendreiek</b></td><td>A régi utcanevek: mi volt egy utca neve korábban, mikor nevezték át.</td><td>E-mailben (<a href="mailto:johogy@szentendrei.hu">johogy@szentendrei.hu</a>); forrást is örömmel fogadunk (könyv, térkép, levéltári jelzet).</td></tr><tr><td><b>OpenStreetMap-szerkesztők</b></td><td>A térképről hiányzó közterületek felrajzolása (most hét ilyen van, pl. Verbéna köz, Vitorla utca), és a javított nevek visszavezetése.</td><td>Az OpenStreetMapen közvetlenül; örülünk, ha szólsz (<a href="mailto:johogy@szentendrei.hu">johogy@szentendrei.hu</a>), hogy összehangoljuk.</td></tr><tr><td><b>Jogászok</b></td><td>Az adatkezelés átnézése (fotók, helyadat, fiókok), mielőtt a fotós javítás mindenki számára elérhető lesz.</td><td>E-mailben (<a href="mailto:johogy@szentendrei.hu">johogy@szentendrei.hu</a>).</td></tr><tr><td><b>Az önkormányzat munkatársai</b></td><td>Ha a jegyzői közterület-nyilvántartás nyilvánossá válik, az egyetlen hiteles forrás lehetne; mi cserébe visszaadjuk a megtalált eltéréseket.</td><td>E-mailben (<a href="mailto:johogy@szentendrei.hu">johogy@szentendrei.hu</a>), kötetlenül is.</td></tr><tr><td><b>Fejlesztők</b></td><td>A kód nyílt (EUPL-1.2), az adat is (ODbL, CC BY 4.0); a névfeloldó szabályai javíthatók.</td><td>A <a href="https://github.com/molnardanielders/szentendrei-adattar">kódtárolóban</a>.</td></tr></tbody></table></div>
+<h2>Mi jön ezután</h2>
+<ul>
+<li><b>A közterületek története.</b> Közterületenként egy idővonal: mikor és melyik határozat adta a nevét, mi volt előtte, és melyik forrás mikor milyen alakban említette. Ilyen nyilvános, ingyenes, forrásra hivatkozó összesítés tudomásunk szerint ma nincs. Tervezett kezdés: 2027. január.</li>
+<li><b>Visszaadás az OpenStreetMapnek.</b> A javított, igazolt nevek és a hiányzó közterületek felkerülnek a közös térképre, ahonnan bárki, a város is átveheti őket.</li>
+<li><b>Utcafigyelő.</b> A lakos beállít egy utcát, és e-mailt kap, ha új rendelet vagy fontos dokumentum említi. Ehhez jól feloldott nevek kellenek, ezért épül erre a modulra. Jogi átnézés után.</li>
+<li><b>További hiteles források.</b> Minden új, szabadon felhasználható lista pontosabbá teszi az adatot. Ha tudsz ilyenről, szólj.</li>
+</ul>
+<h2>Hogyan lehet hozzászólni</h2>
+<ul>
+<li>Egy konkrét névről: a <a href="https://szentendrei.hu/javitas">Javítás oldalon</a> vagy a webappban.</li>
+<li>Egy döntésről, egy tévedésről vagy arról, miben segítenél: e-mailben a <a href="mailto:johogy@szentendrei.hu">johogy@szentendrei.hu</a> címen, a döntés hónapjára hivatkozva.</li>
+<li>A döntések nem véglegesek. Ha egy érv meggyőző, a döntést megváltoztatjuk, és itt, új sorban rögzítjük, miért.</li>
+</ul>
+</div>
+</main>
+<footer><div class="wrap">
+  <nav class="foot" aria-label="Oldalak">
+    <a href="/">Kereső</a>
+    <a href="/adattar/">Adattár</a>
+    <a href="/ugyintezes">Ügyintézés</a>
+    <a href="/hev">HÉV</a>
+    <a href="/idojaras">Időjárás</a>
+    <a href="/parkolas">Parkolás</a>
+    <a href="/hulladek">Hulladéknaptár</a>
+    <a href="/kozterulet/">Közterületek</a>
+    <a href="/javitas">Javítás</a>
+    <a href="/mukodes">Működés</a>
+    <a href="/adatkezeles">Adatkezelés</a>
+    <a href="/impresszum">Impresszum</a>
+    <a href="#kiserleti" id="kiserletiBeallitas">Kísérleti beállítás</a>
+  </nav>
+  <div class="foot-meta">
+    <span>szentendrei.hu <span data-verzio></span>. Kód: <a href="https://github.com/molnardanielders/szentendrei-adattar/blob/main/LICENSE">EUPL-1.2</a>, adatok: <a href="https://creativecommons.org/licenses/by/4.0/deed.hu">CC BY 4.0</a>.</span>
+    <span>A hivatalos oldal: <a href="https://szentendre.hu/">szentendre.hu</a></span>
+  </div>
+</div></footer>
+<dialog class="kiserleti" id="kiserleti" data-kiserleti-verzio="1" aria-labelledby="kiserletiCim" aria-describedby="kiserletiSzoveg">
+  <h2 id="kiserletiCim">Kísérleti oldal</h2>
+  <div id="kiserletiSzoveg">
+    <p>A szentendrei.hu egy magánszemély önkéntes, <b>kísérleti</b> projektje, nem az önkormányzat oldala. Az adatokat gép gyűjti a város nyilvános oldalairól, ezért hiányosak vagy hibásak lehetnek. A hiteles forrás mindig az eredeti dokumentum: minden tételnél belinkeljük.</p>
+    <p>Az MI-kereső válaszait mesterséges intelligencia írja, és tévedhet. Az oldalt <b>saját felelősségére</b> használja: a válaszok és az adatok pontosságáért, teljességéért nem vállalunk felelősséget. Döntés előtt mindig nézze meg az eredeti dokumentumot.</p>
+    <p>Ahogy az interneten általában, itt is utat járnak be az adatok: az MI-keresőnek feltett kérdése a válasz elkészítéséhez a kiválasztott szolgáltatóhoz kerül (az Európai Unióba vagy az USA-ba). Mi a kérdéseket nem tároljuk, de ne írjon bele személyes adatot. Részletek: <a href="/adatkezeles">Adatkezelés</a>.</p>
+    <p><b>MI nélkül</b> is használhatja az oldalt: a kulcsszavas kereső és az Adattár működik, és a kérdései nem jutnak el külső szolgáltatóhoz.</p>
+  </div>
+  <div class="kiserleti-gombok">
+    <button type="button" class="btn" id="kiserletiIgen" autofocus>Elfogadom</button>
+    <button type="button" class="btn masodlagos" id="kiserletiMiNelkul">MI nélkül használom</button>
+  </div>
+  <p class="kiserleti-megj"><a id="kiserletiNem" href="https://szentendre.hu/">Kilépés a város hivatalos oldalára (szentendre.hu)</a></p>
+</dialog>
+</body>
+</html>

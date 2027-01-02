@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: EUPL-1.2 – a tools/oldalak.py állítja elő, ne kézzel szerkeszd. -->
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A szentendrei.hu működése – szentendrei.hu</title>
+<meta name="description" content="Hogyan működik a szentendrei.hu: honnan jönnek az adatok, hogyan dolgozik a gép, milyen modulokból áll, és hol lehet segíteni.">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://szentendrei.hu/mukodes">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="hu_HU">
+<meta property="og:site_name" content="szentendrei.hu">
+<meta property="og:title" content="A szentendrei.hu működése – szentendrei.hu">
+<meta property="og:description" content="Hogyan működik a szentendrei.hu: honnan jönnek az adatok, hogyan dolgozik a gép, milyen modulokból áll, és hol lehet segíteni.">
+<meta property="og:url" content="https://szentendrei.hu/mukodes">
+<meta property="og:image" content="https://szentendrei.hu/megosztas.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/public-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#tartalom">Ugrás a tartalomra</a>
+<div class="notofficial"><div class="wrap"><b>Nem az önkormányzat oldala.</b> Független, állampolgári kezdeményezés – a város nyilvános adatait teszi kereshetővé.</div></div>
+<header class="top">
+  <div class="wrap bar">
+    <a class="logo" href="/" aria-label="szentendrei.hu – kezdőlap">
+      <svg viewBox="0 0 89 72" aria-hidden="true"><path class="l1" d="M4 64 V41 L11 34 L18 41 V64 Z"/><rect class="lw" x="9" y="46" width="4" height="5"/><path class="l2" d="M21 64 V25 L28 18 L35 25 V64 Z"/><rect class="lw" x="26" y="30" width="4" height="5"/><path class="l3" d="M38 64 V35 L45 28 L52 35 V64 Z"/><rect class="lw" x="43" y="40" width="4" height="5"/><path class="l4" d="M55 64 V17 L62 10 L69 17 V64 Z"/><rect class="lw" x="60" y="22" width="4" height="5"/><path class="l5" d="M72 64 V31 L79 24 L86 31 V64 Z"/><rect class="lw" x="77" y="36" width="4" height="5"/><rect class="l3" x="2" y="67" width="85" height="3"/></svg>
+      <span><span class="word">szentendrei.hu</span><span class="slogan">Ami nyilvános, az kereshető.</span></span>
+    </a>
+    <div class="fej-gombok">
+    <a class="ai-gomb" href="/" aria-label="AI-kereső a címlapon" title="Vissza a címlapra, az AI-keresőhöz">AI</a>
+    <div class="megjelenes">
+      <button type="button" class="megjelenes-gomb" id="megjelenesGomb" aria-expanded="false" aria-controls="megjelenesPanel">Megjelenés</button>
+      <div class="megjelenes-panel" id="megjelenesPanel" role="group" aria-label="Megjelenési beállítások" hidden>
+        <fieldset><legend>Téma</legend>
+          <div class="valaszto" data-beallitas="tema">
+            <button type="button" data-ertek="auto">Automatikus</button>
+            <button type="button" data-ertek="light">Világos</button>
+            <button type="button" data-ertek="dark">Sötét</button>
+            <button type="button" data-ertek="kontraszt">Nagy kontraszt</button>
+          </div>
+        </fieldset>
+        <fieldset><legend>Betűméret</legend>
+          <div class="valaszto" data-beallitas="betu">
+            <button type="button" data-ertek="normal" aria-label="Normál betűméret">A</button>
+            <button type="button" data-ertek="nagy" aria-label="Nagy betűméret"><span class="a-nagy">A</span></button>
+            <button type="button" data-ertek="nagyobb" aria-label="Még nagyobb betűméret, tágasabb elrendezés"><span class="a-nagyobb">A</span></button>
+          </div>
+        </fieldset>
+        <fieldset class="kiegeszitok"><legend>Kiegészítők</legend>
+          <label class="kapcsolo"><input type="checkbox" id="kockaMod"> <span><b>Kocka mód</b><br><small>Technikai részletek: API-hívás, nyers JSON, modell, tokenek</small></span></label>
+          <label class="kapcsolo"><input type="checkbox" id="jogaszMod"> <span><b>Jogász mód</b><br><small>Keresés dokumentumtípus szerint (rendelet, határozat, tervezet)</small></span></label>
+        </fieldset>
+      </div>
+    </div>
+    </div>
+  </div>
+</header>
+<main id="tartalom">
+<nav class="wrap mukodes-menu" aria-label="A szentendrei.hu működése"><a class="mm-cim" href="/mukodes">A szentendrei.hu működése</a><ul><li><a href="/mukodes" aria-current="page">Áttekintés</a></li><li><a href="/mukodes/kozteruletek">Közterületek modul</a></li><li><a href="/adatforrasok">Adatforrások</a></li><li><a href="/nyilt-adat">Nyílt adat és API</a></li><li><a href="/celok">Célok</a></li><li><a href="/hianylista">Hiánylista</a></li><li><a href="/javitas">Javítás</a></li></ul></nav>
+<div class="wrap page mukodes">
+<h1>A szentendrei.hu működése</h1>
+<p class="lead">A szentendrei.hu egy helyre gyűjti és kereshetővé teszi Szentendre nyilvános önkormányzati adatait: a rendeleteket, a határozatokat, az ülések anyagait, a városi cégek közzétételeit, és mellettük a mindennapi tudnivalókat, például a hulladéknaptárt, a parkolási díjakat és a HÉV menetrendjét. Szlogenje: „Ami nyilvános, az kereshető.” Nem az önkormányzat oldala, hanem független, állampolgári kezdeményezés. Üzemeltetője Molnár Dániel Ders.</p>
+<p>Ez a dokumentáció azoknak szól, akik tudni szeretnék, honnan jönnek az adatok, hogyan dolgozik a gép, és hol segíthetnek. Ez a lap az egészet mutatja be, a további lapok modulonként részletezik a működést.</p>
+<h2>Alapelvek</h2>
+<ul class="elvek">
+<li><b>Minden adat mellett ott az eredeti forrás.</b> A hiteles mindig az eredeti dokumentum; mi csak megtaláljuk, összekötjük és kereshetővé tesszük.</li>
+<li><b>Csak nyilvános adat.</b> Amit a város vagy egy állami szerv nyilvánosan közzétett; ami nem nyilvános, azt közérdekű adatigényléssel kérjük ki.</li>
+<li><b>Gép gyűjti, naponta.</b> A tájékoztató adatokat (nyitvatartás, menetrend, listák) a hivatalos forrásból gépi úton frissítjük; változó adatot kézzel nem írunk be.</li>
+<li><b>Kímélő letöltés.</b> Saját azonosítóval és szünetekkel kérdezzük a forrásokat, hogy ne terheljük a szervereiket.</li>
+<li><b>Személyes adat.</b> A közfeladatot ellátók neve közölhető; a lakossági felszólalókat csak szerepükkel jelöljük. A keresőnek feltett kérdéseket nem tároljuk.</li>
+<li><b>Nyílt kód, nyílt adat.</b> A kód EUPL-1.2, az adat CC BY 4.0 licenccel szabadon felhasználható; a térképi réteg az OpenStreetMapé (ODbL).</li>
+<li><b>Nem az önkormányzat oldala.</b> Ezt minden oldal jól láthatóan jelzi; a város címerét és jelképeit nem használjuk.</li>
+</ul>
+<h2>Hogyan működik</h2>
+<figure><svg viewBox="0 0 760 386" role="img" aria-label="Egy adattár, minden éjjel a hivatalos forrásokból frissítve; minden felület ebből dolgozik" font-size="13"><defs><marker id="att-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--lead)"></path></marker></defs><text x="24" y="32" font-size="15" font-weight="600" fill="var(--ink)">Egy adattár, minden éjjel a hivatalos forrásokból frissítve</text><g fill="none" stroke="var(--lead)" stroke-width="1.25"><path d="M184 112H208" marker-end="url(#att-arrow)"></path><path d="M368 112H392" marker-end="url(#att-arrow)"></path><path d="M552 112H576" marker-end="url(#att-arrow)"></path><path d="M288 180V290" marker-end="url(#att-arrow)"></path><path d="M208 326H184" marker-end="url(#att-arrow)"></path><path d="M576 326H472V164" marker-end="url(#att-arrow)"></path></g><g><rect x="24" y="60" width="160" height="136" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect><text x="36" y="84" font-weight="600" fill="var(--ink)">Hivatalos források</text><text x="36" y="104" font-size="11.5" fill="var(--muted)">szentendre.hu</text><text x="36" y="120" font-size="11.5" fill="var(--muted)">a város fájlmegosztója</text><text x="36" y="136" font-size="11.5" fill="var(--muted)">Nemzeti Jogszabálytár</text><text x="36" y="152" font-size="11.5" fill="var(--muted)">városi cégek honlapjai</text><text x="36" y="168" font-size="11.5" fill="var(--muted)">MOHU, BKK, HungaroMet</text><text x="36" y="184" font-size="11.5" fill="var(--muted)">OpenStreetMap, NVI</text></g><g><rect x="208" y="60" width="160" height="120" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect><text x="220" y="84" font-weight="600" fill="var(--ink)">Napi gépi gyűjtés</text><text x="220" y="104" font-size="11.5" fill="var(--muted)">minden éjjel 04:30</text><text x="220" y="120" font-size="11.5" fill="var(--muted)">letöltés és</text><text x="220" y="136" font-size="11.5" fill="var(--muted)">szövegkinyerés</text><text x="220" y="152" font-size="11.5" fill="var(--muted)">nevek összekötése</text><text x="220" y="168" font-size="11.5" fill="var(--muted)">eredeti fájl megőrzése</text></g><g><rect x="392" y="60" width="160" height="104" rx="8" fill="var(--danube)" fill-opacity="0.12" stroke="var(--danube)" stroke-width="2"></rect><text x="404" y="84" font-weight="600" fill="var(--ink)">Adattár</text><text x="404" y="104" font-size="11.5" fill="var(--ink)">kereshető adatbázis</text><text x="404" y="120" font-size="11.5" fill="var(--ink)">nyilvános adattároló,</text><text x="404" y="136" font-size="11.5" fill="var(--ink)">minden napi állapot</text><text x="404" y="152" font-size="11.5" fill="var(--ink)">visszakereshető</text></g><g><rect x="576" y="60" width="160" height="184" rx="8" fill="none" stroke="var(--lead)" stroke-width="1.25"></rect><text x="588" y="84" font-weight="600" fill="var(--ink)">Felületek</text><rect x="592" y="96" width="128" height="28" rx="6" fill="var(--surface)" stroke="var(--lead)" stroke-width="1"></rect><text x="656" y="114" text-anchor="middle" fill="var(--ink)">Weboldal</text><rect x="592" y="132" width="128" height="28" rx="6" fill="var(--surface)" stroke="var(--lead)" stroke-width="1"></rect><text x="656" y="150" text-anchor="middle" fill="var(--ink)">Nyílt API</text><rect x="592" y="168" width="128" height="28" rx="6" fill="var(--surface)" stroke="var(--lead)" stroke-width="1"></rect><text x="656" y="186" text-anchor="middle" fill="var(--ink)">MI-kereső</text><rect x="592" y="204" width="128" height="28" rx="6" fill="var(--surface)" stroke="var(--lead)" stroke-width="1"></rect><text x="656" y="222" text-anchor="middle" fill="var(--ink)">Webapp</text></g><g><rect x="208" y="290" width="160" height="72" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect><text x="220" y="314" font-weight="600" fill="var(--ink)">Forrásfigyelő</text><text x="220" y="334" font-size="11.5" fill="var(--muted)">naponta ellenőrzi</text><text x="220" y="350" font-size="11.5" fill="var(--muted)">a forrásokat</text></g><g><rect x="24" y="290" width="160" height="72" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect><text x="36" y="314" font-weight="600" fill="var(--ink)">Reggeli levél</text><text x="36" y="334" font-size="11.5" fill="var(--muted)">az üzemeltetőnek, ha</text><text x="36" y="350" font-size="11.5" fill="var(--muted)">valami nem frissült</text></g><g><rect x="576" y="290" width="160" height="72" rx="8" fill="none" fill-opacity="1" stroke="var(--lead)" stroke-width="1.25"></rect><text x="588" y="314" font-weight="600" fill="var(--ink)">Helyiek javításai</text><text x="588" y="334" font-size="11.5" fill="var(--muted)">Javítás oldal, webapp</text><text x="588" y="350" font-size="11.5" fill="var(--muted)">jóváhagyás után</text></g></svg></figure>
+<p>Minden éjjel egy gépi futás letölti a hivatalos források új anyagait, kinyeri a szövegüket, és összeköti őket (például hogy melyik rendelet melyik utcáról szól). Az eredmény egy adattár: ebből dolgozik a weboldal, a nyílt API, az MI-kereső és a webapp. A forrásfigyelő naponta ellenőrzi, hogy minden forrás elérhető-e és frissült-e; ha nem, reggel levélben szól. A helyiek javításai jóváhagyás után kerülnek vissza az adattárba.</p>
+<h2>Modulok</h2>
+<p>A szentendrei.hu modulokból áll: mindegyik egy-egy adatkört gyűjt, dolgoz fel és mutat meg. A részletes leírások modulonként készülnek; elsőként a közterületeké.</p>
+<div class="tbl" tabindex="0" role="region"><table><thead><tr><th>Modul</th><th>Mit ad</th><th>Honnan</th><th>Állapot</th><th>Leírás</th></tr></thead><tbody><tr><td><b>Keresés és adattár</b></td><td>Rendeletek (2004-től, a ma hatályosak 2001-ig visszamenőleg), testületi határozatok (2003-tól), rendelettervezetek, ülésanyagok, a városi cégek közzétett dokumentumai, teljes szöveggel</td><td>szentendre.hu, a város fájlmegosztója, Nemzeti Jogszabálytár, a városi cégek honlapjai</td><td><span class="pill be">Működik</span></td><td><span class="src-what">készül</span></td></tr><tr><td><b>MI-kereső</b></td><td>Kérdésre válasz a fenti dokumentumokból, forrásmegjelöléssel</td><td>a saját adattárunk; a választ Claude (Anthropic) írja</td><td><span class="pill reszben">Próba</span></td><td><a href="/celok">részletek</a></td></tr><tr><td><b>Közterületek</b></td><td>Minden közterület saját oldala, és annak feloldása, hogy egy iratban szereplő név melyik valódi utcát jelenti</td><td>hét forrás, az OpenStreetMaptől az elnevező határozatokig</td><td><span class="pill be">Működik</span></td><td><a href="/mukodes/kozteruletek">részletek</a></td></tr><tr><td><b>Hulladéknaptár</b></td><td>Utcánként a szemétszállítás napjai, a hulladékudvar</td><td>MOHU</td><td><span class="pill be">Működik</span></td><td><span class="src-what">készül</span></td></tr><tr><td><b>Parkolás</b></td><td>Utcánként a zóna, a díj és a pótdíj</td><td>a hatályos parkolási rendelet</td><td><span class="pill be">Működik</span></td><td><span class="src-what">készül</span></td></tr><tr><td><b>HÉV</b></td><td>A H5-ös HÉV szentendrei indulásai, forgalmi hírek, a város HÉV-ről szóló döntései</td><td>BKK nyilvános menetrendje, a város dokumentumai</td><td><span class="pill be">Működik</span></td><td><span class="src-what">készül</span></td></tr><tr><td><b>Ügyintézés</b></td><td>Kormányablak, járási hivatal, városháza, szakrendelő, ügyelet, gyógyszertárak címe és nyitvatartása</td><td>a hivatalos forrásoldalak</td><td><span class="pill be">Működik</span></td><td><span class="src-what">készül</span></td></tr><tr><td><b>Időjárás</b></td><td>Előrejelzés és hivatalos figyelmeztetés</td><td>Open-Meteo, HungaroMet</td><td><span class="pill be">Működik</span></td><td><span class="src-what">készül</span></td></tr><tr><td><b>Hiánylista</b></td><td>Azok a dokumentumok, amelyekre hivatkoznak, de a szövegüket nem találtuk</td><td>a saját adattárunk</td><td><span class="pill be">Működik</span></td><td><a href="/hianylista">részletek</a></td></tr><tr><td><b>Javítás és webapp</b></td><td>A helyiek döntései a kétes adatokról, séta közben is, fotóval</td><td>a lakosok, jóváhagyás után</td><td><span class="pill be">Működik</span></td><td><a href="/javitas">részletek</a></td></tr><tr><td><b>Nyílt adat és API</b></td><td>Minden adat gépileg olvasható formában, szabadon felhasználható</td><td>a saját adattárunk</td><td><span class="pill be">Működik</span></td><td><a href="/nyilt-adat">részletek</a></td></tr><tr><td><b>Forrásfigyelő</b></td><td>Naponta ellenőrzi a forrásokat; ha valami elérhetetlen lesz vagy megváltozik, reggel levélben szól</td><td>minden bekötött forrás</td><td><span class="pill be">Működik</span></td><td><span class="src-what">készül</span></td></tr><tr><td><b>Adatigénylés</b></td><td>Közérdekű adatigénylések a nem nyilvános adatokra, a válaszok közzététele</td><td>a megkeresett szervek válaszai</td><td><span class="pill terv">Fejlesztés alatt</span></td><td><span class="src-what">készül</span></td></tr></tbody></table></div>
+<h2>Hogyan lehet hozzászólni</h2>
+<ul>
+<li><b>Egy konkrét adatról</b> (egy utcanévről, egy hibás tételről): a <a href="https://szentendrei.hu/javitas">Javítás oldalon</a> vagy a <a href="https://szentendrei.hu/app/">telefonos webappban</a>.</li>
+<li><b>Egy döntésről, egy tévedésről, vagy arról, miben segítenél:</b> e-mailben, a <a href="mailto:johogy@szentendrei.hu">johogy@szentendrei.hu</a> címen.</li>
+<li><b>A kódról:</b> a <a href="https://github.com/molnardanielders/szentendrei-adattar">kódtárolóban</a> a GitHubon. A nyilvános adat külön tárolóban van: <a href="https://github.com/molnardanielders/szentendrei-adatok">szentendrei-adatok</a>.</li>
+</ul>
+</div>
+</main>
+<footer><div class="wrap">
+  <nav class="foot" aria-label="Oldalak">
+    <a href="/">Kereső</a>
+    <a href="/adattar/">Adattár</a>
+    <a href="/ugyintezes">Ügyintézés</a>
+    <a href="/hev">HÉV</a>
+    <a href="/idojaras">Időjárás</a>
+    <a href="/parkolas">Parkolás</a>
+    <a href="/hulladek">Hulladéknaptár</a>
+    <a href="/kozterulet/">Közterületek</a>
+    <a href="/javitas">Javítás</a>
+    <a href="/mukodes">Működés</a>
+    <a href="/adatkezeles">Adatkezelés</a>
+    <a href="/impresszum">Impresszum</a>
+    <a href="#kiserleti" id="kiserletiBeallitas">Kísérleti beállítás</a>
+  </nav>
+  <div class="foot-meta">
+    <span>szentendrei.hu <span data-verzio></span>. Kód: <a href="https://github.com/molnardanielders/szentendrei-adattar/blob/main/LICENSE">EUPL-1.2</a>, adatok: <a href="https://creativecommons.org/licenses/by/4.0/deed.hu">CC BY 4.0</a>.</span>
+    <span>A hivatalos oldal: <a href="https://szentendre.hu/">szentendre.hu</a></span>
+  </div>
+</div></footer>
+<dialog class="kiserleti" id="kiserleti" data-kiserleti-verzio="1" aria-labelledby="kiserletiCim" aria-describedby="kiserletiSzoveg">
+  <h2 id="kiserletiCim">Kísérleti oldal</h2>
+  <div id="kiserletiSzoveg">
+    <p>A szentendrei.hu egy magánszemély önkéntes, <b>kísérleti</b> projektje, nem az önkormányzat oldala. Az adatokat gép gyűjti a város nyilvános oldalairól, ezért hiányosak vagy hibásak lehetnek. A hiteles forrás mindig az eredeti dokumentum: minden tételnél belinkeljük.</p>
+    <p>Az MI-kereső válaszait mesterséges intelligencia írja, és tévedhet. Az oldalt <b>saját felelősségére</b> használja: a válaszok és az adatok pontosságáért, teljességéért nem vállalunk felelősséget. Döntés előtt mindig nézze meg az eredeti dokumentumot.</p>
+    <p>Ahogy az interneten általában, itt is utat járnak be az adatok: az MI-keresőnek feltett kérdése a válasz elkészítéséhez a kiválasztott szolgáltatóhoz kerül (az Európai Unióba vagy az USA-ba). Mi a kérdéseket nem tároljuk, de ne írjon bele személyes adatot. Részletek: <a href="/adatkezeles">Adatkezelés</a>.</p>
+    <p><b>MI nélkül</b> is használhatja az oldalt: a kulcsszavas kereső és az Adattár működik, és a kérdései nem jutnak el külső szolgáltatóhoz.</p>
+  </div>
+  <div class="kiserleti-gombok">
+    <button type="button" class="btn" id="kiserletiIgen" autofocus>Elfogadom</button>
+    <button type="button" class="btn masodlagos" id="kiserletiMiNelkul">MI nélkül használom</button>
+  </div>
+  <p class="kiserleti-megj"><a id="kiserletiNem" href="https://szentendre.hu/">Kilépés a város hivatalos oldalára (szentendre.hu)</a></p>
+</dialog>
+</body>
+</html>
